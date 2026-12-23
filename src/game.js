@@ -769,7 +769,7 @@ function bossDown(e) {
   const a = actOfFloor(G.floor);
   if (storyBoss()) {
     for (const h of heroes()) if (!h.guest) h.points++; ui.dirty = true; // a guest earns this one in their own story
-    G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(STORY.BOSS_POST[e.type], () => { G.props.push({ kind: 'light', x: e.x, y: e.y, color: ACTS[a].light, act: a }); ring(e.x, e.y, 3, ACTS[a].light, 0.8); }) });
+    G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(e.type === 'crab' && P.saved.includes(STORY.JOST) ? STORY.BRACK_JOST : STORY.BOSS_POST[e.type], () => { G.props.push({ kind: 'light', x: e.x, y: e.y, color: ACTS[a].light, act: a }); ring(e.x, e.y, 3, ACTS[a].light, 0.8); }) });
   } else {
     G.props.push({ kind: 'stairs', x: Math.floor(e.x) + 0.5, y: Math.floor(e.y) + 0.5 });
     G.props.push({ kind: 'portal', x: G.map.boss.room.cx - 3, y: G.map.boss.room.cy });

@@ -97,6 +97,13 @@ export const BOSS_PRE = {
   ],
 };
 
+/** What is said instead after the Brack fight if Jost (person 5) is already free. */
+export const JOST = 5;
+export const BRACK_JOST = [
+  l('crab', 'Der Panzer reißt. Ich spüre meine Hände. … Zwölf Mann. Wo sind meine zwölf Mann?', 'The shell’s cracking. I can feel my hands… Twelve men. Where are my twelve men?'),
+  l('hero', 'Jost ist oben. Die anderen elf habe ich nicht mehr retten können. Es tut mir leid.', 'Jost made it out. I couldn’t save the other eleven. I’m sorry.'),
+  l('crab', 'Jost? Der kam jeden Morgen zu spät. … Dann sag ihm, er soll einen Tee aufsetzen, ich komme gleich. Die Flamme liegt im Flöz, hinter mir. Nimm sie. Ich will das Ding nie wiedersehen.', 'Jost? He was late every morning… Tell him to put the kettle on, I’ll be right up. The flame’s in the seam behind me. Take it. I never want to see it again.'),
+];
 export const BOSS_POST = {
   ratqueen: [
     l('ratqueen', 'Kalt. Es wird kalt. Die Worte … sie gehen weg. … Gut. Sie waren schwer.', 'Cold. It is getting cold. The words… they are going… Good. They were heavy.'),

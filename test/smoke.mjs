@@ -46,6 +46,7 @@ for (const a of ACTS) {
   for (const m of a.mobs) ok(ENEMIES[m], 'enemy ' + m);
   ok(BOSSES[a.boss], 'boss ' + a.boss);
   both(STORY.NPCS[a.boss], 'boss npc ' + a.boss);
+  ok(STORY.BRACK_JOST.length === 3 && STORY.BRACK_JOST.every((x) => x.de && x.en), 'Brack knows about Jost');
   ok(STORY.BOSS_PRE[a.boss] && STORY.BOSS_POST[a.boss] && STORY.TOWN_BOSS[a.boss], 'boss dialogs ' + a.boss);
   for (const p of BOSSES[a.boss].patterns) if (p.t === 'summon') ok(ENEMIES[p.type], 'boss summon ' + p.type);
 }
@@ -139,6 +140,7 @@ ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind ==
 { // every text the guest screens ask for exists
   const { tr } = await import('../src/i18n.js');
   for (const k of ['home', 'wait', 'newer', 'same', 'busy', 'unsaved', 'pick', 'picked', 'new', 'other', 'up', 'down', 'own', 'here', 'd', 'mouse', 'rules']) ok(tr('gu_' + k) && tr('gu_' + k) !== 'gu_' + k, 'text gu_' + k);
+  for (const w of ['mara', 'krimm']) for (let i = 0; i < 7; i++) ok(tr(w + i) && tr(w + i) !== w + i, 'shop line ' + w + i);
   for (const k of ['login', 'error', 'newer', 'popup', 'closed']) ok(tr('cl_' + k) !== 'cl_' + k && tr('cl_' + k), 'text cl_' + k);
 }
 console.log(`OK – ${checks} checks passed`);

@@ -299,9 +299,10 @@ const PANELS = {
     const bp = bagPrice(P.level), pp = potionPrice(P.maxFloor);
     const bags = SLOTS.map((s) => `<button class="btn" data-act="bag:${s}">${slotPic(s, P.cls)} ${tr('slot_' + s)}</button>`).join('');
     const got = shopGot ? `<div class="got" style="--rc:${RARITY[shopGot.rar].color}">${tr('you_got')} ${pic(shopGot, 'pic big')} <b>${A.nameOf(shopGot)}</b> (${L(RARITY[shopGot.rar].name)}, ${tr('power')} ${itemPower(shopGot)})</div>` : '';
-    return [tr('shop'), `${whoTabs()}<p class="quip">„${tr('krimm' + (Math.floor(P.kills / 7 + P.gold) % 7))}“</p><p class="points">🪙 <b>${P.gold}</b></p>
+    const quip = tr((P.town ? 'mara' : 'krimm') + (Math.floor(P.kills / 7 + P.gold) % 7)), [q1, q2] = getLang() === 'de' ? '„“' : '“”';
+    return [tr(P.town ? 'shop1' : 'shop'), `${whoTabs()}<p class="quip">${q1}${quip}${q2}</p><p class="points">🪙 <b>${P.gold}</b></p>
       <div class="shoprow"><div><b>🧪 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
-      <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr('buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
+      <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr(P.town ? 'buy_bag_d1' : 'buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
   },
   well(P) {
     let h = '';
