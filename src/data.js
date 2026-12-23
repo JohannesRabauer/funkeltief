@@ -2,10 +2,15 @@
 // Pure data and formulas, no DOM access, so Node can test it.
 
 export const INK = '#1c2444';
-export const FLOORS_PER_ACT = 5;
-export const CAMPAIGN_FLOORS = 25;
+export const FLOORS_PER_ACT = 7;
+export const CAMPAIGN_FLOORS = 35;
+/** Five lost pages per act: on which floors of an act they lie (0 = first floor). */
+const PAGE_SPOTS = [0, 1, 3, 5, 6];
+/** The page that lies on a campaign floor, or -1. */
+export const pageOfFloor = (f) => { if (f < 1 || f > CAMPAIGN_FLOORS) return -1; const p = PAGE_SPOTS.indexOf((f - 1) % FLOORS_PER_ACT); return p < 0 ? -1 : Math.floor((f - 1) / FLOORS_PER_ACT) * 5 + p; };
+export const floorOfPage = (i) => Math.floor(i / 5) * FLOORS_PER_ACT + PAGE_SPOTS[i % 5] + 1;
 /** How strong a floor is. The campaign has more floors than it has steps of strength, so two floors share roughly one step. */
-export const TIER_STEP = 0.76;
+export const TIER_STEP = 0.74;
 export const tierOf = (f) => 1 + (Math.max(1, f) - 1) * TIER_STEP;
 
 export const ACTS = [
@@ -30,11 +35,11 @@ export const TOWN_PAL = { bg: '#12243a', f1: '#8fd47a', f2: '#86cc72', deco: '#f
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;
 export const hpScale = (f) => Math.pow(1.15, tierOf(f) - 1);
-export const dmgScale = (f) => Math.pow(1.12, tierOf(f) - 1);
+export const dmgScale = (f) => Math.pow(1.135, tierOf(f) - 1);
 export const xpScale = (f) => Math.pow(1.12, tierOf(f) - 1);
 export const xpNeed = (lvl) => Math.round(30 * Math.pow(lvl, 1.7));
-export const rankMult = (rank) => 1 + 0.2 * (rank - 1);
-export const MAX_RANK = 5;
+export const rankMult = (rank) => 1 + 0.15 * (rank - 1);
+export const MAX_RANK = 10;
 
 // ---------------------------------------------------------------- enemies
 // ai: chase | shoot | charge | cast | none
@@ -42,9 +47,9 @@ export const ENEMIES = {
   dust: { name: { de: 'Irrglut', en: 'Ember Wisp' }, shape: 'puff', color: '#b9b3c4', r: 0.28, hp: 10, dmg: 3, speed: 3.0, ai: 'chase', xp: 3 },
   rat: { name: { de: 'Aasratte', en: 'Carrion Rat' }, shape: 'rat', color: '#a98b7a', r: 0.36, hp: 24, dmg: 4, speed: 2.6, ai: 'chase', xp: 6 },
   bat: { name: { de: 'Blutfledermaus', en: 'Blood Bat' }, shape: 'bat', color: '#8a6fb5', r: 0.3, hp: 15, dmg: 4, speed: 3.5, ai: 'chase', fly: 1, xp: 5 },
-  spider: { name: { de: 'Gruftspinne', en: 'Crypt Spider' }, shape: 'spider', color: '#6d5a8c', r: 0.36, hp: 22, dmg: 5, speed: 2.1, ai: 'shoot', pcol: '#e8e8f0', xp: 8 },
+  spider: { name: { de: 'Gruftspinne', en: 'Crypt Spider' }, shape: 'spider', color: '#6d5a8c', r: 0.36, hp: 22, dmg: 5, speed: 2.1, ai: 'shoot', pcol: '#e8e8f0', el: 'chill', xp: 8 },
   hopshroom: { name: { de: 'Pilzwirt', en: 'Fungal Husk' }, shape: 'shroom', color: '#e8605a', r: 0.36, hp: 28, dmg: 5, speed: 2.6, ai: 'chase', xp: 7 },
-  puffer: { name: { de: 'Fäulnisspucker', en: 'Rot Spitter' }, shape: 'shroom', color: '#b07be0', r: 0.36, hp: 22, dmg: 5, speed: 1.9, ai: 'shoot', pcol: '#d8a8ff', xp: 8 },
+  puffer: { name: { de: 'Fäulnisspucker', en: 'Rot Spitter' }, shape: 'shroom', color: '#b07be0', r: 0.36, hp: 22, dmg: 5, speed: 1.9, ai: 'shoot', pcol: '#d8a8ff', el: 'poison', xp: 8 },
   slime: { name: { de: 'Säureschlick', en: 'Acid Ooze' }, shape: 'blob', color: '#7fdc6a', r: 0.42, hp: 32, dmg: 5, speed: 2.1, ai: 'chase', split: 'slimelet', xp: 8 },
   slimelet: { name: { de: 'Schlickbrut', en: 'Ooze Spawn' }, shape: 'blob', color: '#a4ec8f', r: 0.26, hp: 9, dmg: 3, speed: 3.0, ai: 'chase', xp: 2 },
   beetle: { name: { de: 'Panzerkäfer', en: 'Ironshell Beetle' }, shape: 'beetle', color: '#f2b53a', r: 0.38, hp: 30, dmg: 7, speed: 2.2, ai: 'charge', xp: 9 },
@@ -60,7 +65,7 @@ export const ENEMIES = {
   pillowknight: { name: { de: 'Hohler Wächter', en: 'Hollow Guard' }, shape: 'pillow', color: '#ffb3c8', r: 0.4, hp: 42, dmg: 7, speed: 2.3, ai: 'charge', xp: 10 },
   ghoul: { name: { de: 'Gruftfresser', en: 'Crypt Ghoul' }, shape: 'ghoul', color: '#8fa07c', r: 0.38, hp: 34, dmg: 7, speed: 2.5, ai: 'chase', xp: 9 },
   leech: { name: { de: 'Blutegel', en: 'Blood Leech' }, shape: 'leech', color: '#a04858', r: 0.28, hp: 14, dmg: 4, speed: 3.9, ai: 'chase', xp: 5 },
-  worm: { name: { de: 'Sporenwurm', en: 'Spore Worm' }, shape: 'worm', color: '#c8a070', r: 0.4, hp: 40, dmg: 7, speed: 1.3, ai: 'shoot', pcol: '#b8ff5a', xp: 10 },
+  worm: { name: { de: 'Sporenwurm', en: 'Spore Worm' }, shape: 'worm', color: '#c8a070', r: 0.4, hp: 40, dmg: 7, speed: 1.3, ai: 'shoot', pcol: '#b8ff5a', el: 'poison', xp: 10 },
   miner: { name: { de: 'Glitzernder Hauer', en: 'Glittering Miner' }, shape: 'miner', color: '#9ad8ff', r: 0.38, hp: 44, dmg: 8, speed: 2.2, ai: 'charge', xp: 10 },
   mimic: { name: { de: 'Truhenbeißer', en: 'Chest Biter' }, shape: 'mimic', color: '#8a5a34', r: 0.38, hp: 50, dmg: 9, speed: 2.9, ai: 'chase', xp: 12 },
   scribe: { name: { de: 'Ertrunkener Schreiber', en: 'Drowned Scribe' }, shape: 'scribe', color: '#5a6a9a', r: 0.36, hp: 32, dmg: 8, speed: 1.9, ai: 'cast', xp: 10 },
@@ -100,9 +105,9 @@ export const CLASSES = {
     skills: [
       sk({ id: 'buddy', icon: '💀', unlock: 1, cost: 25, cd: 3, type: 'summon', minion: 'skelly', max: 3, mult: 0.7,
         name: { de: 'Gebeinwächter', en: 'Bone Warden' }, desc: { de: 'Ruft einen toten Wächter aus dem Boden, der für dich kämpft (höchstens 3).', en: 'Calls a dead watchman out of the ground to fight for you (up to 3).' } }),
-      sk({ id: 'boo', icon: '👻', unlock: 2, cost: 30, cd: 7, type: 'nova', radius: 3, mult: 1.6, slow: 3,
+      sk({ id: 'boo', icon: '👻', unlock: 2, cost: 30, cd: 7, type: 'nova', radius: 3, mult: 1.6, slow: 3, el: 'curse',
         name: { de: 'Totenschrei', en: 'Death Wail' }, desc: { de: 'Ein Schrei aus dem Grab trifft alles um dich herum und macht deine Feinde langsam.', en: 'A scream from the grave hits everything around you and slows your enemies.' } }),
-      sk({ id: 'spear', icon: '🦴', unlock: 5, cost: 22, cd: 2.5, type: 'shot', mult: 2.6, speed: 13, pierce: 9, size: 0.3, vis: 'bone', color: '#fff7d6',
+      sk({ id: 'spear', icon: '🦴', unlock: 5, cost: 22, cd: 2.5, type: 'shot', mult: 2.6, speed: 13, pierce: 9, el: 'curse', size: 0.3, vis: 'bone', color: '#fff7d6',
         name: { de: 'Knochenspeer', en: 'Bone Spear' }, desc: { de: 'Ein Speer aus Knochen durchschlägt jeden Gegner in seiner Bahn.', en: 'A spear of bone punches through every enemy in its path.' } }),
       sk({ id: 'giant', icon: '🗿', unlock: 8, cost: 60, cd: 25, type: 'summon', minion: 'bonegiant', max: 1, mult: 1.8,
         name: { de: 'Gebeinkoloss', en: 'Bone Colossus' }, desc: { de: 'Fügt die Knochen vieler Toter zu einem Koloss zusammen, der an deiner Seite kämpft.', en: 'Joins the bones of many dead into a colossus that fights at your side.' } }),
@@ -121,7 +126,7 @@ export const CLASSES = {
         name: { de: 'Sturmangriff', en: 'Shield Charge' }, desc: { de: 'Stürmt vor und rammt alles nieder, was im Weg steht.', en: 'Charges forward and rams down whatever stands in the way.' } }),
       sk({ id: 'lid', icon: '🛡️', unlock: 5, cost: 25, cd: 14, type: 'buff', dur: 5, buff: { shield: 0.3 },
         name: { de: 'Schildwall', en: 'Shield Wall' }, desc: { de: 'Hebt den Schild: Für kurze Zeit nimmst du deutlich weniger Schaden.', en: 'Raises the shield: you take far less damage for a short time.' } }),
-      sk({ id: 'gong', icon: '🔔', unlock: 8, cost: 40, cd: 12, type: 'nova', radius: 3.4, mult: 3.2, stun: 2.2, big: 1,
+      sk({ id: 'gong', icon: '🔔', unlock: 8, cost: 40, cd: 12, type: 'nova', radius: 3.4, mult: 3.2, stun: 2.2, big: 1, el: 'shock',
         name: { de: 'Donnerschlag', en: 'Thunderclap' }, desc: { de: 'Schmettert die Waffe auf den Schild. Der Schlag betäubt alles in der Nähe.', en: 'Slams weapon against shield. The blast stuns everything nearby.' } }),
     ],
     weapons: [{ de: 'Langschwert', g: 'n', en: 'Longsword' }, { de: 'Streitaxt', g: 'f', en: 'War Axe' }],
@@ -147,15 +152,15 @@ export const CLASSES = {
     name: { de: 'Sturmmagierin', en: 'Storm Mage' }, icon: '✨', color: '#4aa8ff',
     blurb: { de: 'Blitz, Feuer, Frost und fallende Sterne. Verheerend auf Abstand, zerbrechlich aus der Nähe.', en: 'Lightning, fire, frost and falling stars. Devastating at range, fragile up close.' },
     hp: 75, res: 130, dmg: 10, speed: 3.5,
-    basic: { type: 'shot', rate: 0.45, range: 8, speed: 11, vis: 'spark', color: '#9be0ff' },
+    basic: { type: 'shot', rate: 0.45, range: 8, speed: 11, vis: 'spark', color: '#9be0ff', el: 'shock', elc: 0.14 },
     skills: [
-      sk({ id: 'fire', icon: '🔥', unlock: 1, cost: 22, cd: 2.2, type: 'shot', mult: 2.2, speed: 9, explode: 1.7, size: 0.32, vis: 'fire', color: '#ff8a3a',
+      sk({ id: 'fire', icon: '🔥', unlock: 1, cost: 22, cd: 2.2, type: 'shot', el: 'burn', mult: 2.2, speed: 9, explode: 1.7, size: 0.32, vis: 'fire', color: '#ff8a3a',
         name: { de: 'Feuerball', en: 'Fireball' }, desc: { de: 'Ein Feuerball, der beim Einschlag explodiert und alles Umstehende trifft.', en: 'A fireball that explodes on impact and hits everything close by.' } }),
-      sk({ id: 'frost', icon: '❄️', unlock: 2, cost: 28, cd: 8, type: 'nova', radius: 3.2, mult: 1.4, slow: 4, stun: 1, color: '#9be0ff',
+      sk({ id: 'frost', icon: '❄️', unlock: 2, cost: 28, cd: 8, type: 'nova', radius: 3.2, mult: 1.4, slow: 4, freeze: 1.6, color: '#9be0ff',
         name: { de: 'Frostnova', en: 'Frost Nova' }, desc: { de: 'Ein Ring aus Eis lässt Gegner kurz erstarren und danach nur langsam vorankommen.', en: 'A ring of ice freezes enemies for a moment and leaves them slowed.' } }),
       sk({ id: 'blink', icon: '🌟', unlock: 5, cost: 20, cd: 5, type: 'blink', range: 6,
         name: { de: 'Blitzsprung', en: 'Lightning Step' }, desc: { de: 'Ein Blitz, und du stehst an anderer Stelle.', en: 'One flash, and you are standing somewhere else.' } }),
-      sk({ id: 'meteor', icon: '🌠', unlock: 8, cost: 50, cd: 12, type: 'zone', range: 7, radius: 2.6, dur: 3.5, mult: 1.1, vis: 'stars',
+      sk({ id: 'meteor', icon: '🌠', unlock: 8, cost: 50, cd: 12, type: 'zone', range: 7, radius: 2.6, dur: 3.5, mult: 1.1, vis: 'stars', el: 'burn',
         name: { de: 'Sternenfall', en: 'Starfall' }, desc: { de: 'Reißt Sterne vom Himmel und lässt sie auf eine Stelle niedergehen.', en: 'Tears stars from the sky and brings them down on one spot.' } }),
     ],
     weapons: [{ de: 'Sturmstab', g: 'm', en: 'Storm Staff' }, { de: 'Runenzepter', g: 'n', en: 'Rune Scepter' }],
@@ -172,7 +177,7 @@ export const CLASSES = {
     skills: [
       sk({ id: 'panda', icon: '🐼', unlock: 1, cost: 30, cd: 16, type: 'form', form: 'panda', dur: 14,
         name: { de: 'Pandagestalt', en: 'Panda Form' }, desc: { de: 'Werde zu einem gewaltigen Panda: langsamer, aber kaum umzubringen, mit Prankenhieben, die Gegner zurückwerfen.', en: 'Become a massive panda: slower, but very hard to kill, with paw swipes that throw enemies back.' } }),
-      sk({ id: 'vines', icon: '🌿', unlock: 2, cost: 25, cd: 8, type: 'zone', range: 6.5, radius: 2.3, dur: 4, mult: 0.7, slow: 1, vis: 'vines',
+      sk({ id: 'vines', icon: '🌿', unlock: 2, cost: 25, cd: 8, type: 'zone', range: 6.5, radius: 2.3, dur: 4, mult: 0.7, slow: 1, vis: 'vines', el: 'poison',
         name: { de: 'Dornenranken', en: 'Thorn Vines' }, desc: { de: 'Dornige Ranken brechen aus dem Boden, halten Gegner fest und reißen an ihnen.', en: 'Thorny vines burst from the ground, hold enemies fast and tear at them.' } }),
       sk({ id: 'fox', icon: '🦊', unlock: 5, cost: 30, cd: 16, type: 'form', form: 'fox', dur: 12,
         name: { de: 'Fuchsgestalt', en: 'Fox Form' }, desc: { de: 'Werde zum Fuchs: rasend schnell, mit Bissen, die oft Volltreffer sind.', en: 'Become a fox: blindingly fast, with bites that often land as critical hits.' } }),
@@ -191,7 +196,7 @@ export const CLASSES = {
         name: { de: 'Bolzenfächer', en: 'Fan of Bolts' }, desc: { de: 'Fünf Bolzen auf einmal, breit gefächert.', en: 'Five bolts at once, spread wide.' } }),
       sk({ id: 'roll', icon: '🤸', unlock: 2, cost: 15, cd: 4, type: 'dash', dist: 4.5, mult: 0,
         name: { de: 'Ausweichrolle', en: 'Dodge Roll' }, desc: { de: 'Rollt blitzschnell aus der Gefahr. Währenddessen trifft dich nichts.', en: 'Rolls out of danger in a flash. Nothing can hit you while you roll.' } }),
-      sk({ id: 'marbles', icon: '🔮', unlock: 5, cost: 25, cd: 9, type: 'zone', range: 0, radius: 2.6, dur: 5, mult: 0.8, slow: 1, vis: 'marbles',
+      sk({ id: 'marbles', icon: '🔮', unlock: 5, cost: 25, cd: 9, type: 'zone', range: 0, radius: 2.6, dur: 5, mult: 0.8, slow: 1, vis: 'marbles', el: 'bleed',
         name: { de: 'Krähenfüße', en: 'Caltrops' }, desc: { de: 'Streut Krähenfüße um dich aus. Wer hineintritt, blutet und kommt kaum voran.', en: 'Scatters caltrops around you. Whoever steps in them bleeds and can barely move.' } }),
       sk({ id: 'luck', icon: '🍀', unlock: 8, cost: 40, cd: 18, type: 'buff', dur: 7, buff: { crit: 60, haste: 0.5 },
         name: { de: 'Kaltes Blut', en: 'Cold Blood' }, desc: { de: 'Für kurze Zeit sitzt jeder Handgriff: Du schießt schneller und landest weit mehr Volltreffer.', en: 'For a short time every move is sure: you shoot faster and land far more critical hits.' } }),
@@ -220,6 +225,7 @@ export const CLASS_ORDER = ['necro', 'knight', 'monk', 'sorc', 'shifter', 'rogue
 
 export const MINIONS = {
   skelly: { hp: 0.45, speed: 3.6, r: 0.3, rate: 0.8, range: 1.2 },
+  archer: { hp: 0.32, speed: 3.4, r: 0.3, rate: 1.0, range: 6, shot: 1 },
   bonegiant: { hp: 1.6, speed: 2.8, r: 0.55, rate: 1.1, range: 1.7 },
   shadow: { hp: 0.6, speed: 4.4, r: 0.32, rate: 0.4, range: 1.3 },
 };

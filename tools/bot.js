@@ -36,7 +36,7 @@ function botTick() {
   // gear and skills
   for (const it of [...P.inv]) { const cur = P.equip[it.slot]; const pw = (x) => Object.entries(x.aff).reduce((a, [k, v]) => a + v * (W8[k] || 1), 0); if (!cur || pw(it) > pw(cur)) { document.getElementById('bBag').click(); document.querySelector(`[data-act="sel:${it.id}"]`).click(); document.querySelector('[data-act=equip]').click(); document.getElementById('modalClose').click(); return; } }
   if (P.inv.length > 18) { document.getElementById('bBag').click(); const b = document.querySelector('[data-act=sellcommon]'); if (b) b.click(); const first = document.querySelector('.grid [data-act^=sel]'); if (first) { first.click(); const s = document.querySelector('[data-act=sell]'); if (s) s.click(); } document.getElementById('modalClose').click(); return; }
-  if (P.points > 0) { document.getElementById('bSkills').click(); const b = document.querySelector('[data-act^=rank]'); if (b) b.click(); document.getElementById('modalClose').click(); if (!b) P.points = 0; return; }
+  if (P.points > 0) { document.getElementById('bSkills').click(); const b = document.querySelector('[data-act^=pick]') || document.querySelector('[data-act^=rank]') || document.querySelector('[data-act^=pas]'); if (b) b.click(); document.getElementById('modalClose').click(); if (!b) P.points = 0; return; }
   if (P.hp < P.maxHp * 0.4) document.getElementById('bPot').dispatchEvent(new PointerEvent('pointerdown'));
   // pick a target and stick with it until it is gone, so two targets can never pull the bot back and forth
   const alive = (e) => e && !e.dead && G.enemies.includes(e);
@@ -68,7 +68,7 @@ window.botRun = (seconds) => { for (let t = 0; t < seconds; t += 1 / 15) { botTi
 window.botCampaign = (cls, maxMinutes = 90) => {
   document.querySelector('[data-t=new]').click(); document.querySelector('[data-t="pick:' + cls + '"]').click(); document.querySelector('[data-t=start]').click();
   document.getElementById('storySkip').click(); FT.enterFloor(1);
-  for (let i = 0; i < maxMinutes; i++) { botRun(60); if (!FT.G.floor) { if (FT.P.acts >= 5) break; FT.enterFloor(FT.P.acts * 5 + 1); } }
+  for (let i = 0; i < maxMinutes; i++) { botRun(60); if (!FT.G.floor) { if (FT.P.acts >= 5) break; FT.enterFloor(FT.P.acts * 7 + 1); } }
   return { cls, acts: FT.P.acts, level: FT.P.level, minutes: Math.round(FT.G.t / 60), kills: FT.P.kills, pages: FT.P.pages.length, log };
 };
 // one-line summary of a whole campaign: lowest health per floor, and per boss "seconds/lowest health"

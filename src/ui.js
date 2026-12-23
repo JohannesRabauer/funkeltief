@@ -1,8 +1,9 @@
 // Funkeltief – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, SLOT_ICON, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
+import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, SLOT_ICON, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait } from './sprites.js';
+import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX } from './tree.js';
 import { sfx, unlockAudio } from './audio.js';
 
 let A;
@@ -25,7 +26,7 @@ export const ui = {
   },
   dialog(lines, cb) { dlg = { lines, i: 0, cb }; $('dialog').hidden = false; showLine(); },
   story(pages, cb) { st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
-  asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
+  asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
   open(name) { panel = name; shopGot = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
@@ -68,12 +69,13 @@ function hud(G, P) {
   const c = CLASSES[P.cls];
   const btns = $('actions').querySelectorAll('.sk');
   for (let i = 0; i < 4; i++) {
-    const s = c.skills[i], b = btns[i], rank = P.ranks[i];
+    const s = A.eff(i), b = btns[i], rank = P.ranks[i];
     set(b.children[1], 'height', rank ? pct(P.cds[i] / (s.cd * (1 - P.s.cdr / 100))) : '0%');
     const cls = 'sk' + (!rank ? ' locked' : P.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : '');
     if (cache.get('skc' + i) !== cls) { cache.set('skc' + i, cls); b.className = cls; }
   }
   set($('potN'), 'text', String(P.potions));
+  const dw = P.dodgeCd > 0 ? 'wait' : ''; if (cache.get('dodgec') !== dw) { cache.set('dodgec', dw); $('bDodge').className = dw; }
   const pt = A.promptText();
   set($('prompt'), 'hidden', !pt || ui.blocking()); if (pt) set($('prompt'), 'text', pt);
   const boss = G.boss && !G.boss.dead && G.boss.awake ? G.boss : null;
@@ -89,7 +91,7 @@ function hud(G, P) {
   if (ui.dirty || frameN % 90 === 0) {
     ui.dirty = false;
     $('bagDot').hidden = !P.inv.some((it) => isBetter(it, P));
-    $('skDot').hidden = !(P.points > 0 && P.ranks.some((r) => r > 0 && r < MAX_RANK));
+    $('skDot').hidden = !(P.points > 0 || P.ranks.some((r, i) => r >= PICK_RANK && !P.picks[i]));
     drawPortrait($('face'), 'hero', P.cls, 0, P.equip);
     btns.forEach((b, i) => { b.children[0].textContent = c.skills[i].icon; b.title = L(c.skills[i].name); });
   }
@@ -148,18 +150,27 @@ const PANELS = {
   },
   skills(P) {
     const c = CLASSES[P.cls];
-    const rows = c.skills.map((s, i) => {
-      const r = P.ranks[i];
-      const pips = r ? '●'.repeat(r) + '○'.repeat(MAX_RANK - r) : '🔒 ' + tr('locked', { n: s.unlock });
+    const rows = c.skills.map((s0, i) => {
+      const s = A.eff(i), r = P.ranks[i], pk = P.picks[i], ups = UPS[P.cls][i];
+      const rk = r ? `<span class="rk"><i style="width:${(r / MAX_RANK) * 100}%"></i><em>${r} / ${MAX_RANK}</em></span>` : '🔒 ' + tr('locked', { n: s.unlock });
       const can = P.points > 0 && r > 0 && r < MAX_RANK;
-      return `<div class="skrow${r ? '' : ' dim'}"><div class="skic">${s.icon}<small>${i + 1}</small></div><div class="sktx"><b>${L(s.name)}</b> <span class="pips">${pips}</span><p>${L(s.desc)}</p><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div>${can ? `<button class="btn go plus" data-act="rank:${i}">+</button>` : ''}</div>`;
+      let up = '';
+      if (r >= PICK_RANK && !pk) up = `<div class="ups"><small>${tr('pick_one')}</small>${ups.map((u, n) => `<button class="btn up" data-act="pick:${i}:${n + 1}"><b>${L(u.name)}</b><span>${L(u.desc)}</span></button>`).join('')}</div>`;
+      else if (pk) up = `<div class="ups got"><b>◆ ${L(ups[pk - 1].name)}</b> <span>${L(ups[pk - 1].desc)}</span></div>`;
+      else if (r) up = `<div class="ups dim"><small>${tr('pick_at', { n: PICK_RANK })}: ${ups.map((u) => L(u.name)).join(' / ')}</small></div>`;
+      return `<div class="skrow${r ? '' : ' dim'}"><div class="skic">${s.icon}<small>${i + 1}</small></div><div class="sktx"><b>${L(s.name)}</b> ${rk}<p>${L(s.desc)}</p><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small>${up}</div>${can ? `<button class="btn go plus" data-act="rank:${i}">+</button>` : ''}</div>`;
     }).join('');
-    return [tr('skills'), `<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p>${rows}<p class="hint">${tr('rank_hint')}</p>`];
+    const pas = PASSIVES[P.cls].map((q, j) => {
+      const r = P.pas[j], can = P.points > 0 && r < PASSIVE_MAX;
+      return `<div class="skrow pas"><div class="skic">${q.icon}</div><div class="sktx"><b>${L(q.name)}</b> <span class="rk"><i style="width:${(r / PASSIVE_MAX) * 100}%"></i><em>${r} / ${PASSIVE_MAX}</em></span><p>${L(q.desc)}</p></div>${can ? `<button class="btn go plus" data-act="pas:${j}">+</button>` : ''}</div>`;
+    }).join('');
+    const spent = P.ranks.some((r) => r > 1) || P.pas.some((r) => r > 0);
+    return [tr('skills'), `<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p>${rows}<h3 class="treeh">${tr('passives')}</h3>${pas}<p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
   },
   book(P) {
     const tabs = ['pages', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
     let body = '';
-    if (bookTab === 'pages') body = STORY.PAGES.map((p, i) => (P.pages.includes(i) ? `<div class="page"><b>${i + 1}. ${L(p.t)}</b><p>${L(p)}</p></div>` : `<div class="page dim"><b>${i + 1}. ???</b><p>${tr('page_missing', { n: i + 1 })}</p></div>`)).join('');
+    if (bookTab === 'pages') body = STORY.PAGES.map((p, i) => (P.pages.includes(i) ? `<div class="page"><b>${i + 1}. ${L(p.t)}</b><p>${L(p)}</p></div>` : `<div class="page dim"><b>${i + 1}. ???</b><p>${tr('page_missing', { n: floorOfPage(i) })}</p></div>`)).join('');
     else if (bookTab === 'world') body = STORY.WORLD.map((p) => `<div class="page"><b>${L(p.t)}</b><p>${L(p)}</p></div>`).join('') + `<p class="hint">${tr('kills', { n: P.kills })}</p>`;
     else body = `<div class="page"><p>🖥️ ${tr('ctrl_pc')}</p></div><div class="page"><p>📱 ${tr('ctrl_touch')}</p></div>`;
     return [tr('book'), `<div class="tabs">${tabs}</div>${body}`];
@@ -175,7 +186,7 @@ const PANELS = {
     const bp = bagPrice(P.level), pp = potionPrice(P.maxFloor);
     const bags = SLOTS.map((s) => `<button class="btn" data-act="bag:${s}">${SLOT_ICON[s]} ${tr('slot_' + s)}</button>`).join('');
     const got = shopGot ? `<div class="got" style="--rc:${RARITY[shopGot.rar].color}">${tr('you_got')} <b>${SLOT_ICON[shopGot.slot]} ${A.nameOf(shopGot)}</b> (${L(RARITY[shopGot.rar].name)}, ${tr('power')} ${itemPower(shopGot)})</div>` : '';
-    return [tr('shop'), `<p class="points">🪙 <b>${P.gold}</b></p>
+    return [tr('shop'), `<p class="quip">„${tr('krimm' + (Math.floor(P.kills / 7 + P.gold) % 7))}“</p><p class="points">🪙 <b>${P.gold}</b></p>
       <div class="shoprow"><div><b>🧪 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
       <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr('buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
   },
@@ -197,7 +208,7 @@ function render() {
   $('modalTitle').textContent = title; $('modalBody').innerHTML = body;
 }
 function act(a) {
-  const P = A.getP(), [cmd, arg] = a.split(':');
+  const P = A.getP(), [cmd, arg, arg2] = a.split(':');
   switch (cmd) {
     case 'close': return ui.close();
     case 'sel': sel = arg; sfx('ui'); break;
@@ -205,6 +216,9 @@ function act(a) {
     case 'sell': { const it = findItem(P, sel); if (it) { A.sell(it); sel = null; } break; }
     case 'sellcommon': A.sellCommon(); sel = null; break;
     case 'rank': A.rankUp(+arg); break;
+    case 'pick': A.pick(+arg, +arg2); break;
+    case 'pas': A.pasUp(+arg); break;
+    case 'respec': A.respec(); break;
     case 'tab': bookTab = arg; sfx('ui'); break;
     case 'lang': A.changeLang(arg); cache.clear(); ui.dirty = true; break;
     case 'toggle': A.setSetting(arg, !A.G.settings[arg]); sfx('ui'); break;
@@ -253,6 +267,7 @@ export function initUI(api) {
   for (let i = 3; i >= 0; i--) { const b = document.createElement('button'); b.className = 'sk'; b.dataset.i = i; b.innerHTML = `<span></span><i id="cdv${i}"></i><em>${i + 1}</em>`; acts.prepend(b); }
   acts.querySelectorAll('.sk').forEach((b) => hold(b, () => A.cast(+b.dataset.i)));
   hold($('bPot'), () => A.usePotion());
+  hold($('bDodge'), () => A.dodge());
   hold($('bAtk'), () => { A.input.atk = true; $('bAtk').classList.add('down'); }, () => { A.input.atk = false; $('bAtk').classList.remove('down'); });
   hold($('prompt'), () => A.interact());
   $('bBag').onclick = () => ui.open('bag'); $('bSkills').onclick = () => ui.open('skills'); $('bBook').onclick = () => ui.open('book');

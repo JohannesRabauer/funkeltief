@@ -34,7 +34,9 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 
 ### Was steckt drin?
 
-- Fünf Akte mit je fünf Ebenen, einem Anführer in der Mitte und einem Endgegner: Fäulniskeller, Sporengrotte, Scherbenminen, Versunkenes Archiv, Wachtfeste
+- Fünf Akte mit je sieben Ebenen, zwei Anführern unterwegs und einem Endgegner: Fäulniskeller, Sporengrotte, Scherbenminen, Versunkenes Archiv, Wachtfeste
+- Fähigkeitenbaum: jede Fähigkeit bis Rang 10, ab Rang 5 eine von zwei Meisterungen, dazu drei Wesenszüge pro Klasse
+- Wucht: Treffer mit Rückstoß, taumelnde Gegner, fliegende Leichen, Feuer, Gift, Frost, Fluch und Blitz
 - Besiegte Flammenträger finden als Überlebende ins Dorf zurück
 - Jede Ebene wird neu ausgewürfelt: Räume, Gänge, Gegner, Truhen, Urnen
 - Beute in vier Seltenheiten mit zufälligen Eigenschaften, Rucksack mit Vergleich; angelegte Ausrüstung ist an der Figur zu sehen
@@ -45,7 +47,7 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 
 ### Steuerung
 
-**PC:** WASD oder Linksklick = laufen · Linksklick auf Gegner, Rechtsklick oder Leertaste = angreifen · 1 bis 4 = Fähigkeiten · Q = Heiltrank · E = reden und benutzen · I = Rucksack · K = Fähigkeiten · L = Chronik
+**PC:** WASD oder Linksklick = laufen · Linksklick auf Gegner, Rechtsklick oder F = angreifen · Leertaste = Ausweichrolle · 1 bis 4 = Fähigkeiten · Q = Heiltrank · E = reden und benutzen · I = Rucksack · K = Fähigkeiten · L = Chronik
 
 **Handy und Tablet:** links irgendwo ziehen = laufen, rechts die Knöpfe. Gezielt wird automatisch auf den nächsten Gegner.
 
@@ -69,7 +71,9 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 
 ### What is inside?
 
-- Five acts of five floors each, with a champion halfway and a boss at the end: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
+- Five acts of seven floors each, with two champions on the way and a boss at the end: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
+- Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class
+- Impact: hits with knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
 - Defeated flame bearers make it back to the village as survivors
 - Every floor is generated anew: rooms, tunnels, enemies, chests, urns
 - Loot in four rarities with random properties, and a backpack that compares items; equipped gear shows on your character
@@ -80,7 +84,7 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 
 ### Controls
 
-**PC:** WASD or left click = move · left click on an enemy, right click or space = attack · 1 to 4 = skills · Q = healing potion · E = talk and use · I = backpack · K = skills · L = chronicle
+**PC:** WASD or left click = move · left click on an enemy, right click or F = attack · space = dodge roll · 1 to 4 = skills · Q = healing potion · E = talk and use · I = backpack · K = skills · L = chronicle
 
 **Phone and tablet:** drag anywhere on the left = move, buttons on the right. You aim at the nearest enemy automatically.
 

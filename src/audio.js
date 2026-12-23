@@ -39,11 +39,18 @@ export function sfx(name) {
   last[name] = now;
   const r = Math.random();
   switch (name) {
-    case 'hit': noise(0.09, 900 + r * 500, 0.22, 'lowpass', 0.3); tone(120 + r * 30, 0.08, 'square', 0.1, 0.5); break;
-    case 'crit': noise(0.16, 2600, 0.3, 'lowpass', 0.15); tone(90, 0.18, 'sawtooth', 0.2, 0.5); tone(1400, 0.1, 'triangle', 0.08, 0.5, 0.01); break;
+    case 'hit': noise(0.1, 1100 + r * 700, 0.3, 'lowpass', 0.25); tone(95 + r * 30, 0.1, 'square', 0.16, 0.45); tone(60, 0.09, 'sine', 0.3, 0.6); break;
+    case 'tick': noise(0.05, 1800 + r * 600, 0.08, 'bandpass', 0.5); break;
+    case 'slam': noise(0.2, 260, 0.45, 'lowpass', 0.4); tone(52, 0.25, 'sine', 0.5, 0.5); break;
+    case 'thud': noise(0.1, 200, 0.2, 'lowpass', 0.5); tone(70, 0.1, 'sine', 0.2, 0.6); break;
+    case 'break': noise(0.16, 2600, 0.22, 'highpass', 0.6); noise(0.12, 500, 0.2, 'lowpass', 0.4); break;
+    case 'freeze': tone(1800, 0.25, 'triangle', 0.1, 0.5); noise(0.25, 5200, 0.1, 'highpass', 0.6); break;
+    case 'shatter': noise(0.3, 4200, 0.3, 'highpass', 0.5); tone(2400, 0.12, 'triangle', 0.1, 0.4); tone(1500, 0.2, 'triangle', 0.08, 0.5, 0.05); break;
+    case 'streak': tone(165, 0.5, 'sawtooth', 0.14, 1); tone(247, 0.5, 'sawtooth', 0.12, 1, 0.07); tone(330, 0.6, 'triangle', 0.18, 1, 0.14); break;
+    case 'crit': noise(0.2, 3200, 0.4, 'lowpass', 0.12); tone(80, 0.25, 'sawtooth', 0.28, 0.45); tone(48, 0.3, 'sine', 0.5, 0.6); tone(1500, 0.12, 'triangle', 0.1, 0.5, 0.01); break;
     case 'shoot': noise(0.1, 2400 + r * 800, 0.12, 'bandpass', 0.4); tone(420 + r * 60, 0.07, 'triangle', 0.06, 0.5); break;
     case 'swing': noise(0.13, 700, 0.16, 'bandpass', 4); break;
-    case 'poof': noise(0.22, 700, 0.26, 'lowpass', 0.2); tone(110, 0.2, 'sine', 0.2, 0.45); break;
+    case 'poof': noise(0.26, 800, 0.34, 'lowpass', 0.18); tone(100, 0.24, 'sine', 0.3, 0.4); noise(0.12, 2400, 0.12, 'bandpass', 0.4, 0.02); break;
     case 'hurt': noise(0.14, 500, 0.3, 'lowpass', 0.4); tone(130, 0.2, 'sawtooth', 0.16, 0.5); break;
     case 'gold': tone(1500, 0.05, 'triangle', 0.07); tone(2100, 0.09, 'triangle', 0.07, 1, 0.045); break;
     case 'item': tone(440, 0.1, 'triangle', 0.16); tone(660, 0.1, 'triangle', 0.16, 1, 0.08); tone(880, 0.25, 'triangle', 0.14, 1, 0.16); break;
