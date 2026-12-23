@@ -3,7 +3,8 @@
 // Nothing is loaded from Google before the player opens the backup page or has switched the backup on.
 import { merge, choose } from './merge.js';
 
-export const CLIENT_ID = '';
+// public by design: Google only accepts it from the game's own web address
+export const CLIENT_ID = '196182038823-gv02bttt1nke5rm2jc68ptoh7h6sjkrg.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata', KEY = 'funkeltief-cloud', FILE = 'funkeltief-save.json';
 const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
 const EVERY = 60e3; // at most one upload a minute while playing
