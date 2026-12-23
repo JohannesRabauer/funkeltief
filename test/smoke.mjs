@@ -1,0 +1,93 @@
+// Smoke tests for the parts that run without a browser: data, texts and dungeon generation.
+// Run with: node test/smoke.mjs
+import assert from 'node:assert/strict';
+import { ACTS, CLASSES, CLASS_ORDER, ENEMIES, BOSSES, MINIONS, SLOTS, rollItem, itemName, itemPower, itemPrice, isBossFloor, xpNeed } from '../src/data.js';
+import { generate, townMap, rng32 } from '../src/dungeon.js';
+import { UI } from '../src/i18n.js';
+import * as STORY from '../src/story.js';
+
+let checks = 0;
+const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
+const both = (o, where) => ok(o && typeof o.de === 'string' && o.de.length > 0 && typeof o.en === 'string' && o.en.length > 0, 'missing de/en text: ' + where);
+
+// --- texts -----------------------------------------------------------------
+for (const [k, v] of Object.entries(UI)) ok(Array.isArray(v) && v.length === 2 && v[0] && v[1], 'UI string ' + k);
+for (const [k, v] of Object.entries(STORY.NPCS)) both(v, 'npc ' + k);
+STORY.INTRO.forEach((p, i) => both(p, 'intro ' + i));
+STORY.ENDING.forEach((p, i) => both(p, 'ending ' + i));
+STORY.OMA.forEach((lines, i) => lines.forEach((ln, j) => { both(ln, `oma ${i}/${j}`); ok(STORY.NPCS[ln.who], 'speaker ' + ln.who); }));
+ok(STORY.OMA.length === ACTS.length + 1, 'one granny talk per story stage');
+ok(STORY.PAGES.length === 15, '15 dream pages');
+STORY.PAGES.forEach((p, i) => { both(p, 'page ' + i); both(p.t, 'page title ' + i); });
+STORY.WORLD.forEach((p, i) => { both(p, 'world ' + i); both(p.t, 'world title ' + i); });
+ok(STORY.LIGHTS.length === ACTS.length, 'one dreamlight per act');
+
+// --- data ------------------------------------------------------------------
+ok(CLASS_ORDER.length === 7, 'seven classes');
+for (const id of CLASS_ORDER) {
+  const c = CLASSES[id];
+  both(c.name, 'class ' + id); both(c.blurb, 'class blurb ' + id);
+  ok(c.skills.length === 4, id + ' has four skills');
+  ok(c.skills[0].unlock === 1, id + ' starts with a skill');
+  for (const s of c.skills) { both(s.name, 'skill ' + s.id); both(s.desc, 'skill desc ' + s.id); ok(s.cost > 0 && s.cd > 0, 'skill numbers ' + s.id); if (s.minion) ok(MINIONS[s.minion], 'minion ' + s.minion); if (s.form) ok(c.forms[s.form], 'form ' + s.form); }
+  ok(c.weapons.length > 0, id + ' has weapon names');
+}
+ok(CLASSES.shifter.forms.panda, 'the shapeshifter can become a panda');
+for (const a of ACTS) {
+  both(a.name, 'act ' + a.id);
+  for (const m of a.mobs) ok(ENEMIES[m], 'enemy ' + m);
+  ok(BOSSES[a.boss], 'boss ' + a.boss);
+  both(STORY.NPCS[a.boss], 'boss npc ' + a.boss);
+  ok(STORY.BOSS_PRE[a.boss] && STORY.BOSS_POST[a.boss] && STORY.TOWN_BOSS[a.boss], 'boss dialogs ' + a.boss);
+  for (const p of BOSSES[a.boss].patterns) if (p.t === 'summon') ok(ENEMIES[p.type], 'boss summon ' + p.type);
+}
+for (const [k, e] of Object.entries(ENEMIES)) { both(e.name, 'enemy ' + k); if (e.split) ok(ENEMIES[e.split], 'split ' + e.split); }
+for (let l = 1; l < 40; l++) ok(xpNeed(l + 1) > xpNeed(l), 'xp curve rises');
+
+// --- items -----------------------------------------------------------------
+const rnd = rng32(42);
+const seenRar = new Set();
+for (let i = 0; i < 3000; i++) {
+  const cls = CLASS_ORDER[i % 7], it = rollItem(rnd, 1 + (i % 20), cls);
+  seenRar.add(it.rar);
+  ok(SLOTS.includes(it.slot), 'slot');
+  for (const lang of ['de', 'en']) { const n = itemName(it, lang); ok(n && !n.includes('undefined'), 'item name ' + n); }
+  ok(itemPower(it) > 0 && itemPrice(it) > 0, 'item power and price');
+}
+ok(seenRar.size === 4, 'all rarities drop');
+ok(rollItem(rnd, 5, 'monk', { slot: 'hat', minRar: 2 }).rar >= 2, 'minimum rarity is respected');
+
+// --- dungeons --------------------------------------------------------------
+function reach(map, sx, sy) {
+  const seen = new Uint8Array(map.w * map.h), q = [Math.floor(sy) * map.w + Math.floor(sx)];
+  seen[q[0]] = 1;
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h];
+    for (const n of [c - 1, c + 1, c - map.w, c + map.w]) if (map.tiles[n] === 1 && !seen[n]) { seen[n] = 1; q.push(n); }
+  }
+  return (x, y) => seen[Math.floor(y) * map.w + Math.floor(x)] === 1;
+}
+for (let floor = 1; floor <= 24; floor++) {
+  for (let seed = 1; seed <= 40; seed++) {
+    const map = generate(floor, seed * 7919 + floor);
+    const at = `floor ${floor} seed ${seed}`;
+    const r = reach(map, map.start.x, map.start.y);
+    ok(r(map.start.x, map.start.y), 'start is walkable, ' + at);
+    if (isBossFloor(floor)) { ok(map.boss && !map.exit, 'boss floor has a boss, ' + at); ok(r(map.boss.x, map.boss.y), 'boss reachable, ' + at); ok(Math.hypot(map.boss.x - map.start.x, map.boss.y - map.start.y) > 8, 'boss is not next to the start, ' + at); }
+    else { ok(map.exit && !map.boss, 'normal floor has stairs, ' + at); ok(r(map.exit.x, map.exit.y), 'stairs reachable, ' + at); }
+    ok(map.spawns.filter((s) => s.type !== 'pot').length >= 6, 'enough enemies, ' + at);
+    for (const s of map.spawns) { ok(ENEMIES[s.type], 'spawn type ' + s.type); ok(r(s.x, s.y), 'spawn reachable, ' + at); ok(Math.hypot(s.x - map.start.x, s.y - map.start.y) > 2, 'no spawn on the start, ' + at); }
+    for (const p of map.props) ok(r(p.x, p.y), p.kind + ' reachable, ' + at);
+    ok(map.props.filter((p) => p.kind === 'page').length === 1, 'one dream page spot, ' + at);
+    for (let x = 0; x < map.w; x++) ok(!map.tiles[x] && !map.tiles[(map.h - 1) * map.w + x], 'closed border, ' + at);
+    for (let y = 0; y < map.h; y++) ok(!map.tiles[y * map.w] && !map.tiles[y * map.w + map.w - 1], 'closed border, ' + at);
+  }
+}
+const a = generate(4, 123), b = generate(4, 123);
+ok(a.tiles.join() === b.tiles.join(), 'same seed gives the same dungeon');
+const town = townMap();
+const tr = reach(town, town.start.x, town.start.y);
+for (const p of town.props) if (p.kind === 'npc') ok(tr(p.x, p.y), 'npc reachable in town: ' + p.id);
+ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind === 'lantern'), 'town has a well and a lantern');
+
+console.log(`OK – ${checks} checks passed`);

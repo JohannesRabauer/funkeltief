@@ -1,0 +1,274 @@
+// Funkeltief – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
+import { CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, SLOT_ICON, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
+import * as STORY from './story.js';
+import { tr, L, getLang } from './i18n.js';
+import { drawPortrait } from './sprites.js';
+import { sfx, unlockAudio } from './audio.js';
+
+let A;
+const $ = (id) => document.getElementById(id);
+let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 'pages', shopGot = null, pickCls = null, titleView = 'main';
+let toastT = 0, frameN = 0, animT = 0;
+const cache = new Map();
+function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
+const pct = (v) => Math.max(0, Math.min(100, v * 100)).toFixed(1) + '%';
+
+export const ui = {
+  dirty: true,
+  blocking: () => !!(panel || dlg || st || sleeping),
+  toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); },
+  banner(title, sub) { const b = $('banner'); b.children[0].textContent = title; b.children[1].textContent = sub || ''; b.classList.remove('run'); void b.offsetWidth; b.classList.add('run'); },
+  loot(item) {
+    const P = A.getP(), better = isBetter(item, P);
+    const d = document.createElement('div'); d.style.color = RARITY[item.rar].color; d.textContent = (better ? '⬆ ' : '') + SLOT_ICON[item.slot] + ' ' + A.nameOf(item);
+    $('lootlog').appendChild(d); setTimeout(() => d.remove(), 4000);
+  },
+  dialog(lines, cb) { dlg = { lines, i: 0, cb }; $('dialog').hidden = false; showLine(); },
+  story(pages, cb) { st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
+  asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">😴</div><h2>${tr('asleep')}</h2><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
+  page(idx) { sel = idx; ui.open('page'); },
+  open(name) { panel = name; shopGot = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
+  close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
+  escape() { if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu'); },
+  advance() { if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
+  showTitle() { titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
+  hud, minimap,
+};
+
+function isBetter(item, P) { const cur = P.equip[item.slot]; return !cur || itemPower(item) > itemPower(cur); }
+function wake() { const cb = sleeping; sleeping = null; $('sleep').hidden = true; if (cb) cb(); }
+
+// ------------------------------------------------------------------ dialog + story
+function showLine() {
+  const ln = dlg.lines[dlg.i];
+  $('dlgName').textContent = L(STORY.NPCS[ln.who]);
+  $('dlgText').textContent = L(ln);
+  $('dialog').dataset.who = ln.who;
+  $('dialog').classList.toggle('hero', ln.who === 'hero');
+}
+function nextLine() { sfx('ui'); if (++dlg.i >= dlg.lines.length) { const cb = dlg.cb; dlg = null; $('dialog').hidden = true; if (cb) cb(); } else showLine(); }
+function showStory() {
+  const p = st.pages[st.i];
+  $('storyText').textContent = L(p);
+  $('story').dataset.who = p.art;
+  $('storyDots').textContent = st.pages.map((_, i) => (i === st.i ? '●' : '○')).join(' ');
+  $('storyNext').textContent = tr(st.i === st.pages.length - 1 ? 'start' : 'next');
+  $('storySkip').textContent = tr('skip');
+}
+function endStory() { const cb = st.cb; st = null; $('story').hidden = true; if (cb) cb(); }
+function nextStory() { sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
+
+// ------------------------------------------------------------------ hud
+function hud(G, P) {
+  frameN++;
+  set($('hpFill'), 'width', pct(P.hp / P.maxHp)); set($('resFill'), 'width', pct(P.res / P.maxRes)); set($('xpFill'), 'width', pct(P.xp / xpNeed(P.level)));
+  set($('hpText'), 'text', Math.ceil(P.hp) + ' / ' + P.maxHp);
+  set($('lvl'), 'text', tr('level', { n: P.level })); set($('gold'), 'text', '🪙 ' + P.gold);
+  const c = CLASSES[P.cls];
+  const btns = $('actions').querySelectorAll('.sk');
+  for (let i = 0; i < 4; i++) {
+    const s = c.skills[i], b = btns[i], rank = P.ranks[i];
+    set(b.children[1], 'height', rank ? pct(P.cds[i] / (s.cd * (1 - P.s.cdr / 100))) : '0%');
+    const cls = 'sk' + (!rank ? ' locked' : P.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : '');
+    if (cache.get('skc' + i) !== cls) { cache.set('skc' + i, cls); b.className = cls; }
+  }
+  set($('potN'), 'text', String(P.potions));
+  const pt = A.promptText();
+  set($('prompt'), 'hidden', !pt || ui.blocking()); if (pt) set($('prompt'), 'text', pt);
+  const boss = G.boss && !G.boss.dead && G.boss.awake ? G.boss : null;
+  set($('bossbar'), 'hidden', !boss);
+  if (boss) { set($('bossName'), 'text', L(boss.def.name)); set($('bossFill'), 'width', pct(boss.hp / boss.maxHp)); }
+  if (frameN % 12 === 0) {
+    set($('placeName'), 'text', !G.floor ? tr('town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(ACTS[Math.floor((G.floor - 1) / 3) % 5].name)) + ' · ' + tr('floor', { n: G.floor }));
+    set($('quest'), 'text', '⭐ ' + A.questText());
+    const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🏮', lid: '🛡️', luck: '🍀', breath: '🍃', smoke: '💨' };
+    set($('buffs'), 'html', P.buffs.map((b) => `<span>${icons[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join(''));
+    set($('bHome'), 'hidden', !G.floor);
+  }
+  if (ui.dirty || frameN % 90 === 0) {
+    ui.dirty = false;
+    $('bagDot').hidden = !P.inv.some((it) => isBetter(it, P));
+    $('skDot').hidden = !(P.points > 0 && P.ranks.some((r) => r > 0 && r < MAX_RANK));
+    drawPortrait($('face'), 'hero', P.cls, 0);
+    btns.forEach((b, i) => { b.children[0].textContent = c.skills[i].icon; b.title = L(c.skills[i].name); });
+  }
+}
+function minimap(G, P) {
+  const cv = $('mini'), c = cv.getContext('2d'), m = G.map;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.translate(cv.width / 2, cv.height / 2); c.scale(2.8, 1.4); c.rotate(Math.PI / 4); c.translate(-P.x, -P.y);
+  const R = 30, px = Math.floor(P.x), py = Math.floor(P.y);
+  c.fillStyle = 'rgba(255,255,255,0.75)';
+  for (let y = Math.max(0, py - R); y <= Math.min(m.h - 1, py + R); y++) for (let x = Math.max(0, px - R); x <= Math.min(m.w - 1, px + R); x++) {
+    const i = y * m.w + x; if (G.explored[i] && m.tiles[i]) c.fillRect(x, y, 1.08, 1.08);
+  }
+  const dot = (x, y, col, s) => { c.fillStyle = col; c.fillRect(x - s / 2, y - s / 2, s, s); };
+  for (const p of G.props) if (G.explored[Math.floor(p.y) * m.w + Math.floor(p.x)]) {
+    if (p.kind === 'stairs' || p.kind === 'well' || p.kind === 'portal') dot(p.x, p.y, '#ffe14d', 3);
+    else if (p.kind === 'light') dot(p.x, p.y, '#ffffff', 3);
+    else if (p.kind === 'npc') dot(p.x, p.y, '#7ee58a', 2);
+    else if (p.kind === 'chest' && !p.open) dot(p.x, p.y, '#ff9a3d', 2);
+    else if (p.kind === 'page') dot(p.x, p.y, '#b78cff', 2);
+  }
+  if (G.boss && !G.boss.dead && G.explored[Math.floor(G.boss.y) * m.w + Math.floor(G.boss.x)]) dot(G.boss.x, G.boss.y, '#ff5a6e', 4);
+  dot(P.x, P.y, '#1c2444', 4.4); dot(P.x, P.y, '#5bc8ff', 2.8);
+}
+
+// ------------------------------------------------------------------ panels
+function itemCell(it, P, eq) {
+  const up = !eq && isBetter(it, P) ? '<i class="up">⬆</i>' : '';
+  return `<button class="it${sel === it.id ? ' sel' : ''}" style="--rc:${RARITY[it.rar].color}" data-act="sel:${it.id}">${SLOT_ICON[it.slot]}${up}</button>`;
+}
+function findItem(P, id) { return P.inv.find((q) => q.id === id) || SLOTS.map((s) => P.equip[s]).find((q) => q && q.id === id); }
+function detail(P) {
+  const it = sel && findItem(P, sel);
+  if (!it) return `<p class="hint">${tr('bag_hint')}</p>`;
+  const eq = P.equip[it.slot] === it, cur = eq ? null : P.equip[it.slot];
+  const keys = [...new Set([...Object.keys(it.aff), ...(cur ? Object.keys(cur.aff) : [])])];
+  const rows = keys.map((k) => {
+    const v = it.aff[k] || 0, d = cur ? v - (cur.aff[k] || 0) : 0;
+    const diff = cur && d ? `<em class="${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : ''}${d}</em>` : '';
+    return `<li>${v ? '+' + v + AFFIX[k].unit : '–'} ${L(AFFIX[k].name)} ${diff}</li>`;
+  }).join('');
+  const pw = itemPower(it), pd = cur ? pw - itemPower(cur) : 0;
+  return `<div class="detail" style="--rc:${RARITY[it.rar].color}"><h3>${A.nameOf(it)}</h3>
+    <p class="sub">${L(RARITY[it.rar].name)} · ${tr('slot_' + it.slot)} · ${tr('floor', { n: it.ilvl })}</p>
+    <p class="pw">${tr('power')}: <b>${pw}</b> ${cur && pd ? `<em class="${pd > 0 ? 'pos' : 'neg'}">${pd > 0 ? '⬆ +' : '⬇ '}${pd}</em>` : ''}</p>
+    <ul>${rows}</ul>
+    <div class="row">${eq ? `<span class="tag">${tr('equipped')}</span>` : `<button class="btn go" data-act="equip">${tr('equip')}</button><button class="btn" data-act="sell">${tr('sell')} +${itemPrice(it)} 🪙</button>`}</div></div>`;
+}
+const PANELS = {
+  bag(P) {
+    const eq = SLOTS.map((s) => `<div class="slot"><small>${tr('slot_' + s)}</small>${P.equip[s] ? itemCell(P.equip[s], P, true) : `<span class="it none">${SLOT_ICON[s]}</span>`}</div>`).join('');
+    let grid = P.inv.map((it) => itemCell(it, P)).join('');
+    for (let i = P.inv.length; i < 24; i++) grid += '<span class="it none"></span>';
+    const stats = `<div class="stats"><span>❤️ ${P.maxHp}</span><span>⚔️ ${Math.round(P.dmg)}</span><span>🛡️ ${P.s.armor}</span><span>🍀 ${Math.round(P.s.crit)}%</span><span>🪙 ${P.gold}</span></div>`;
+    return [tr('bag'), `<div class="eq">${eq}</div>${stats}<div class="grid">${grid}</div>${detail(P)}${P.inv.some((q) => q.rar === 0) ? `<button class="btn wide" data-act="sellcommon">${tr('sell_common')}</button>` : ''}`];
+  },
+  skills(P) {
+    const c = CLASSES[P.cls];
+    const rows = c.skills.map((s, i) => {
+      const r = P.ranks[i];
+      const pips = r ? '●'.repeat(r) + '○'.repeat(MAX_RANK - r) : '🔒 ' + tr('locked', { n: s.unlock });
+      const can = P.points > 0 && r > 0 && r < MAX_RANK;
+      return `<div class="skrow${r ? '' : ' dim'}"><div class="skic">${s.icon}<small>${i + 1}</small></div><div class="sktx"><b>${L(s.name)}</b> <span class="pips">${pips}</span><p>${L(s.desc)}</p><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div>${can ? `<button class="btn go plus" data-act="rank:${i}">+</button>` : ''}</div>`;
+    }).join('');
+    return [tr('skills'), `<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p>${rows}<p class="hint">${tr('rank_hint')}</p>`];
+  },
+  book(P) {
+    const tabs = ['pages', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
+    let body = '';
+    if (bookTab === 'pages') body = STORY.PAGES.map((p, i) => (P.pages.includes(i) ? `<div class="page"><b>${i + 1}. ${L(p.t)}</b><p>${L(p)}</p></div>` : `<div class="page dim"><b>${i + 1}. ???</b><p>${tr('page_missing', { n: i + 1 })}</p></div>`)).join('');
+    else if (bookTab === 'world') body = STORY.WORLD.map((p) => `<div class="page"><b>${L(p.t)}</b><p>${L(p)}</p></div>`).join('') + `<p class="hint">${tr('kills', { n: P.kills })}</p>`;
+    else body = `<div class="page"><p>🖥️ ${tr('ctrl_pc')}</p></div><div class="page"><p>📱 ${tr('ctrl_touch')}</p></div>`;
+    return [tr('book'), `<div class="tabs">${tabs}</div>${body}`];
+  },
+  page(P) { const p = STORY.PAGES[sel]; return ['📜 ' + tr('page_found'), `<div class="page big"><b>${L(p.t)}</b><p>${L(p)}</p></div><button class="btn go wide" data-act="close">${tr('next')}</button>`]; },
+  menu() {
+    const S = A.G.settings, tog = (k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-act="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`;
+    return [tr('menu'), `<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${tog('sound')}${tog('music')}${tog('shake')}
+      <div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-act="fs">⛶</button></div><button class="btn wide" data-act="title">${tr('totitle')}</button><p class="hint">${tr('credits')}</p>`];
+  },
+  home() { return ['🏠 ' + tr('home'), `<p>${tr('home_q')}</p><div class="row"><button class="btn go" data-act="home">${tr('yes')}</button><button class="btn" data-act="close">${tr('no')}</button></div>`]; },
+  shop(P) {
+    const bp = bagPrice(P.level), pp = potionPrice(P.maxFloor);
+    const bags = SLOTS.map((s) => `<button class="btn" data-act="bag:${s}">${SLOT_ICON[s]} ${tr('slot_' + s)}</button>`).join('');
+    const got = shopGot ? `<div class="got" style="--rc:${RARITY[shopGot.rar].color}">${tr('you_got')} <b>${SLOT_ICON[shopGot.slot]} ${A.nameOf(shopGot)}</b> (${L(RARITY[shopGot.rar].name)}, ${tr('power')} ${itemPower(shopGot)})</div>` : '';
+    return [tr('shop'), `<p class="points">🪙 <b>${P.gold}</b></p>
+      <div class="shoprow"><div><b>🍯 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
+      <div class="shoprow col"><div><b>🎁 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr('buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
+  },
+  well(P) {
+    let h = '';
+    const cur = P.acts * 3;
+    if (P.acts < 5 && P.maxFloor > cur + 1) h += `<button class="btn go wide" data-act="floor:${P.maxFloor}">▶ ${tr('well_continue', { n: P.maxFloor })}</button>`;
+    ACTS.forEach((a, i) => {
+      const open = P.acts >= i;
+      h += `<button class="btn wide act${open ? '' : ' dim'}" ${open ? `data-act="floor:${i * 3 + 1}"` : 'disabled'} style="--rc:${a.light}"><b>${tr('act', { n: i + 1 })}: ${L(a.name)}</b><small>${open ? tr('floor', { n: i * 3 + 1 }) + (P.acts > i ? ' ⭐' : '') : '🔒 ' + tr('well_locked')}</small></button>`;
+    });
+    if (P.acts >= 5) h += `<button class="btn go wide" data-act="floor:${Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor)}">🌙 ${tr('depths')} · ${tr('floor', { n: Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor) })}</button>`;
+    return ['🕳️ ' + tr('well'), h];
+  },
+};
+function render() {
+  if (!panel) return;
+  const [title, body] = PANELS[panel](A.getP());
+  $('modalTitle').textContent = title; $('modalBody').innerHTML = body;
+}
+function act(a) {
+  const P = A.getP(), [cmd, arg] = a.split(':');
+  switch (cmd) {
+    case 'close': return ui.close();
+    case 'sel': sel = arg; sfx('ui'); break;
+    case 'equip': { const it = findItem(P, sel); if (it) A.equip(it); break; }
+    case 'sell': { const it = findItem(P, sel); if (it) { A.sell(it); sel = null; } break; }
+    case 'sellcommon': A.sellCommon(); sel = null; break;
+    case 'rank': A.rankUp(+arg); break;
+    case 'tab': bookTab = arg; sfx('ui'); break;
+    case 'lang': A.changeLang(arg); cache.clear(); ui.dirty = true; break;
+    case 'toggle': A.setSetting(arg, !A.G.settings[arg]); sfx('ui'); break;
+    case 'fs': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
+    case 'title': ui.close(); return A.toTitle();
+    case 'potion': A.buyPotion(); break;
+    case 'bag': shopGot = A.buyBag(arg) || shopGot; break;
+    case 'floor': ui.close(); return A.enterFloor(+arg);
+    case 'home': ui.close(); return A.enterTown();
+  }
+  ui.dirty = true; render();
+}
+
+// ------------------------------------------------------------------ title
+function renderTitle() {
+  const t = $('title');
+  const langs = `<div class="langs"><button class="btn small${getLang() === 'de' ? ' go' : ''}" data-t="lang:de">Deutsch</button><button class="btn small${getLang() === 'en' ? ' go' : ''}" data-t="lang:en">English</button></div>`;
+  if (titleView === 'main') {
+    const heroes = CLASS_ORDER.map((c) => `<canvas width="96" height="96" data-hero="${c}"></canvas>`).join('');
+    t.innerHTML = `${langs}<div class="logo"><h1>${tr('title')}</h1><p>${tr('tagline')}</p></div><div class="parade">${heroes}</div>
+      <div class="tbtns">${A.hasSave() ? `<button class="btn go big" data-t="continue">▶ ${tr('continue')}</button>` : ''}<button class="btn big${A.hasSave() ? '' : ' go'}" data-t="new">✨ ${tr('newgame')}</button></div>
+      <p class="credits">${tr('credits')}</p>`;
+  } else {
+    const cards = CLASS_ORDER.map((c) => `<button class="ccard${pickCls === c ? ' on' : ''}" data-t="pick:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b></button>`).join('');
+    const c = pickCls && CLASSES[pickCls];
+    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${c.skills.map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${A.hasSave() ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
+    t.innerHTML = `${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}<button class="btn small backbtn" data-t="back">← ${tr('back')}</button>`;
+  }
+}
+function titleAct(a) {
+  const [cmd, arg] = a.split(':');
+  unlockAudio(); sfx('ui');
+  if (cmd === 'lang') { A.changeLang(arg); cache.clear(); return renderTitle(); }
+  if (cmd === 'new') { titleView = 'pick'; pickCls = null; return renderTitle(); }
+  if (cmd === 'back') { titleView = 'main'; return renderTitle(); }
+  if (cmd === 'pick') { pickCls = arg; return renderTitle(); }
+  const go = () => { $('title').hidden = true; $('hud').hidden = false; ui.dirty = true; cache.clear(); };
+  if (cmd === 'continue') { go(); A.continueGame(); }
+  if (cmd === 'start' && pickCls) { go(); A.newGame(pickCls); }
+}
+
+export function initUI(api) {
+  A = api;
+  const hold = (el, on, off) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); on(e); }); if (off) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, off); };
+  const acts = $('actions');
+  for (let i = 3; i >= 0; i--) { const b = document.createElement('button'); b.className = 'sk'; b.dataset.i = i; b.innerHTML = `<span></span><i id="cdv${i}"></i><em>${i + 1}</em>`; acts.prepend(b); }
+  acts.querySelectorAll('.sk').forEach((b) => hold(b, () => A.cast(+b.dataset.i)));
+  hold($('bPot'), () => A.usePotion());
+  hold($('bAtk'), () => { A.input.atk = true; $('bAtk').classList.add('down'); }, () => { A.input.atk = false; $('bAtk').classList.remove('down'); });
+  hold($('prompt'), () => A.interact());
+  $('bBag').onclick = () => ui.open('bag'); $('bSkills').onclick = () => ui.open('skills'); $('bBook').onclick = () => ui.open('book');
+  $('bMenu').onclick = () => ui.open('menu'); $('bHome').onclick = () => ui.open('home');
+  $('modalClose').onclick = () => ui.close();
+  $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) return ui.close(); const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
+  $('sleep').addEventListener('click', (e) => { if (e.target.closest('[data-act]')) wake(); });
+  $('dialog').addEventListener('click', () => nextLine());
+  $('storyNext').onclick = () => nextStory(); $('storySkip').onclick = () => { sfx('ui'); endStory(); };
+  $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) titleAct(b.dataset.t); });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  // small animated portraits (title parade, class cards, dialog, story)
+  setInterval(() => {
+    animT += 0.07;
+    if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT));
+    const P = A.getP();
+    if (dlg && P) drawPortrait($('dlgFace'), $('dialog').dataset.who, P.cls, animT);
+    if (st && P) drawPortrait($('storyArt'), $('story').dataset.who, P.cls, animT);
+  }, 70);
+}
