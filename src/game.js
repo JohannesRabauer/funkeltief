@@ -122,7 +122,7 @@ function loadMap(map, pal) {
   G.map = map; G.tiles = S.makeTiles(pal, map.wild ? map.nature : null); G.pal = pal;
   G.explored = new Uint8Array(map.w * map.h);
   G.edge = new Uint8Array(map.w * map.h);
-  G.dist = new Int16Array(map.w * map.h);
+  fields.clear();
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     if (map.tiles[y * map.w + x]) continue;
     let e = 0;
@@ -145,7 +145,7 @@ function loadMap(map, pal) {
   P.x = map.start.x; P.y = map.start.y; P.dash = null; P.moveTo = null; P.dead = false; P.cocoa = 0; P.buffs = P.buffs.filter((b) => !b.form);
   const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy;
   mouse.l = mouse.r = false; input.atk = false;
-  flow(); reveal();
+  reveal();
 }
 export function enterTown(first) {
   G.floor = 0; G.lights = P.acts;
@@ -195,24 +195,77 @@ function moveEnt(e, dx, dy, r) {
   return moved;
 }
 function los(x0, y0, x1, y1) {
-  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 0.35);
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 0.1); // fine steps: a shot must not count as possible when it would clip a corner
   for (let i = 1; i < n; i++) if (!walk(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n)) return false;
   return true;
 }
-const queue = new Int32Array(64 * 64);
-function flow() {
-  const m = G.map, D = G.dist; D.fill(-1);
-  const s = Math.floor(P.y) * m.w + Math.floor(P.x);
+// Path fields: how many steps every walkable tile is away from one tile. The map never changes, so a field stays valid;
+// the last few are kept because many creatures head for the same place.
+const fields = new Map(), FIELDS = 96;
+function fieldTo(x, y) {
+  const m = G.map, s = Math.floor(y) * m.w + Math.floor(x);
+  let D = fields.get(s); if (D) { fields.delete(s); fields.set(s, D); return D; }
+  if (fields.size >= FIELDS) { const k = fields.keys().next().value; D = fields.get(k); fields.delete(k); } else D = new Int16Array(m.w * m.h);
+  D.fill(-1); fields.set(s, D); if (m.tiles[s] !== 1) return D;
+  if (queue.length < D.length) queue = new Int32Array(D.length);
   let h = 0, t = 0; queue[t++] = s; D[s] = 0;
   while (h < t) {
-    const c = queue[h++], d = D[c];
-    if (d >= 26) continue;
-    const cx = c % m.w;
-    if (cx > 0 && m.tiles[c - 1] === 1 && D[c - 1] < 0) { D[c - 1] = d + 1; queue[t++] = c - 1; }
-    if (cx < m.w - 1 && m.tiles[c + 1] === 1 && D[c + 1] < 0) { D[c + 1] = d + 1; queue[t++] = c + 1; }
-    if (c >= m.w && m.tiles[c - m.w] === 1 && D[c - m.w] < 0) { D[c - m.w] = d + 1; queue[t++] = c - m.w; }
-    if (c < m.w * (m.h - 1) && m.tiles[c + m.w] === 1 && D[c + m.w] < 0) { D[c + m.w] = d + 1; queue[t++] = c + m.w; }
+    const c = queue[h++], d = D[c] + 1, cx = c % m.w;
+    if (cx > 0 && m.tiles[c - 1] === 1 && D[c - 1] < 0) { D[c - 1] = d; queue[t++] = c - 1; }
+    if (cx < m.w - 1 && m.tiles[c + 1] === 1 && D[c + 1] < 0) { D[c + 1] = d; queue[t++] = c + 1; }
+    if (c >= m.w && m.tiles[c - m.w] === 1 && D[c - m.w] < 0) { D[c - m.w] = d; queue[t++] = c - m.w; }
+    if (c < m.w * (m.h - 1) && m.tiles[c + m.w] === 1 && D[c + m.w] < 0) { D[c + m.w] = d; queue[t++] = c + m.w; }
   }
+  return D;
+}
+let queue = new Int32Array(64 * 64);
+/** Steps from a creature to a place, -1 if there is no way. */
+const stepsTo = (e, x, y) => fieldTo(x, y)[Math.floor(e.y) * G.map.w + Math.floor(e.x)];
+/** The one body size used for everything that moves a creature. Mixing sizes leaves it wedged in a wall. */
+const bodyR = (e) => Math.min(e.r, 0.42) * 0.8;
+/** Is there room for the whole body all the way along this line? */
+function clearWay(x0, y0, x1, y1, r) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.15);
+  for (let i = 1; i <= n; i++) if (!canStand(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, r)) return false;
+  return true;
+}
+/** Whatever put it there: a creature that overlaps a wall is moved to the nearest spot where it fits. */
+function freeBody(e) {
+  const r = bodyR(e); if (canStand(e.x, e.y, r)) return;
+  const cx = Math.floor(e.x), cy = Math.floor(e.y), q = r + 0.002; let bx = P.x, by = P.y;
+  for (let R = 1, bd = 1e9; R < 9 && bd === 1e9; R++) for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) {
+    if (!walk(x + 0.5, y + 0.5)) continue;
+    const nx = clamp(e.x, x + q, x + 1 - q), ny = clamp(e.y, y + q, y + 1 - q), d = Math.hypot(nx - e.x, ny - e.y); if (d < bd) { bd = d; bx = nx; by = ny; }
+  }
+  e.x = bx; e.y = by;
+}
+/** One step towards a point. Blocked on one side, it slides along the wall with the full step instead of creeping. */
+function stepTo(e, tx, ty, len, r) {
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy); if (d < 1e-4) return;
+  const l = Math.min(len, d), sx = (dx / d) * l, sy = (dy / d) * l, x = canStand(e.x + sx, e.y, r); if (x) e.x += sx;
+  const y = canStand(e.x, e.y + sy, r); if (y) e.y += sy;
+  if (!x && Math.abs(dy) > 0.02) { const k = Math.sign(dy) * Math.min(Math.abs(ty - e.y), len - Math.abs(y ? sy : 0)); if (canStand(e.x, e.y + k, r)) e.y += k; }
+  else if (!y && Math.abs(dx) > 0.02) { const k = Math.sign(dx) * Math.min(Math.abs(tx - e.x), len - Math.abs(x ? sx : 0)); if (canStand(e.x + k, e.y, r)) e.x += k; }
+}
+/** Walks to a place around every corner: straight if there is room, otherwise along the path field, cutting corners only where the body fits. */
+function nav(e, tx, ty, sp, dt) {
+  const r = bodyR(e), m = G.map; let gx = tx, gy = ty;
+  if (e.strict > 0) e.strict -= dt;
+  if (e.slim > 0) e.slim -= dt; // jammed in a doorway, away from the fight: squeezes past the others for a moment
+  if (e.strict > 0 || !clearWay(e.x, e.y, tx, ty, r)) {
+    const F = fieldTo(tx, ty); let c = Math.floor(e.y) * m.w + Math.floor(e.x);
+    for (let i = 0; i < 9 && F[c] > 0; i++) {
+      const want = F[c] - 1; c = F[c - 1] === want ? c - 1 : F[c + 1] === want ? c + 1 : F[c - m.w] === want ? c - m.w : c + m.w;
+      const x = (c % m.w) + 0.5, y = Math.floor(c / m.w) + 0.5;
+      if (i && (e.strict > 0 || !clearWay(e.x, e.y, x, y, r))) break;
+      gx = x; gy = y;
+    }
+  }
+  faceTo(e, gx - e.x, gy - e.y); stepTo(e, gx, gy, sp * dt, r);
+  // no headway for a while: go tile by tile through the middle until it is out of there
+  if (!(G.t - e.nvT < 0.3)) { e.nvS = G.t; e.nvX = e.x; e.nvY = e.y; e.jam = 0; }
+  e.nvT = G.t;
+  if (G.t - e.nvS > 0.7) { if (Math.hypot(e.x - e.nvX, e.y - e.nvY) < sp * 0.12) { e.strict = 1.2; e.jam++; if (Math.hypot(tx - e.x, ty - e.y) > 3) e.slim = 1.6; } else e.jam = 0; e.nvS = G.t; e.nvX = e.x; e.nvY = e.y; }
 }
 function reveal() {
   const m = G.map, R = m.wild ? 13 : 7, px = Math.floor(P.x), py = Math.floor(P.y);
@@ -311,7 +364,7 @@ function mkEnemy(type, x, y, elite, champ) {
 function mkEnemy0(type, x, y, elite, champ) {
   const d = ENEMIES[type], f = Math.max(1, G.floor);
   const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd()) * (champ ? 10 : elite ? 3.5 : 1));
-  return { type, def: d, champ: !!champ, x, y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
+  return { type, def: d, champ: !!champ, x, y, hx0: x, hy0: y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 // measured with nine bot campaigns: the first four guardians were too tame, the last one a wall
 const BOSS_DMG = [1.3, 1.35, 1.35, 1.25, 0.86];
@@ -321,24 +374,12 @@ function mkBoss(type, x, y) {
   return { type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * dmgScale(f) * (main ? BOSS_DMG[a] : 1), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
 }
 function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face = s > 0 ? 1 : -1; }
-function steer(e, tx, ty, sp, dt) {
-  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
-  moveEnt(e, (dx / d) * sp * dt, (dy / d) * sp * dt, Math.min(e.r, 0.42) * 0.8);
-  faceTo(e, dx, dy);
-}
-function chase(e, sp, dt) {
-  const m = G.map, ex = Math.floor(e.x), ey = Math.floor(e.y), D = G.dist;
-  const here = D[ey * m.w + ex];
-  if (here <= 1) return steer(e, P.x, P.y, sp, dt);
-  let best = here, bx = ex, by = ey;
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    if (!dx && !dy) continue;
-    const v = D[(ey + dy) * m.w + ex + dx];
-    if (v < 0 || v >= best) continue;
-    if (dx && dy && (D[ey * m.w + ex + dx] < 0 || D[(ey + dy) * m.w + ex] < 0)) continue;
-    best = v; bx = ex + dx; by = ey + dy;
-  }
-  steer(e, bx + 0.5, by + 0.5, sp, dt);
+/** Straight ahead, for backing off. Everything that wants to arrive somewhere uses nav(). */
+function steer(e, tx, ty, sp, dt) { faceTo(e, tx - e.x, ty - e.y); stepTo(e, tx, ty, sp * dt, bodyR(e)); }
+/** Forgets the hero: back to where it came from, asleep. If that would happen in view, it stays where it is. */
+function settle(e, always) {
+  e.awake = false; e.state = 'idle'; e.st = 0; e.farT = 0; e.kx = e.ky = 0; e.slam = 0; e.burnT = e.poisT = e.curseT = e.chillT = e.stunT = e.stag = 0; e.poisN = e.chillN = 0;
+  if (e.hx0 != null && (always || (dist(e, P) > 14 && Math.hypot(e.hx0 - P.x, e.hy0 - P.y) > 14))) { e.x = e.hx0; e.y = e.hy0; }
 }
 function hurt(tgt, dmg, src) {
   if (tgt === P) {
@@ -366,7 +407,7 @@ function updateEnemy(e, dt) {
   e.sq = Math.max(0, (e.sq || 0) - dt * 7);
   if (e.kx || e.ky) {
     const sp = Math.hypot(e.kx, e.ky), ox = e.x, oy = e.y;
-    moveEnt(e, e.kx * dt, e.ky * dt, Math.min(e.r, 0.42) * 0.8);
+    moveEnt(e, e.kx * dt, e.ky * dt, bodyR(e));
     // thrown against a wall: it hurts, and it takes a moment to get up again
     if (sp > 6 && e.slam > 0 && Math.hypot(e.x - ox, e.y - oy) < sp * dt * 0.45) {
       const d = e.slam; e.slam = 0; e.kx = e.ky = 0; e.stunT = Math.max(e.stunT, 0.8); e.sq = 1;
@@ -376,6 +417,7 @@ function updateEnemy(e, dt) {
     const k = Math.exp(-7 * dt); e.kx *= k; e.ky *= k; if (Math.abs(e.kx) + Math.abs(e.ky) < 0.15) { e.kx = e.ky = 0; e.slam = 0; }
   }
   if (e.ai === 'none') return;
+  freeBody(e);
   // burning, poisoned, chilled, frozen, cursed
   if (e.burnT > 0 || e.poisT > 0) {
     e.dotT = (e.dotT || 0) - dt;
@@ -395,22 +437,25 @@ function updateEnemy(e, dt) {
   if (e.stunT > 0) { e.stunT -= dt; return; }
   const slow = e.slowT > 0 ? 0.5 : 1; e.slowT -= dt;
   let tgt = P, d = dist(e, P);
-  for (const m of G.minions) { if (m.downT > 0) continue; const dm = dist(e, m) - (m.def.taunt ? 1.5 : 0); if (dm < d - 0.4) { d = dm; tgt = m; } }
+  for (const m of G.minions) { if (m.downT > 0) continue; const dm = dist(e, m) - (m.def.taunt ? 1.5 : 0); if (dm < d - 0.4 && (dist(e, m) < 1.5 || los(e.x, e.y, m.x, m.y))) { d = dm; tgt = m; } }
   if (tgt !== P) d = dist(e, tgt);
   if (P.dead) return;
   if (!e.awake) { if (dist(e, P) < 7 && (e.boss || los(e.x, e.y, P.x, P.y) || dist(e, P) < 3.5)) wake(e); else return; }
+  // too far behind for too long: it gives up
+  if (!e.boss && !e.wag) { const far = dist(e, P) > 16 || stepsTo(e, P.x, P.y) > 32; e.farT = far ? (e.farT || 0) + dt : 0; if (e.farT > 4) return settle(e); }
   e.cd -= dt;
   if (e.mod === 'storm') { e.mt = (e.mt ?? 2.5) - dt; if (e.mt <= 0) { e.mt = 4.5; for (let i = 0; i < 6; i++) enemyShot(e, e.t + (i * TAU) / 6, 4, e.dmg * 0.6, EL.shock); sfx('shoot'); } }
   if (e.mod === 'swift') e.cd -= dt * 0.5;
   const sp = e.speed * slow;
-  const go = () => (tgt === P ? chase(e, sp, dt) : steer(e, tgt.x, tgt.y, sp, dt));
+  const go = () => nav(e, tgt.x, tgt.y, sp, dt), sees = d < 1.5 || los(e.x, e.y, tgt.x, tgt.y);
   switch (e.ai) {
     case 'chase': if (!melee(e, tgt, d, dt)) go(); break;
     case 'shoot': case 'cast':
-      if (d > 6) go();
+      e.peek = sees ? (e.peek || 0) - dt : 0.8; // comes all the way round the corner, so it does not block those behind it
+      if (d > 6 || !sees || (e.peek > 0 && d > 2.8)) go();
       else if (d < 2.8) steer(e, e.x * 2 - tgt.x, e.y * 2 - tgt.y, sp * 0.7, dt);
       else faceTo(e, tgt.x - e.x, tgt.y - e.y);
-      if (d < 7 && e.cd <= 0) {
+      if (d < 7 && sees && e.cd <= 0) {
         if (e.ai === 'shoot') { enemyShot(e, Math.atan2(tgt.y - e.y, tgt.x - e.x), 5, e.dmg, e.def.pcol); e.cd = 2.2 + rnd(); }
         else { G.warns.push({ x: tgt.x, y: tgt.y, r: 1.2, t: 0, delay: 0.95, dmg: e.dmg }); e.cd = 3 + rnd(); }
       }
@@ -418,13 +463,13 @@ function updateEnemy(e, dt) {
     case 'charge':
       if (e.state === 'cwind') { e.st -= dt; if (e.st <= 0) { e.state = 'dash'; e.st = 0.45; e.hitP = false; } break; }
       if (e.state === 'dash') {
-        const ok = moveEnt(e, e.dx * 9 * slow * dt, e.dy * 9 * slow * dt, e.r * 0.8);
+        const ok = moveEnt(e, e.dx * 9 * slow * dt, e.dy * 9 * slow * dt, bodyR(e));
         if (!e.hitP && dist(e, tgt) < e.r + tgt.r + 0.25) { hurt(tgt, e.dmg * 1.3, e); e.hitP = true; }
         e.st -= dt; if (e.st <= 0 || !ok) { e.state = 'idle'; e.cd = 2.4 + rnd(); }
         break;
       }
       if (d < 5 && d > 1.4 && e.cd <= 0 && los(e.x, e.y, tgt.x, tgt.y)) { e.state = 'cwind'; e.st = 0.6; e.dx = (tgt.x - e.x) / d; e.dy = (tgt.y - e.y) / d; faceTo(e, e.dx, e.dy); break; }
-      if (!melee(e, tgt, d, dt) && d > 2.2) go();
+      if (!melee(e, tgt, d, dt) && (d > 2.2 || !sees)) go();
       break;
     case 'boss': bossAI(e, tgt, d, dt, sp); break;
   }
@@ -445,7 +490,7 @@ function bossAI(e, tgt, d, dt, sp) {
     e.st -= dt; if (e.st <= 0 || !ok) e.state = 'idle';
     return;
   }
-  if (!melee(e, tgt, d, dt)) { if (tgt === P) chase(e, sp, dt); else steer(e, tgt.x, tgt.y, sp, dt); }
+  if (!melee(e, tgt, d, dt)) nav(e, tgt.x, tgt.y, sp, dt);
   e.pt -= dt;
   if (e.pt > 0) return;
   e.pt = def.gap * (e.hp < e.maxHp / 2 ? 0.7 : 1);
@@ -634,8 +679,9 @@ export function hurtPlayer(dmg, src) {
       G.shots = []; G.warns = []; G.minions = []; spawnCompany();
       // defiance: every death on the same floor makes the hero a bit stronger, so nobody gets stuck
       P.cocoa = Math.min(6, (P.cocoa || 0) + 1); ui.toast('🔥 ' + tr('cocoa', { n: P.cocoa })); flash(P.x, P.y, 260, '#ff8a3a', 0.8);
-      if (G.boss && !G.boss.dead) { G.boss.hp = G.boss.maxHp; G.boss.awake = false; G.boss.state = 'idle'; G.boss.x = G.map.boss.x; G.boss.y = G.map.boss.y; }
-      for (const e of G.enemies) if (!e.boss && e.awake && dist(e, P) < 6) e.awake = false;
+      if (G.boss && !G.boss.dead) { G.boss.hp = G.boss.maxHp; settle(G.boss); G.boss.x = G.map.boss.x; G.boss.y = G.map.boss.y; }
+      for (const e of G.enemies) if (!e.boss && !e.def.prop) settle(e, true);
+      G.zones = []; P.moveTo = null; mouse.l = mouse.r = false; input.atk = false;
     });
   }
 }
@@ -944,13 +990,16 @@ function updateMinion(m, dt) {
   }
   if (m.aura) { m.at = (m.at || 0) - dt; if (m.at <= 0) { m.at = 1; ring(m.x, m.y, 2.4, EL[m.aura], 0.5); for (const e of G.enemies) if (!e.dead && dist(e, m) < 2.4 + e.r) applyEl(e, m.aura, P.dmg); } }
   m.t += dt; m.life -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.atk = Math.max(0, m.atk - dt * 4);
-  if (dist(m, P) > 11) { m.x = P.x; m.y = P.y; }
-  let tgt = null, bd = 7.5;
-  for (const e of G.enemies) { if (e.dead || e.def.prop || !e.awake) continue; const d = dist(e, m); if (d < bd) { bd = d; tgt = e; } }
+  if (dist(m, P) > 11 || (m.jam >= 4 && stepsTo(m, P.x, P.y) > 4)) { m.x = P.x; m.y = P.y; m.jam = 0; }
+  freeBody(m);
+  // never lose the hero over a fight: too far behind, they break off and catch up first
+  const way = stepsTo(m, P.x, P.y); if (way > 10 || way < 0) m.back = 1; else if (way < 5) m.back = 0;
+  let tgt = null, bd = 7.5; const F = fieldTo(m.x, m.y);
+  for (const e of G.enemies) { if (m.back || e.dead || e.def.prop || !e.awake) continue; const d = dist(e, m); if (d >= bd) continue; const w = F[Math.floor(e.y) * G.map.w + Math.floor(e.x)]; if (w >= 0 && w <= 12) { bd = d; tgt = e; } }
   if (tgt) {
-    if (bd > m.def.range + tgt.r - 0.3) steer(m, tgt.x, tgt.y, m.def.speed, dt);
+    if (bd > m.def.range + tgt.r - 0.3 || (bd > 1.5 && !los(m.x, m.y, tgt.x, tgt.y))) nav(m, tgt.x, tgt.y, m.def.speed, dt);
     else if (m.cd <= 0) { m.cd = m.def.rate; m.atk = 1; faceTo(m, tgt.x - m.x, tgt.y - m.y); if (m.def.shot) { const a = Math.atan2(tgt.y - m.y, tgt.x - m.x); G.shots.push({ x: m.x, y: m.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.16, dmg: m.dmg, side: 'p', life: 0.75, pierce: 0, explode: m.ally ? m.f.explode || 0 : 0, color: m.ally ? m.f.color : '#f4f0e0', vis: m.ally ? m.f.shot : 'bone', el: m.ally ? m.f.el : undefined, elc: 0.35, hit: new Set() }); sfx('shoot'); } else { hitEnemy(tgt, m.dmg, { dot: true, fx: m.x, fy: m.y, knock: 0.2 }); if (m.ally && m.f.el && rnd() < 0.3) applyEl(tgt, m.f.el, m.dmg); } }
-  } else if (dist(m, P) > (m.ally ? 1.5 + m.i * 0.6 : 2.2)) steer(m, P.x, P.y, m.def.speed * 1.15, dt);
+  } else if (dist(m, P) > (m.ally ? 1.5 + m.i * 0.6 : 2.2) || way > 5) nav(m, P.x, P.y, m.def.speed * (m.back ? 1.45 : 1.15), dt);
 }
 function updateShots(dt) {
   for (const s of G.shots) {
@@ -1116,14 +1165,14 @@ function update(dt) {
   for (const s of G.sched) { s.t -= dt; if (s.t <= 0) { s.done = 1; s.fn(); } }
   if (G.sched.some((s) => s.done)) G.sched = G.sched.filter((s) => !s.done);
   updatePlayer(dt);
-  G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.2; flow(); reveal(); }
+  G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.2; reveal(); }
   for (const e of G.enemies) if (!e.dead && (e.awake || dist(e, P) < 12)) updateEnemy(e, dt);
   // keep enemies from stacking
   const act = G.enemies.filter((e) => e.awake && !e.dead && e.ai !== 'none');
   for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) {
     const a = act[i], b = act[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.r + b.r) * 0.85;
-    if (d < min && d > 0.001) {
-      const p = ((min - d) / d) * 0.5; if (!a.boss) moveEnt(a, -dx * p, -dy * p, 0.25); if (!b.boss) moveEnt(b, dx * p, dy * p, 0.25);
+    if (d < min && d > 0.001 && !(a.slim > 0) && !(b.slim > 0)) {
+      const p = ((min - d) / d) * 0.5; if (!a.boss) moveEnt(a, -dx * p, -dy * p, bodyR(a)); if (!b.boss) moveEnt(b, dx * p, dy * p, bodyR(b));
       // a body thrown into another one knocks it over too
       const ka = Math.hypot(a.kx, a.ky), kb = Math.hypot(b.kx, b.ky);
       if (ka > 5 && kb < ka * 0.5 && !b.boss) { b.kx += a.kx * 0.55; b.ky += a.ky * 0.55; b.stag = Math.max(b.stag || 0, 0.3); b.sq = 1; a.kx *= 0.6; a.ky *= 0.6; }
@@ -1193,7 +1242,7 @@ function draw(dt) {
   for (const p of G.props) if (seen(p.x, p.y)) list.push({ d: p.x + p.y + (p.kind === 'stairs' ? -0.6 : 0), k: 1, o: p });
   for (const e of G.enemies) if (seen(e.x, e.y)) list.push({ d: e.x + e.y, k: 2, o: e });
   for (const mn of G.minions) list.push({ d: mn.x + mn.y, k: 3, o: mn });
-  for (const b of G.corpses) if (seen(b.x, b.y)) list.push({ d: b.x + b.y - (b.rest ? 0.35 : 0), k: 7, o: b });
+  for (const b of G.corpses) if (seen(b.x, b.y)) list.push({ d: b.x + b.y - (b.rest ? 0.8 : 0), k: 7, o: b });
   for (const p of G.pickups) list.push({ d: p.x + p.y, k: 4, o: p });
   for (const s of G.shots) list.push({ d: s.x + s.y, k: 5, o: s });
   list.push({ d: pd, k: 6 });
@@ -1375,18 +1424,33 @@ function drawPlayer(c, px, py) {
   c.restore();
 }
 function hpBar(c, y, k, w, col) { c.fillStyle = INK; c.fillRect(-w / 2 - 1.5, y - 1.5, w + 3, 7); c.fillStyle = '#3a2540'; c.fillRect(-w / 2, y, w, 4); c.fillStyle = col; c.fillRect(-w / 2, y, w * clamp(k, 0, 1), 4); }
+/** A corpse is painted once: the creature without any light in it, grey and cold. */
+const corpseArt = new Map();
+function corpseSprite(shape, color) {
+  const k = shape + color; let v = corpseArt.get(k); if (v) return v;
+  if (corpseArt.size > 80) corpseArt.clear();
+  v = document.createElement('canvas'); v.width = v.height = 192; const c = v.getContext('2d');
+  c.translate(96, 140); c.scale(2, 2); S.drawCreature(c, shape, color, 0, {}); c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, 192, 192); // no colour left
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(26,20,24,0.62)'; c.fillRect(0, 0, 192, 192); // and no glow
+  // cut the outline back out: the fills above covered the whole square
+  const o = document.createElement('canvas'); o.width = o.height = 192; const q = o.getContext('2d'); q.translate(96, 140); q.scale(2, 2); S.drawCreature(q, shape, color, 0, {});
+  c.globalCompositeOperation = 'destination-in'; c.drawImage(o, 0, 0);
+  corpseArt.set(k, v); return v;
+}
 function drawCorpse(c, b) {
-  c.globalAlpha = Math.min(1, (16 - b.t) / 2) * (b.rest ? 0.8 : 1);
-  S.shadow(c, 10 * b.sc);
-  c.save(); c.translate(0, -b.z - (b.rest ? 3 * b.sc : 0)); c.translate(0, -11 * b.sc); c.rotate(b.rot); c.translate(0, 11 * b.sc);
-  S.drawCreature(c, b.shape, b.color, 0, { scale: b.sc, face: b.face });
-  c.restore(); c.globalAlpha = 1;
+  const a = Math.min(1, (16 - b.t) / 2); c.globalAlpha = a;
+  if (b.rest) S.ell(c, 0, 1, 15 * b.sc, 7 * b.sc, 'rgba(60,8,14,0.55)', null); else S.shadow(c, 10 * b.sc);
+  c.globalAlpha = a * (b.rest ? 0.72 : 1);
+  c.save(); c.translate(0, -b.z); if (b.rest) c.scale(1, 0.6); // flat on the ground
+  c.translate(0, -(b.rest ? 4 : 11) * b.sc); c.rotate(b.rot); c.translate(0, 11 * b.sc); c.scale(b.sc * (b.face || 1) * 0.5, b.sc * 0.5);
+  c.drawImage(corpseSprite(b.shape, b.color), -96, -140); c.restore(); c.globalAlpha = 1;
 }
 function drawEnemy(c, e) {
   const d = e.def, sc = e.r / 0.36, mod = e.mod && ELITE_MODS[e.mod];
   if (e.elite) S.ell(c, 0, 0, e.r * 50, e.r * 24, 'rgba(200,40,40,0.25)', mod ? mod.col : '#ffb84d', 2);
   if (e.curseT > 0) S.ell(c, 0, 0, e.r * 40, e.r * 19, 'rgba(120,60,200,0.25)', EL.curse, 1.5);
-  if (d.shape !== 'pot') S.shadow(c, e.r * 34);
+  if (d.shape !== 'pot') { S.shadow(c, e.r * 34); if (!e.elite) S.ell(c, 0, 0, e.r * 38, e.r * 18, null, e.awake ? 'rgba(255,84,66,0.75)' : 'rgba(255,150,120,0.3)', 1.6); }
   c.save();
   if (d.fly) c.translate(0, -9 + Math.sin(e.t * 4) * 3);
   if (e.state === 'wind') c.translate(e.face * 6, -3);
