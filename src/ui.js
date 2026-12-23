@@ -25,7 +25,7 @@ export const ui = {
   },
   dialog(lines, cb) { dlg = { lines, i: 0, cb }; $('dialog').hidden = false; showLine(); },
   story(pages, cb) { st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
-  asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">😴</div><h2>${tr('asleep')}</h2><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
+  asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
   open(name) { panel = name; shopGot = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
@@ -61,8 +61,9 @@ function nextStory() { sfx('ui'); if (++st.i >= st.pages.length) endStory(); els
 // ------------------------------------------------------------------ hud
 function hud(G, P) {
   frameN++;
-  set($('hpFill'), 'width', pct(P.hp / P.maxHp)); set($('resFill'), 'width', pct(P.res / P.maxRes)); set($('xpFill'), 'width', pct(P.xp / xpNeed(P.level)));
-  set($('hpText'), 'text', Math.ceil(P.hp) + ' / ' + P.maxHp);
+  set($('hpFill'), 'height', pct(P.hp / P.maxHp)); set($('resFill'), 'height', pct(P.res / P.maxRes));
+  const low = P.hp < P.maxHp * 0.35 ? 'orb hp low' : 'orb hp'; if (cache.get('orbc') !== low) { cache.set('orbc', low); $('orbHp').className = low; } set($('xpFill'), 'width', pct(P.xp / xpNeed(P.level)));
+  set($('hpText'), 'text', String(Math.ceil(P.hp)));
   set($('lvl'), 'text', tr('level', { n: P.level })); set($('gold'), 'text', '🪙 ' + P.gold);
   const c = CLASSES[P.cls];
   const btns = $('actions').querySelectorAll('.sk');
@@ -81,7 +82,7 @@ function hud(G, P) {
   if (frameN % 12 === 0) {
     set($('placeName'), 'text', !G.floor ? tr('town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(ACTS[Math.floor((G.floor - 1) / 3) % 5].name)) + ' · ' + tr('floor', { n: G.floor }));
     set($('quest'), 'text', '⭐ ' + A.questText());
-    const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🏮', lid: '🛡️', luck: '🍀', breath: '🍃', smoke: '💨' };
+    const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🔥', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
     set($('buffs'), 'html', P.buffs.map((b) => `<span>${icons[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join(''));
     set($('bHome'), 'hidden', !G.floor);
   }
@@ -89,7 +90,7 @@ function hud(G, P) {
     ui.dirty = false;
     $('bagDot').hidden = !P.inv.some((it) => isBetter(it, P));
     $('skDot').hidden = !(P.points > 0 && P.ranks.some((r) => r > 0 && r < MAX_RANK));
-    drawPortrait($('face'), 'hero', P.cls, 0);
+    drawPortrait($('face'), 'hero', P.cls, 0, P.equip);
     btns.forEach((b, i) => { b.children[0].textContent = c.skills[i].icon; b.title = L(c.skills[i].name); });
   }
 }
@@ -98,7 +99,7 @@ function minimap(G, P) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
   c.translate(cv.width / 2, cv.height / 2); c.scale(2.8, 1.4); c.rotate(Math.PI / 4); c.translate(-P.x, -P.y);
   const R = 30, px = Math.floor(P.x), py = Math.floor(P.y);
-  c.fillStyle = 'rgba(255,255,255,0.75)';
+  c.fillStyle = 'rgba(200,180,150,0.7)';
   for (let y = Math.max(0, py - R); y <= Math.min(m.h - 1, py + R); y++) for (let x = Math.max(0, px - R); x <= Math.min(m.w - 1, px + R); x++) {
     const i = y * m.w + x; if (G.explored[i] && m.tiles[i]) c.fillRect(x, y, 1.08, 1.08);
   }
@@ -111,7 +112,7 @@ function minimap(G, P) {
     else if (p.kind === 'page') dot(p.x, p.y, '#b78cff', 2);
   }
   if (G.boss && !G.boss.dead && G.explored[Math.floor(G.boss.y) * m.w + Math.floor(G.boss.x)]) dot(G.boss.x, G.boss.y, '#ff5a6e', 4);
-  dot(P.x, P.y, '#1c2444', 4.4); dot(P.x, P.y, '#5bc8ff', 2.8);
+  dot(P.x, P.y, '#000000', 4.4); dot(P.x, P.y, '#ffb040', 2.8);
 }
 
 // ------------------------------------------------------------------ panels
@@ -142,7 +143,7 @@ const PANELS = {
     const eq = SLOTS.map((s) => `<div class="slot"><small>${tr('slot_' + s)}</small>${P.equip[s] ? itemCell(P.equip[s], P, true) : `<span class="it none">${SLOT_ICON[s]}</span>`}</div>`).join('');
     let grid = P.inv.map((it) => itemCell(it, P)).join('');
     for (let i = P.inv.length; i < 24; i++) grid += '<span class="it none"></span>';
-    const stats = `<div class="stats"><span>❤️ ${P.maxHp}</span><span>⚔️ ${Math.round(P.dmg)}</span><span>🛡️ ${P.s.armor}</span><span>🍀 ${Math.round(P.s.crit)}%</span><span>🪙 ${P.gold}</span></div>`;
+    const stats = `<div class="stats"><span>❤️ ${P.maxHp}</span><span>⚔️ ${Math.round(P.dmg)}</span><span>🛡️ ${P.s.armor}</span><span>🎯 ${Math.round(P.s.crit)}%</span><span>🪙 ${P.gold}</span></div>`;
     return [tr('bag'), `<div class="eq">${eq}</div>${stats}<div class="grid">${grid}</div>${detail(P)}${P.inv.some((q) => q.rar === 0) ? `<button class="btn wide" data-act="sellcommon">${tr('sell_common')}</button>` : ''}`];
   },
   skills(P) {
@@ -175,8 +176,8 @@ const PANELS = {
     const bags = SLOTS.map((s) => `<button class="btn" data-act="bag:${s}">${SLOT_ICON[s]} ${tr('slot_' + s)}</button>`).join('');
     const got = shopGot ? `<div class="got" style="--rc:${RARITY[shopGot.rar].color}">${tr('you_got')} <b>${SLOT_ICON[shopGot.slot]} ${A.nameOf(shopGot)}</b> (${L(RARITY[shopGot.rar].name)}, ${tr('power')} ${itemPower(shopGot)})</div>` : '';
     return [tr('shop'), `<p class="points">🪙 <b>${P.gold}</b></p>
-      <div class="shoprow"><div><b>🍯 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
-      <div class="shoprow col"><div><b>🎁 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr('buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
+      <div class="shoprow"><div><b>🧪 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
+      <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr('buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
   },
   well(P) {
     let h = '';
@@ -186,7 +187,7 @@ const PANELS = {
       const open = P.acts >= i;
       h += `<button class="btn wide act${open ? '' : ' dim'}" ${open ? `data-act="floor:${i * 3 + 1}"` : 'disabled'} style="--rc:${a.light}"><b>${tr('act', { n: i + 1 })}: ${L(a.name)}</b><small>${open ? tr('floor', { n: i * 3 + 1 }) + (P.acts > i ? ' ⭐' : '') : '🔒 ' + tr('well_locked')}</small></button>`;
     });
-    if (P.acts >= 5) h += `<button class="btn go wide" data-act="floor:${Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor)}">🌙 ${tr('depths')} · ${tr('floor', { n: Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor) })}</button>`;
+    if (P.acts >= 5) h += `<button class="btn go wide" data-act="floor:${Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor)}">🕳️ ${tr('depths')} · ${tr('floor', { n: Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor) })}</button>`;
     return ['🕳️ ' + tr('well'), h];
   },
 };
@@ -263,12 +264,14 @@ export function initUI(api) {
   $('storyNext').onclick = () => nextStory(); $('storySkip').onclick = () => { sfx('ui'); endStory(); };
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) titleAct(b.dataset.t); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
+  // a short buzz on every button press on phones
+  document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.target.closest('button') && navigator.vibrate && e.isTrusted) navigator.vibrate(8); }, true);
   // small animated portraits (title parade, class cards, dialog, story)
   setInterval(() => {
     animT += 0.07;
     if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT));
     const P = A.getP();
-    if (dlg && P) drawPortrait($('dlgFace'), $('dialog').dataset.who, P.cls, animT);
-    if (st && P) drawPortrait($('storyArt'), $('story').dataset.who, P.cls, animT);
+    if (dlg && P) drawPortrait($('dlgFace'), $('dialog').dataset.who, P.cls, animT, P.equip);
+    if (st && P) drawPortrait($('storyArt'), $('story').dataset.who, P.cls, animT, P.equip);
   }, 70);
 }

@@ -25,7 +25,7 @@ function botTick() {
   // click through dialogs and overlays
   if (!document.getElementById('dialog').hidden) document.getElementById('dialog').click();
   if (!document.getElementById('story').hidden) document.getElementById('storySkip').click();
-  const wake = document.getElementById('sleep').hidden ? null : document.querySelector('#sleep [data-act]'); if (wake) { log.push(`floor ${G.floor}: fell asleep at level ${P.level}`); wake.click(); }
+  const wake = document.getElementById('sleep').hidden ? null : document.querySelector('#sleep [data-act]'); if (wake) { log.push(`floor ${G.floor}: died at level ${P.level}`); wake.click(); }
   const close = document.getElementById('modal'); if (!close.hidden) document.getElementById('modalClose').click();
   if (G.paused || !G.floor) return;
   minHp = Math.min(minHp, P.hp / P.maxHp);
@@ -76,5 +76,5 @@ window.botReport = (cls, maxMinutes = 60) => {
   const r = botCampaign(cls, maxMinutes), P = FT.P;
   const lows = r.log.filter((l) => l.includes('before:')).map((l) => l.match(/before: (\d+)/)[1]);
   const bosses = r.log.filter((l) => l.includes('boss on')).map((l) => l.match(/took (\d+)s, lowest health (\d+)%/).slice(1, 3).join('s/') + '%');
-  return JSON.stringify({ cls, acts: r.acts, level: r.level, minutes: r.minutes, pages: r.pages, naps: r.log.filter((l) => l.includes('asleep')).length, floorLows: lows.join(','), bosses: bosses.join(' '), gold: P.gold, potions: P.potions, hp: P.maxHp });
+  return JSON.stringify({ cls, acts: r.acts, level: r.level, minutes: r.minutes, pages: r.pages, deaths: r.log.filter((l) => l.includes('died')).length, floorLows: lows.join(','), bosses: bosses.join(' '), gold: P.gold, potions: P.potions, hp: P.maxHp });
 };

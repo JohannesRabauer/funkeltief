@@ -1,4 +1,4 @@
-// Funkeltief – tiny synthesized sound effects and a gentle generated lullaby.
+// Funkeltief – synthesized sound effects and a dark generated ambience. No audio files.
 let ac = null, master = null, musicGain = null;
 export const audio = { sound: true, music: true };
 let musicTimer = null, step = 0, root = 0;
@@ -22,46 +22,62 @@ function tone(freq, dur, type = 'sine', vol = 0.3, slide = 0, delay = 0, out = m
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.02);
 }
+/** A burst of filtered noise: impacts, swings, flames. */
+let noiseBuf = null;
+function noise(dur, freq, vol = 0.2, type = 'lowpass', slide = 1, delay = 0, out = master) {
+  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t0 = ac.currentTime + delay, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noiseBuf; src.loop = true; f.type = type; f.frequency.setValueAtTime(freq, t0); if (slide !== 1) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), t0 + dur);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f); f.connect(g); g.connect(out); src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
+}
 const last = {};
 export function sfx(name) {
   if (!audio.sound || !ensure() || ac.state !== 'running') return;
   const now = ac.currentTime;
   if (last[name] && now - last[name] < 0.045) return;
   last[name] = now;
+  const r = Math.random();
   switch (name) {
-    case 'hit': tone(220 + Math.random() * 60, 0.08, 'square', 0.12, 0.5); break;
-    case 'crit': tone(520, 0.1, 'square', 0.16, 0.5); tone(780, 0.12, 'triangle', 0.16, 1.2, 0.03); break;
-    case 'shoot': tone(640 + Math.random() * 80, 0.07, 'triangle', 0.1, 0.6); break;
-    case 'swing': tone(300, 0.07, 'sawtooth', 0.05, 0.4); break;
-    case 'poof': tone(380, 0.14, 'sine', 0.2, 2.2); break;
-    case 'hurt': tone(160, 0.16, 'sawtooth', 0.14, 0.6); break;
-    case 'gold': tone(1200, 0.06, 'square', 0.07); tone(1600, 0.09, 'square', 0.07, 1, 0.05); break;
-    case 'item': tone(660, 0.09, 'triangle', 0.18); tone(880, 0.09, 'triangle', 0.18, 1, 0.08); tone(1320, 0.16, 'triangle', 0.18, 1, 0.16); break;
-    case 'potion': tone(420, 0.2, 'sine', 0.2, 1.8); break;
-    case 'skill': tone(500, 0.16, 'triangle', 0.16, 1.6); break;
-    case 'ui': tone(700, 0.05, 'square', 0.06); break;
-    case 'no': tone(180, 0.1, 'square', 0.08); break;
-    case 'chest': tone(392, 0.1, 'triangle', 0.2); tone(523, 0.1, 'triangle', 0.2, 1, 0.09); tone(784, 0.2, 'triangle', 0.2, 1, 0.18); break;
-    case 'level': [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.22, 1, i * 0.1)); break;
-    case 'boss': tone(110, 0.5, 'sawtooth', 0.2, 0.7); tone(82, 0.6, 'sawtooth', 0.2, 0.7, 0.15); break;
-    case 'win': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.22, 1, i * 0.12)); break;
-    case 'sleep': [523, 440, 349, 262].forEach((f, i) => tone(f, 0.3, 'sine', 0.2, 1, i * 0.16)); break;
-    case 'stairs': tone(330, 0.12, 'triangle', 0.16, 0.7); tone(247, 0.2, 'triangle', 0.16, 0.7, 0.1); break;
+    case 'hit': noise(0.09, 900 + r * 500, 0.22, 'lowpass', 0.3); tone(120 + r * 30, 0.08, 'square', 0.1, 0.5); break;
+    case 'crit': noise(0.16, 2600, 0.3, 'lowpass', 0.15); tone(90, 0.18, 'sawtooth', 0.2, 0.5); tone(1400, 0.1, 'triangle', 0.08, 0.5, 0.01); break;
+    case 'shoot': noise(0.1, 2400 + r * 800, 0.12, 'bandpass', 0.4); tone(420 + r * 60, 0.07, 'triangle', 0.06, 0.5); break;
+    case 'swing': noise(0.13, 700, 0.16, 'bandpass', 4); break;
+    case 'poof': noise(0.22, 700, 0.26, 'lowpass', 0.2); tone(110, 0.2, 'sine', 0.2, 0.45); break;
+    case 'hurt': noise(0.14, 500, 0.3, 'lowpass', 0.4); tone(130, 0.2, 'sawtooth', 0.16, 0.5); break;
+    case 'gold': tone(1500, 0.05, 'triangle', 0.07); tone(2100, 0.09, 'triangle', 0.07, 1, 0.045); break;
+    case 'item': tone(440, 0.1, 'triangle', 0.16); tone(660, 0.1, 'triangle', 0.16, 1, 0.08); tone(880, 0.25, 'triangle', 0.14, 1, 0.16); break;
+    case 'potion': noise(0.25, 1200, 0.1, 'bandpass', 2); tone(300, 0.22, 'sine', 0.16, 1.6); break;
+    case 'skill': noise(0.25, 400, 0.18, 'bandpass', 6); tone(220, 0.25, 'sawtooth', 0.08, 2); break;
+    case 'ui': noise(0.03, 3000, 0.1, 'highpass'); tone(240, 0.05, 'square', 0.05, 0.7); break;
+    case 'no': tone(110, 0.12, 'square', 0.09, 0.8); break;
+    case 'chest': noise(0.2, 300, 0.2, 'lowpass', 3); tone(330, 0.12, 'triangle', 0.16, 1, 0.1); tone(495, 0.3, 'triangle', 0.16, 1, 0.2); break;
+    case 'level': [220, 277, 330, 440].forEach((f, i) => { tone(f, 0.5, 'sawtooth', 0.09, 1, i * 0.09); tone(f * 2, 0.5, 'triangle', 0.12, 1, i * 0.09); }); noise(0.6, 5000, 0.06, 'highpass', 1, 0.3); break;
+    case 'boss': tone(55, 1.2, 'sawtooth', 0.3, 0.7); tone(58, 1.2, 'sawtooth', 0.25, 0.7); noise(1, 200, 0.3, 'lowpass', 0.5); break;
+    case 'win': [220, 330, 440, 554, 660].forEach((f, i) => { tone(f, 0.7, 'triangle', 0.18, 1, i * 0.14); tone(f / 2, 0.7, 'sawtooth', 0.06, 1, i * 0.14); }); break;
+    case 'sleep': tone(110, 1.4, 'sawtooth', 0.24, 0.4); tone(82, 1.6, 'sine', 0.3, 0.5, 0.1); noise(1.2, 400, 0.25, 'lowpass', 0.2); break; // death
+    case 'stairs': noise(0.3, 300, 0.2, 'lowpass', 0.5); tone(98, 0.5, 'triangle', 0.2, 0.7); break;
   }
 }
 
-// lullaby: pentatonic arpeggio with a soft bass, key depends on the place
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
-const PATTERN = [0, 2, 4, 5, 4, 2, 3, 1, 0, 3, 5, 6, 5, 3, 2, 1];
+// ambience: a low drone with slow, sparse notes from a minor scale; the key depends on the place
+const SCALE = [0, 3, 5, 7, 10, 12, 15];
+const PATTERN = [0, -1, 3, -1, 2, -1, -1, 4, -1, 1, -1, -1, 5, -1, 2, -1, 0, -1, -1, 6, -1, 3, -1, -1];
 export function setMusicKey(k) { root = k; }
+function pad(freq, dur, vol) {
+  const t0 = ac.currentTime, f = ac.createBiquadFilter(), g = ac.createGain();
+  f.type = 'lowpass'; f.frequency.value = 420; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + dur * 0.4); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+  for (const det of [-6, 5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = det; o.connect(f); o.start(t0); o.stop(t0 + dur + 0.05); }
+  f.connect(g); g.connect(musicGain);
+}
 function startMusic() {
   if (musicTimer || !ac) return;
   musicTimer = setInterval(() => {
     if (!audio.music || ac.state !== 'running' || document.hidden) return;
-    const base = 196 * Math.pow(2, root / 12);
-    const n = SCALE[PATTERN[step % PATTERN.length]];
-    tone(base * Math.pow(2, n / 12), 0.9, 'sine', 0.5, 1, 0, musicGain);
-    if (step % 4 === 0) tone((base / 2) * Math.pow(2, SCALE[(step / 4) % 3 === 1 ? 2 : 0] / 12), 1.6, 'triangle', 0.5, 1, 0, musicGain);
+    const base = 110 * Math.pow(2, root / 12);
+    if (step % 8 === 0) { pad(base / 2, 7.4, 0.5); pad((base / 2) * Math.pow(2, (step % 16 ? 7 : 3) / 12), 7.4, 0.22); }
+    const p = PATTERN[step % PATTERN.length];
+    if (p >= 0) { const f = base * 2 * Math.pow(2, SCALE[p] / 12); tone(f, 2.4, 'sine', 0.3, 1, 0, musicGain); tone(f * 2.01, 1.2, 'sine', 0.06, 1, 0, musicGain); }
     step++;
-  }, 420);
+  }, 800);
 }

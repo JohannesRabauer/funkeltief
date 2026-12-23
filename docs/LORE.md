@@ -1,6 +1,8 @@
 # Die Welt von Funkeltief · The World of Glimmerdeep
 
-The exact wording used in the game lives in `src/story.js`. This page is the overview.
+The exact wording used in the game lives in `src/story.js`. This page is the overview. It contains the whole plot, including the ending.
+
+**Tone:** grim and atmospheric, somewhere between Torchlight 2 and Diablo 3, for players from about 10 up to adults. Death is called death. Monsters are monsters. Violence is stated plainly and never dwelt on: no gore, no swearing. The humour is dry and rare.
 
 ---
 
@@ -8,53 +10,76 @@ The exact wording used in the game lives in `src/story.js`. This page is the ove
 
 ### Der Anfang
 
-Vor langer Zeit fiel ein Stern in einen Brunnen und zerbrach in fünf Lichter. Die Leute bauten eine Laterne um die Lichter und ein Dorf um die Laterne: **Laternenau**. Seitdem schicken die fünf **Traumlichter** jede Nacht allen Kindern gute Träume.
+Als die ersten Siedler ihren Brunnen gruben, stießen sie auf etwas, das besser weitergeschlafen hätte: **das Dunkel**. Zuschütten ließ sich das Loch nicht. Also bauten sie eine Laterne darüber und entzündeten fünf Flammen. Solange alle fünf in der **Großen Laterne** brennen, schläft das Dunkel. Das Dorf um die Laterne heißt **Laternenau**, die Tiefe darunter wegen des Kristalls im Fels **Funkeltief**.
 
-| Traumlicht | Was es schenkt | Wer es festhält |
-|---|---|---|
-| Lachen | fröhliche Träume | Ratzefatz, die Käsekönigin |
-| Neugier | Träume voller Fragen | Onkel Knollo, der Pilzgärtner |
-| Mut | Träume von Abenteuern | Zwick-Zwack, die Klunkerkrabbe |
-| Trost | Träume, die warm machen | Kleckso, der Tintengeist |
-| Schlummer | das Einschlafen selbst | Grummelkönig Schnarchibald |
+Jede Flamme gibt dem Dorf etwas. In der Laterne halten sie einander die Waage. Außerhalb kennt keine ein Maß: Sie brennt sich in den hinein, der sie findet, und gibt ihm zu viel von dem, was sie gibt.
+
+| Flamme | Was sie gibt | Was ohne sie geschieht | In wen sie sich gebrannt hat |
+|---|---|---|---|
+| Herdflamme | Wärme | kein Ofen zieht, das Dorf friert | die Aasmutter, Königin der Brut |
+| Saatflamme | Wachstum | auf den Beeten wächst nichts | Knoll, der Überwucherte |
+| Schmiedeflamme | hartes Eisen | Werkzeug und Klingen werden spröde | Steiger Brack, der Scherbenpanzer |
+| Gedenkflamme | Erinnerung | die Leute vergessen die Namen der Vermissten | Corvin, der Tintenschatten |
+| Wachflamme | wache Augen | – | Wolfram, der gefallene Nachtwächter |
+
+### Zwei Wachen
+
+Die **Laternenwacht** sind sieben, die oben an der Laterne Dienst tun. Wer schwört, schwört auf die Flammen. Solange in der Laterne Glut ist, bleibt ein Gefallener der Wacht nicht liegen: Er steht wieder auf, ob er will oder nicht. Darum stirbt die Spielfigur wirklich und steht doch am Anfang der Ebene wieder auf, mit jedem Tod trotziger.
+
+Die **Nachtwache** ist vergessen. Früher stieg alle zehn Jahre einer hinab und hielt Wache am Tor über dem Dunkel, in der Wachtfeste ganz unten. Nach zehn Jahren kam die Ablösung und sagte die Worte: „Ich löse dich ab.“ Vierzehn Wächter wurden abgelöst. Der fünfzehnte war **Wolfram**. Als seine zehn Jahre um waren, war es ein harter Winter, und niemand meldete sich. Im Jahr darauf auch nicht. Irgendwann fragte keiner mehr. Wolfram wachte weiter, hundert Jahre lang, weil der Schwur ihn nicht sterben ließ.
+
+### Was geschah
+
+Das Dunkel hinter dem Tor sprach mit Wolfram. Es war das Einzige, was in hundert Jahren mit ihm sprach. Es sagte ihm, mit allen fünf Flammen könne er es ausbrennen, bis auf den Grund, und dann müsse nie wieder einer dort stehen. Er wusste, dass es log. Er stieg trotzdem hinauf. Oben schlief das Dorf, warm und satt, und niemand kannte ihn mehr. Er öffnete die Laterne und nahm die Flammen.
+
+Auf dem Weg hinab zog ihm das Dunkel vier davon aus den Händen. Jede fiel in eine andere Tiefe. Die fünfte, die Wachflamme, ließ es ihm, damit er wach bleibt.
 
 ### Das Funkeltief
 
-Unter dem Brunnen liegen fünf Reiche übereinander. Ihre Gänge sehen jedes Mal anders aus.
+Fünf Tiefen liegen unter dem Brunnen. Die Gänge verschieben sich, sobald keiner hinsieht.
 
-1. **Krümelkeller** – alte Vorratskeller voller Staubflusen, Ratten und Käse
-2. **Pilzgrotte** – leuchtende Pilze, die einst vom Sternenwasser tranken
-3. **Kristallminen** – Kristalle, die das Schlaflied des Sterns summen
-4. **Spukbibliothek** – so schwer von Geschichten, dass sie im Boden versank
-5. **Schlummerschloss** – das Zuhause des Nachtwächters der Träume
+1. **Fäulniskeller** – die Vorratskeller des Dorfs. Aasratten, Blutfledermäuse, Gruftspinnen und Irrglut: Funken der Herdflamme, die durch die Luft treiben und suchen, was brennt. Die Herdflamme fiel in ein Rattennest. Die **Aasmutter** hat seitdem tausend Junge, Worte und einen Hunger, der nicht aufhört.
+2. **Sporengrotte** – Pilzwirte, Fäulnisspucker, Säureschlick, Panzerkäfer. Der Gärtner **Knoll** stieg hinab, um herauszufinden, warum oben nichts mehr wuchs. Die Saatflamme ließ alles wachsen, auch auf ihm.
+3. **Scherbenminen** – Kristallgolems, Scherblinge, Stollenkriecher. **Steiger Brack** war mit zwölf Mann unter Tage, als die Laterne erlosch. Die Schmiedeflamme lässt den Kristall durch alles wachsen, was stillhält. Brack trägt jetzt einen Panzer aus Scherben. Seine zwölf Mann stehen im Stollen und glitzern.
+4. **Versunkenes Archiv** – das Archiv der Nachtwache, vor sechzig Jahren vollgelaufen. Fluchfolianten, Tintengrauen, Klageschatten. Der Archivar **Corvin** blieb bei seinen Büchern und ertrank. Die Gedenkflamme hat seinen Schatten geweckt und lässt ihn nichts vergessen. Er schreibt alles auf. Er weiß als Einziger, dass Wolframs Ablösung nie eingetragen wurde.
+5. **Wachtfeste** – die Feste der Nachtwache am Tor über dem Dunkel. Hier laufen die Träume des Dunkels herum: Albwidder, Nachtmahre, Sturmgeister und die hohlen Rüstungen früherer Wächter. Am Tor steht **Wolfram**.
 
-### Der Grummel
+### Die im Dorf
 
-Grummel ist grauer Nebel. Er kriecht in Ohren und Nasen und macht schlechte Laune. Wer vom Grummel erwischt wird, ist ein **Grummler**: nicht böse, nur sehr schlecht gelaunt. Ein Knuff genügt, dann macht es PUFF, der Nebel fliegt heraus, und das Wesen hüpft fröhlich davon. Niemand wird verletzt, auch du nicht: Geht dir das Leben aus, nickst du kurz ein.
-
-### Schnarchibald
-
-Schnarchibald war der **Nachtwächter der Träume**. Hundert Jahre lang trug er jede Nacht einen Sack voll Träume die tausend Stufen hinauf. Er durfte dabei nie einschlafen, und niemand sagte je Danke. Aus Müdigkeit wurde Grummel, aus dem Nachtwächter der **Grummelkönig**. Er nahm die fünf Lichter, um endlich selbst zu schlafen. Aber für Grummler leuchten sie nicht. Vier Lichter gab er an die Bewohner der oberen Reiche, und sein Nebel stieg bis ins Dorf.
+- **Hedda**, die alte Laternenwärterin. Sie hütet den letzten Rest Glut und schickt die Wacht hinab. Sie kennt die Geschichte der Nachtwache und hat geschwiegen. Sie hat Wolfram in jener Nacht gesehen und nichts getan.
+- **Krimm**, der Händler: ein Maulwurf mit Grubenhelm. Er gräbt, findet und verkauft. Wem die Ware vorher gehört hat, fragt man besser nicht. Seine Preise sind eine Frechheit, sein Heiltrank wirkt.
 
 ### Die Laternenwacht
 
-Sieben Wächter beschützen die Laterne: die Knochenflüsterin (ihre Klapperskelette sind die freundlichen Wächter von früher), der Topfritter, der Knuffmönch, die Funkelzauberin, der Wandelwicht (seine erste Tiergestalt lernte er von einem Panda, der dafür nur Bambus und einen Mittagsschlaf verlangte), die Schelmin und der Schattenhüpfer.
+Sieben Klassen: die **Knochenruferin** (sie weckt keine Fremden, sondern die toten Wächter von früher, deren Schwur mit dem Tod nicht geendet hat), der **Eisenwächter**, der **Faustmönch**, die **Sturmmagierin**, der **Gestaltwandler** (er trägt zwei Tiere in sich: den Fuchs und den schwarz-weißen Bären aus den Bambuswäldern im Osten, vier Zentner schwer und ganz sicher nicht niedlich), die **Schurkin** und der **Schattenläufer**.
 
 ### Die Reise
 
-Jeder Endgegner hat einen Grund für seinen Grummel, und jeder zieht nach dem Kampf ins Dorf:
+Was das Dunkel verdorben hat, lässt sich nur erschlagen. Die Flammenträger sind anders: Schlägt man die Flamme aus ihnen heraus, bleibt übrig, wer sie waren. Sie finden ins Dorf zurück, verwundet und stiller als zuvor.
 
-- **Ratzefatz** wollte nie wieder lachen müssen. Jetzt erzählt sie Käsewitze.
-- **Onkel Knollo** hatte das Fragen aufgegeben. Jetzt stellt er siebenundvierzig Fragen am Tag.
-- **Zwick-Zwack** fürchtet die Dunkelheit und versteckte sich hinter dem hellen Licht des Mutes. Jetzt hat er ein Nachtlicht namens Herbert.
-- **Kleckso** hat dreitausendundvier Geschichten geschrieben, die niemand las. Jetzt hält er Vorlesestunde.
-- **Schnarchibald** bekommt endlich sein Danke. Das Traumlicht des Schlummers leuchtet wieder, und er schläft zum ersten Mal seit hundert Jahren. Von nun an wechselt sich das ganze Dorf mit der Nachtwache ab.
+- Die **Aasmutter** verliert mit der Flamme ihre Worte und ist froh darum. Hedda lässt sie im Kornspeicher wohnen. Seitdem gibt es dort keine anderen Ratten mehr.
+- **Knoll** hustet noch Sporen und macht wieder die Beete, weil irgendwer es tun muss.
+- **Brack** fährt als Letzter aus, wie es sich für einen Steiger gehört. Die Hälfte des Panzers geht nicht mehr ab. Was er von seiner Schicht erzählt, schreibt Hedda nicht auf.
+- **Corvin** bleibt ein Schatten. Er führt im Dorf die Liste der Vermissten, dreiundvierzig Namen, und bittet um jedes Fundstück, damit die Leute etwas zum Begraben haben.
+- **Wolfram** will ein Ende. Er bekommt die Ablösung: „Wächter Wolfram. Ich löse dich ab.“ Er gibt die Wachflamme her, setzt sich und schließt zum ersten Mal seit hundert Jahren die Augen. Später sitzt er an der Laterne und sieht dem Regen zu.
 
 ### Danach
 
-Im Brunnen öffnen sich die **Traumtiefen**: Dort träumt Schnarchibald weiter, und seine Träume gehen nie aus.
+Fünf Flammen brennen wieder, das Dunkel schläft. Laternenau zählt, wer fehlt. Hedda schreibt die Ablösung ins Wachbuch, alle zehn Jahre, diesmal mit Namen. Der erste Name ist der der Spielfigur.
 
-**Was die Geschichte sagen will:** Wer grummelt, braucht meistens nur ein Nickerchen. Oder ein Danke.
+Unter der Feste geht es weiter hinab in den **Abgrund**, und niemand weiß, wie tief. Das Dunkel schläft, aber es träumt. Jemand muss Wache halten. Das ist der endlose Modus.
+
+**Worum es geht:** Ein Dorf hat sich darauf verlassen, dass einer für alle wacht, und ihn dabei vergessen. Die Rechnung kam nach hundert Jahren. Was Wolfram gebraucht hätte, waren vier Worte.
+
+### Begriffe im Spiel
+
+| Begriff | Bedeutung |
+|---|---|
+| Glut | die Kraft für Fähigkeiten |
+| Heiltrank | heilt die Hälfte des Lebens, bei Krimm zu kaufen |
+| Trotz ×n | Bonus nach jedem Tod auf einer Ebene: mehr Schaden, weniger erlittener Schaden |
+| Verlorene Seiten | fünfzehn Fundstücke, eines je Ebene: Aushänge, Schichtbücher, Wolframs Wachbuch |
+| Schrein der Wacht | kurzer Segen: Schaden, Tempo oder Heilung |
 
 ---
 
@@ -62,50 +87,73 @@ Im Brunnen öffnen sich die **Traumtiefen**: Dort träumt Schnarchibald weiter, 
 
 ### The beginning
 
-Long ago a star fell into a well and broke into five lights. People built a lantern around the lights and a village around the lantern: **Lanternbrook**. Ever since, the five **Dreamlights** have sent good dreams to all the children every night.
+When the first settlers dug their well, they struck something that should have been left asleep: **the Dark**. The hole could not be filled in. So they built a lantern over it and lit five flames. As long as all five burn in the **Great Lantern**, the Dark sleeps. The village around the lantern is called **Lanternbrook**; the deep below it, for the crystal in its rock, the **Glimmerdeep**.
 
-| Dreamlight | What it gives | Who clings to it |
-|---|---|---|
-| Laughter | cheerful dreams | Ratzefatz the Cheese Queen |
-| Curiosity | dreams full of questions | Uncle Knollo the Mushroom Gardener |
-| Courage | dreams of adventure | Snip-Snap the Gem Crab |
-| Comfort | dreams that warm you | Blotto the Ink Ghost |
-| Slumber | falling asleep itself | Snorebert the Grumble King |
+Each flame gives the village something. Inside the lantern they keep each other in balance. Outside it, none of them knows when to stop: a flame burns its way into whoever finds it and gives them far too much of what it gives.
+
+| Flame | What it gives | What happens without it | Who it burned into |
+|---|---|---|---|
+| Hearth Flame | warmth | no stove will draw, the village freezes | the Carrion Mother, Queen of the Brood |
+| Seed Flame | growth | nothing grows in the beds | Knoll the Overgrown |
+| Forge Flame | hard iron | tools and blades turn brittle | Foreman Brack the Shardshell |
+| Memory Flame | remembrance | people forget the names of the missing | Corvin the Ink Shade |
+| Watch Flame | wakeful eyes | – | Wolfram the Fallen Night Watchman |
+
+### Two watches
+
+The **Lantern Watch** are seven who serve at the lantern above ground. Whoever swears, swears on the flames. As long as an ember glows in the lantern, a fallen member of the Watch does not stay down: they get up again whether they want to or not. That is why the player character truly dies and still rises at the start of the floor, more defiant with every death.
+
+The **Night Watch** has been forgotten. Every ten years one person used to go down and keep watch at the gate above the Dark, in the Watch Keep at the very bottom. After ten years the relief arrived and said the words: "I relieve you." Fourteen watchmen were relieved. The fifteenth was **Wolfram**. When his ten years were up it was a hard winter, and nobody came forward. Nor the year after. At some point people stopped asking. Wolfram kept his watch for a hundred years, because the oath would not let him die.
+
+### What happened
+
+The Dark behind the gate talked to Wolfram. It was the only thing that spoke to him in a hundred years. It told him that with all five flames he could burn it out, down to the bottom, and then nobody would ever have to stand there again. He knew it was lying. He went up anyway. Above, the village was asleep, warm and fed, and nobody knew him any more. He opened the lantern and took the flames.
+
+On the way down the Dark pulled four of them out of his hands. Each fell into a different depth. The fifth, the Watch Flame, it left him, to keep him awake.
 
 ### The Glimmerdeep
 
-Five realms lie stacked beneath the well. Their tunnels look different every time.
+Five depths lie beneath the well. The tunnels shift as soon as nobody is looking.
 
-1. **Crumb Cellar** – old pantries full of dust bunnies, rats and cheese
-2. **Mushroom Grotto** – glowing mushrooms that once drank the star water
-3. **Crystal Mines** – crystals humming the lullaby of the star
-4. **Spooky Library** – so heavy with stories that it sank into the ground
-5. **Slumber Castle** – home of the night watchman of dreams
+1. **Rot Cellars** – the village's storage cellars. Carrion rats, blood bats, crypt spiders and ember wisps: sparks of the Hearth Flame that drift through the air looking for things to burn. The Hearth Flame fell into a rat's nest. Since then the **Carrion Mother** has had a thousand young, words, and a hunger that does not stop.
+2. **Spore Grotto** – fungal husks, rot spitters, acid ooze, ironshell beetles. **Knoll** the gardener climbed down to find out why nothing would grow up top. The Seed Flame made everything grow, on him as well.
+3. **Shard Mines** – crystal golems, shardlings, mine crawlers. **Foreman Brack** was underground with twelve men when the lantern went out. The Forge Flame makes the crystal grow through anything that holds still. Brack now wears a shell of shards. His twelve men stand in the tunnel and glitter.
+4. **Sunken Archive** – the archive of the Night Watch, flooded sixty years ago. Cursed tomes, ink horrors, wailing shades. **Corvin** the archivist stayed with his books and drowned. The Memory Flame woke his shade and will not let him forget anything. He writes it all down. He alone knows that Wolfram's relief was never entered.
+5. **Watch Keep** – the keep of the Night Watch at the gate above the Dark. The dreams of the Dark walk around here: nightmare rams, nightmare imps, storm wraiths, and the hollow armour of earlier watchmen. At the gate stands **Wolfram**.
 
-### The grumble
+### Those in the village
 
-Grumble is grey fog. It creeps into ears and noses and puts you in a bad mood. Whoever it catches becomes a **grumbler**: not evil, just in a very bad mood. One bop is enough, then it goes POOF, the fog flies out, and the creature hops away happily. Nobody gets hurt, and neither do you: if your health runs out, you nod off for a moment.
-
-### Snorebert
-
-Snorebert was the **night watchman of dreams**. For a hundred years he carried a sack full of dreams up the thousand steps every night. He was never allowed to fall asleep, and nobody ever said thank you. Tiredness turned into grumble, and the night watchman into the **Grumble King**. He took the five lights so that he could finally sleep himself. But they do not shine for grumblers. He gave four lights to the dwellers of the upper realms, and his fog rose all the way to the village.
+- **Hedda**, the old lantern keeper. She tends the last ember and sends the Watch down. She knows the story of the Night Watch and kept quiet about it. She saw Wolfram that night and did nothing.
+- **Krimm**, the trader: a mole in a miner's helmet. He digs, finds and sells. It is better not to ask who owned the goods before. His prices are an insult; his healing potion works.
 
 ### The Lantern Watch
 
-Seven watchers guard the lantern: the Bone Whisperer (her rattle-skeletons are the friendly watchers of old), the Pot Knight, the Bop Monk, the Sparkle Sorceress, the Shiftling (who learned his first animal shape from a panda that asked only for bamboo and an afternoon nap), the Rascal and the Shadow Hopper.
+Seven classes: the **Bonecaller** (she does not wake strangers but the dead watchmen of old, whose oath did not end with death), the **Iron Warden**, the **Fist Monk**, the **Storm Mage**, the **Shapeshifter** (he carries two beasts inside him: the fox, and the black-and-white bear from the bamboo forests of the east, four hundred pounds and most certainly not cute), the **Rogue** and the **Shadowrunner**.
 
 ### The journey
 
-Every boss has a reason for grumbling, and every one of them moves into the village after the fight:
+What the Dark has spoiled can only be struck down. The flame bearers are different: beat the flame out of them, and what remains is who they were. They find their way back to the village, wounded and quieter than before.
 
-- **Ratzefatz** never wanted to laugh again. Now she tells cheese jokes.
-- **Uncle Knollo** had given up asking questions. Now he asks forty-seven a day.
-- **Snip-Snap** fears the dark and hid behind the bright Light of Courage. Now he has a night light named Herbert.
-- **Blotto** wrote three thousand and four stories nobody read. Now he holds story time.
-- **Snorebert** finally gets his thank-you. The Dreamlight of Slumber shines again, and he sleeps for the first time in a hundred years. From now on the whole village takes turns keeping the night watch.
+- The **Carrion Mother** loses her words along with the flame and is glad of it. Hedda lets her live in the granary. There have been no other rats there since.
+- **Knoll** is still coughing up spores and tends the beds again, because somebody has to.
+- **Brack** goes up last, as a foreman should. Half the shell will not come off. What he says about his shift, Hedda does not write down.
+- **Corvin** remains a shade. In the village he keeps the list of the missing, forty-three names, and asks for anything you find below, so that people have something to bury.
+- **Wolfram** wants it to end. He is given his relief instead: "Watchman Wolfram. I relieve you." He hands over the Watch Flame, sits down and closes his eyes for the first time in a hundred years. Later he sits by the lantern and watches the rain.
 
 ### Afterwards
 
-The well opens into the **Dream Depths**: Snorebert keeps dreaming down there, and his dreams never run out.
+Five flames burn again, and the Dark sleeps. Lanternbrook counts its missing. Hedda writes the relief into the watch book, every ten years, with names this time. The first name is the player character's.
 
-**What the story wants to say:** whoever grumbles usually just needs a nap. Or a thank-you.
+Below the keep the way leads further down into the **Abyss**, and nobody knows how far. The Dark is asleep, but it dreams. Someone has to keep watch. That is the endless mode.
+
+**What it is about:** a village relied on one person to keep watch for everyone, and forgot him while he did. The bill arrived a hundred years later. All Wolfram would have needed was three words.
+
+### Terms used in the game
+
+| Term | Meaning |
+|---|---|
+| Ember | the resource that powers skills |
+| Healing potion | heals half your health, sold by Krimm |
+| Defiance ×n | bonus after each death on a floor: more damage dealt, less damage taken |
+| Lost pages | fifteen collectibles, one per floor: notices, shift logs, Wolfram's watch book |
+| Shrine of the Watch | a short blessing: damage, speed or healing |
