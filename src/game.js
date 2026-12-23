@@ -1299,8 +1299,8 @@ function gatherLights(px, py) {
   const hw = W / 2 / G.zoom + 260, hh = H / 2 / G.zoom + 260, near = (x, y) => Math.abs(x - G.cam.x) < hw && Math.abs(y - G.cam.y) < hh;
   const fl = 1 + Math.sin(G.rt * 11) * 0.025 + Math.sin(G.rt * 23) * 0.02;
   const town = !G.floor;
-  L_(px, py - 22, (town ? 210 : 270) * fl, '#ffb070', 1, 0.5);
-  const wg = S.itemGlow(P.equip.weapon); if (wg && P.equip.weapon.rar >= 2) L_(px + P.face * 10, py - 30, P.equip.weapon.rar === 3 ? 130 : 90, wg, 0.5, 1.2);
+  L_(px, py - 22, (town ? 210 : 270) * fl, '#ffb070', 1, 0.3);
+  const wg = S.itemGlow(P.equip.weapon); if (wg && P.equip.weapon.rar >= 2) L_(px + P.face * 24, py - 30, P.equip.weapon.rar === 3 ? 130 : 90, wg, 0.5, 0.45);
   for (const b of P.buffs) if (b.shield && !b.form) L_(px, py - 20, 110, '#9be0ff', 0.5);
   const m = G.map;
   if (!town) {
@@ -1323,7 +1323,7 @@ function gatherLights(px, py) {
       case 'page': L_(x, y - 20, 95, '#ffe0a0', 0.7, 0.8); break;
       case 'light': L_(x, y - 30, 260 + Math.sin(G.rt * 6) * 14, p.color, 1, 1.8); break;
       case 'chest': if (!p.open) L_(x, y - 10, 55, '#ffd84d', 0.35, 0.5); break;
-      case 'lantern': L_(x, y - 64, 170 + G.lights * 75, '#ffd890', 0.45 + G.lights * 0.11, 0.5 + G.lights * 0.2); break;
+      case 'lantern': L_(x, y - 64, 170 + G.lights * 75, '#ffd890', 0.45 + G.lights * 0.11, 0.4 + G.lights * 0.08); break;
       case 'house': L_(x - 38, y - 28, 150, '#ffb040', 0.75, 0.9); break;
       case 'well': L_(x, y - 12, 130, '#8a5aff', 0.7, 1.2); break;
       case 'stall': L_(x, y - 24, 120, '#ffb060', 0.6, 0.6); break;
@@ -1340,7 +1340,7 @@ function gatherLights(px, py) {
     else if (e.def.shape === 'crystal' || e.def.shape === 'ghost' || e.def.shape === 'cloud') L_(x, y - 18, 75, e.def.shape === 'crystal' ? e.def.color : '#9be8ff', 0.45, 0.9);
     else L_(x, y - 16, 34, '#ffffff', 0.22, 0);
   }
-  for (const mn of G.minions) { const [x, y] = S.iso(mn.x, mn.y); L_(x, y - 20, 60, '#7af0c0', 0.4, 0.7); }
+  for (const mn of G.minions) { const [x, y] = S.iso(mn.x, mn.y); L_(x, y - 20, 60, '#7af0c0', 0.4, 0.3); }
   for (const s of G.shots) { const [x, y] = S.iso(s.x, s.y); if (near(x, y)) L_(x, y - 16, s.side === 'p' ? (s.explode ? 120 : 75) : 60, s.color, 0.7, 1.4); }
   for (const p of G.pickups) { const [x, y] = S.iso(p.x, p.y); if (!near(x, y)) continue; if (p.kind === 'item') L_(x, y - 12, 80, p.color, 0.7, 1.2); else if (p.kind === 'gold') L_(x, y - 8, 28, '#ffd84d', 0.35, 0.5); else L_(x, y - 8, 42, '#ff2a4a', 0.5, 0.9); }
   for (const z of G.zones) { const [x, y] = S.iso(z.x, z.y); L_(x, y, z.r * 62, z.vis === 'vines' ? '#5ad06a' : z.vis === 'marbles' ? '#aab2c2' : '#ff7a2a', 0.5, z.vis === 'stars' ? 1.4 : 0.6); }

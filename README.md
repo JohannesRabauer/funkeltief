@@ -132,6 +132,7 @@ runs the checks for texts, data and dungeon generation.
 | `src/audio.js` | sound effects and music |
 | `tools/bot.js` | a playtest bot that plays the story by itself (open the game with `?debug`) |
 | `tools/pathtest.js`, `tools/deathtest.js` | measure on real floors whether anybody gets stuck, and whether anybody still hunts the hero after a death (also with `?debug`) |
+| `tools/gallery.js` | a dressing room: every hero with every piece of equipment side by side (also with `?debug`) |
 
 ### Deployment
 
