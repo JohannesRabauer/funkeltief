@@ -1,8 +1,8 @@
 # Die Welt von Funkeltief · The World of Glimmerdeep
 
-The exact wording used in the game lives in `src/story.js`. This page is the overview. It contains the whole plot, including the ending.
+The exact wording used in the game lives in `src/story.js` (main plot), `src/tales.js` (cutscenes, village tales, campfires) and `src/quests.js` (side quests, people). This page is the overview. It contains the whole plot, including the ending.
 
-**Tone:** grim and atmospheric, somewhere between Torchlight 2 and Diablo 3, for players from about 10 up to adults. Death is called death. Monsters are monsters. Violence is stated plainly and never dwelt on: no gore, no swearing. The humour is dry and rare.
+**Tone:** grim and atmospheric, somewhere between Torchlight 2 and Diablo 3, for players from about 10 up to adults. Death is called death. Monsters are monsters. Violence is stated plainly and never dwelt on: no gore, no swearing. The humour is dry and kind: it never laughs at grief, and it gets warmer the more flames are home.
 
 ---
 
@@ -62,6 +62,14 @@ Was das Dunkel verdorben hat, lässt sich nur erschlagen. Die Flammenträger sin
 - **Brack** fährt als Letzter aus, wie es sich für einen Steiger gehört. Die Hälfte des Panzers geht nicht mehr ab. Was er von seiner Schicht erzählt, schreibt Hedda nicht auf.
 - **Corvin** bleibt ein Schatten. Er führt im Dorf die Liste der Vermissten, dreiundvierzig Namen, und bittet um jedes Fundstück, damit die Leute etwas zum Begraben haben.
 - **Wolfram** will ein Ende. Er bekommt die Ablösung: „Wächter Wolfram. Ich löse dich ab.“ Er gibt die Wachflamme her, setzt sich und schließt zum ersten Mal seit hundert Jahren die Augen. Später sitzt er an der Laterne und sieht dem Regen zu.
+
+### Die kleinen Geschichten
+
+- **Rüben** sind das Einzige, was ohne Saatflamme noch wächst. Sie tauchen in der Suppe, im Rübensaft von Corvins Namensliste und auf dem Festtisch auf.
+- **Graustein**, das Bergmannsdorf, sitzt auf derselben Tiefe. **Brakka** führt die Listen, wer hinabgeht und wer wiederkommt. **Oswin** hat elf Jahre lang jedes Würfelspiel gewonnen und war dabei sehr allein. **Mara** ist Krimms Schwester; die beiden schicken sich Rechnungen, bis eine ein Kuchen ist.
+- **Ruven** hatte die Aufgabe vor der Spielfigur. Seine Zettel liegen an den Lagerfeuern. Der letzte bricht ab, weil draußen ein Schaf steht. Man findet ihn im letzten Akt. Das Schaf kommt mit.
+- **Alma** war sieben, als Wolframs Ablösung gestrichen wurde. Jetzt sitzen die beiden abends zusammen und holen neunzig Jahre nach.
+- **Das Huhn** hält nachts auf der Laterne Wache und steht mit Dienstgrad im Wachbuch.
 
 ### Danach
 
@@ -139,6 +147,14 @@ What the Dark has spoiled can only be struck down. The flame bearers are differe
 - **Brack** goes up last, as a foreman should. Half the shell will not come off. What he says about his shift, Hedda does not write down.
 - **Corvin** remains a shade. In the village he keeps the list of the missing, forty-three names, and asks for anything you find below, so that people have something to bury.
 - **Wolfram** wants it to end. He is given his relief instead: "Watchman Wolfram. I relieve you." He hands over the Watch Flame, sits down and closes his eyes for the first time in a hundred years. Later he sits by the lantern and watches the rain.
+
+### The small stories
+
+- **Turnips** are the only thing that still grows without the Seed Flame. They turn up in the soup, in the turnip juice of Corvin's list of names, and on the table at the feast.
+- **Greystone**, the mining village, sits on the same depth. **Brakka** keeps the lists of who goes down and who comes back. **Oswin** won every dice game for eleven years and was very lonely doing it. **Mara** is Krimm's sister; the two send each other invoices, until one of them is a cake.
+- **Ruven** had the job before the player character. His notes lie by the campfires. The last one breaks off because there is a sheep outside. He is found in the last act. The sheep comes along.
+- **Alma** was seven when Wolfram's relief was struck out. Now the two sit together in the evenings and catch up on ninety years.
+- **The hen** keeps watch on the lantern at night and is listed in the watch book, with a rank.
 
 ### Afterwards
 

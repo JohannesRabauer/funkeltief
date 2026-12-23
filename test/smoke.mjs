@@ -13,8 +13,16 @@ const both = (o, where) => ok(o && typeof o.de === 'string' && o.de.length > 0 &
 // --- texts -----------------------------------------------------------------
 for (const [k, v] of Object.entries(UI)) ok(Array.isArray(v) && v.length === 2 && v[0] && v[1], 'UI string ' + k);
 for (const [k, v] of Object.entries(STORY.NPCS)) both(v, 'npc ' + k);
-STORY.INTRO.forEach((p, i) => both(p, 'intro ' + i));
-STORY.ENDING.forEach((p, i) => both(p, 'ending ' + i));
+const T = await import('../src/tales.js');
+const SCN = [...(await import('node:fs')).readFileSync(new URL('../src/scenes.js', import.meta.url), 'utf8').matchAll(/^  (\w+)\(c, w, h, t/gm)].map((m) => m[1]);
+const full = { saved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], owned: ['tovin'], qd: ['hens'] };
+for (const p of [...T.INTRO, ...T.HOMECOMING.flat(), ...T.ending(full), ...T.ending({ saved: [1] }), ...T.ending({})]) { both(p, 'scene page'); ok(SCN.includes(p.scene), 'scene is painted: ' + p.scene); }
+ok(T.HOMECOMING.length === 4 && T.NOTES.length === 5, 'a homecoming for every flame but the last, a note for every act');
+for (const t of [...T.TALES, ...T.CAMP]) for (const l of t.lines) { both(l, 'tale ' + t.id); ok(STORY.NPCS[l.who], 'speaker exists: ' + l.who); }
+for (const t of T.TALES) { ok(STORY.NPCS[t.npc], 'tale ' + t.id); t.when({ acts: 5, saved: [], owned: [], qd: [], flags: {} }); }
+ok(new Set([...T.TALES, ...T.CAMP].map((t) => t.id)).size === T.TALES.length + T.CAMP.length, 'tale ids are unique');
+T.DUOS.forEach((d) => { both(d.say, 'duo'); both(d.reply, 'duo'); });
+for (const b of T.BUILDS) { both(b.name, b.id); both(b.text, b.id); both(b.done, b.id); both(b.perk, b.id); }
 STORY.OMA.forEach((lines, i) => lines.forEach((ln, j) => { both(ln, `oma ${i}/${j}`); ok(STORY.NPCS[ln.who], 'speaker ' + ln.who); }));
 ok(STORY.OMA.length === ACTS.length + 1, 'one granny talk per story stage');
 ok(STORY.PAGES.length === 25, '25 lost pages');
@@ -67,8 +75,8 @@ function reach(map, sx, sy) {
   }
   return (x, y) => seen[Math.floor(y) * map.w + Math.floor(x)] === 1;
 }
-for (let floor = 1; floor <= 24; floor++) {
-  for (let seed = 1; seed <= 40; seed++) {
+for (let floor = 1; floor <= 46; floor++) {
+  for (let seed = 1; seed <= 24; seed++) {
     const map = generate(floor, seed * 7919 + floor);
     const at = `floor ${floor} seed ${seed}`;
     const r = reach(map, map.start.x, map.start.y);
@@ -100,6 +108,7 @@ for (const x of Q.QUESTS) { both(x.title, x.id); both(x.text, x.id); both(x.done
 for (const id in Q.FOLLOWERS) { const f = Q.FOLLOWERS[id]; both(f.name, id); both(f.desc, id); both(f.boss, id); f.lines.forEach((l) => both(l, id)); ok(!f.quest || Q.QUESTS.some((x) => x.id === f.quest), 'unlock quest exists: ' + id); }
 const tr = reach(town, town.start.x, town.start.y);
 for (const p of town.props) if (p.kind === 'npc') ok(tr(p.x, p.y), 'npc reachable in town: ' + p.id);
+for (const b of T.BUILDS) { ok(tr(b.x, b.y), 'building stands on free ground: ' + b.id); ok(!town.props.some((p) => Math.hypot(p.x - b.x, p.y - b.y) < 0.9), 'building blocks nobody: ' + b.id); }
 ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind === 'lantern'), 'town has a well and a lantern');
 
 console.log(`OK – ${checks} checks passed`);

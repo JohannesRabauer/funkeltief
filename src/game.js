@@ -6,6 +6,7 @@ import {
 } from './data.js';
 import { generate, townMap } from './dungeon.js';
 import { FOLLOWERS, MAX_COMPANY, PEOPLE, QUESTS, questDef, TALK } from './quests.js';
+import * as TALES from './tales.js';
 import { mini, lockGame, fishGame, pigGame } from './mini.js';
 import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX, effSkill } from './tree.js';
 import * as S from './sprites.js';
@@ -16,7 +17,7 @@ import { ui, initUI } from './ui.js';
 
 const KEY = 'funkeltief-save-v1';
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'picks', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties'];
+const HERO_KEYS = ['cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'picks', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -37,15 +38,26 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ------------------------------------------------------------------ save
-export function hasSave() { try { return !!JSON.parse(localStorage.getItem(KEY)).hero; } catch { return false; } }
-function loadRaw() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+export const SLOT_COUNT = 3;
+let slot = 0;
+function loadRaw() {
+  let d; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { d = {}; }
+  if (!Array.isArray(d.heroes)) d.heroes = [d.hero || null];
+  while (d.heroes.length < SLOT_COUNT) d.heroes.push(null);
+  delete d.hero;
+  return d;
+}
+function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* storage may be unavailable */ } }
+/** The saved heroes for the title screen, and which one was played last. */
+export function slots() { const d = loadRaw(); let last = d.heroes[d.slot] ? d.slot : d.heroes.findIndex(Boolean); return { heroes: d.heroes, last }; }
+export function deleteSlot(i) { const d = loadRaw(); d.heroes[i] = null; store(d); }
 export function save() {
-  const data = { v: 1, lang: getLang(), settings: G.settings };
-  if (P) { data.hero = {}; for (const k of HERO_KEYS) data.hero[k] = P[k]; } else { const old = loadRaw(); if (old.hero) data.hero = old.hero; }
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage may be unavailable */ }
+  const data = Object.assign(loadRaw(), { v: 2, lang: getLang(), settings: G.settings });
+  if (P) { P.last = Date.now(); const h = (data.heroes[slot] = {}); for (const k of HERO_KEYS) h[k] = P[k]; data.slot = slot; }
+  store(data);
 }
 function newHero(cls) {
-  return { cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 4, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, picks: [0, 0, 0, 0], pas: [0, 0, 0], urns: 0, drought: 0 };
+  return { cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 4, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, built: [], time: 0, last: 0, picks: [0, 0, 0, 0], pas: [0, 0, 0], urns: 0, drought: 0 };
 }
 function runtime(h) {
   Object.assign(h, { x: 0, y: 0, r: 0.3, hp: 1, res: 0, face: 1, dirx: 1, diry: 0, cds: [0, 0, 0, 0], basicCd: 0, atk: 0, buffs: [], dash: null, potCd: 0, moving: false, hurtT: 0, dead: false, moveTo: null, s: {} });
@@ -58,6 +70,7 @@ export function recalc() {
   // passives from the skill tree
   const pvv = {}, ps = PASSIVES[P.cls];
   (P.pas || []).forEach((r, j) => { if (!r) return; for (const k in ps[j].eff) { const v = ps[j].eff[k]; if (k === 'el') pvv.el = { id: v[0], ch: v[1] * r }; else pvv[k] = (pvv[k] || 0) + v * r; } });
+  for (const id of P.built || []) { const b = TALES.BUILDS.find((x) => x.id === id); if (b) for (const k in b.eff) pvv[k] = (pvv[k] || 0) + b.eff[k]; } // what the village has built
   P.pv = pvv;
   for (const k of ['armor', 'crit', 'haste', 'move', 'cdr', 'gold']) s[k] += pvv[k] || 0;
   s.cdr = Math.min(50, s.cdr);
@@ -69,15 +82,18 @@ export function recalc() {
 }
 
 // ------------------------------------------------------------------ start / travel
-export function newGame(cls) {
+export function newGame(cls, i = 0) {
+  slot = i;
   P = runtime(newHero(cls));
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
   enterTown(true);
-  ui.story(STORY.INTRO, () => { ui.banner(tr('town'), tr('town_sub')); });
+  save();
+  ui.story(TALES.INTRO, () => { ui.fade(); ui.banner(tr('town'), tr('town_sub')); });
 }
-export function continueGame() {
-  const d = loadRaw();
+export function continueGame(i = 0) {
+  slot = i;
+  const d = { hero: loadRaw().heroes[i] };
   if (!d.hero.sv) { // saves from the 15-floor campaign: move floors and pages to where they are now
     const f = d.hero.maxFloor || 0, a = Math.floor((f - 1) / 3);
     d.hero.maxFloor = f < 1 ? 0 : f > 15 ? f + 10 : a * 5 + ((f - 1) % 3 === 2 ? 5 : ((f - 1) % 3) + 1);
@@ -102,6 +118,7 @@ export function continueGame() {
 export function toTitle() { save(); G.mode = 'title'; P = null; ui.showTitle(); }
 
 function loadMap(map, pal) {
+  ui.fade();
   G.map = map; G.tiles = S.makeTiles(pal, map.wild ? map.nature : null); G.pal = pal;
   G.explored = new Uint8Array(map.w * map.h);
   G.edge = new Uint8Array(map.w * map.h);
@@ -137,9 +154,11 @@ export function enterTown(first) {
   loadMap(tm, P.town ? TOWN2_PAL : TOWN_PAL);
   G.explored.fill(1);
   G.props = G.props.filter((p) => (p.act == null || P.acts > p.act) && (p.saved == null || P.saved.includes(p.saved)));
-  spawnHens();
+  spawnHens(); if (!P.town) placeBuilds();
   P.hp = P.maxHp; P.res = P.maxRes; spawnCompany();
   setMusicKey(0);
+  // a flame has come home: show what it changes, once
+  if (P.acts >= 1 && P.acts <= 4 && !P.town && !P.flags['cut' + P.acts] && !P.flags['oma' + P.acts]) { P.flags['cut' + P.acts] = 1; const n = P.acts; ui.story(TALES.HOMECOMING[n - 1], () => ui.banner(tr('town'), tr('home_sub' + n))); }
   if (P.town && !P.flags.grey) { P.flags.grey = 1; G.sched.push({ t: 1.2, fn: () => ui.dialog(TALK.grey) }); }
   else if (!P.town && P.acts >= 2 && !P.flags.carter) { P.flags.carter = 1; G.sched.push({ t: 1.2, fn: () => ui.dialog(TALK.carter) }); }
   if (!first) { ui.banner(tr(P.town ? 'town1' : 'town'), tr(P.town ? 'town1_sub' : 'town_sub')); save(); }
@@ -294,10 +313,12 @@ function mkEnemy0(type, x, y, elite, champ) {
   const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd()) * (champ ? 10 : elite ? 3.5 : 1));
   return { type, def: d, champ: !!champ, x, y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
+// measured with nine bot campaigns: the first four guardians were too tame, the last one a wall
+const BOSS_DMG = [1.3, 1.35, 1.35, 1.25, 0.86];
 function mkBoss(type, x, y) {
-  const d = BOSSES[type], f = G.floor;
-  const hp = Math.round(d.hp * 6.4 * hpScale(f) * crowd(0.06));
-  return { type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * dmgScale(f), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
+  const d = BOSSES[type], f = G.floor, a = actOfFloor(f), main = f <= CAMPAIGN_FLOORS;
+  const hp = Math.round(d.hp * 6.4 * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(0.06));
+  return { type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * dmgScale(f) * (main ? BOSS_DMG[a] : 1), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
 }
 function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face = s > 0 ? 1 : -1; }
 function steer(e, tx, ty, sp, dt) {
@@ -823,6 +844,11 @@ function spawnCompany() {
 }
 function banter(boss) {
   const up = G.minions.filter((m) => m.ally && !(m.downT > 0)); if (!up.length || (!boss && G.minions.some((m) => m.sayT > 0))) return;
+  const duo = !boss && rnd() < 0.45 && TALES.DUOS.filter((d) => up.some((m) => m.ally === d.a) && up.some((m) => m.ally === d.b));
+  if (duo && duo.length) {
+    const d = duo[Math.floor(rnd() * duo.length)], say = (id, o) => { const m = G.minions.find((x) => x.ally === id && !(x.downT > 0)); if (m) { m.say = L(o); m.sayT = 3.4; } };
+    say(d.a, d.say); G.sched.push({ t: 2.6, fn: () => say(d.b, d.reply) }); G.banterT = 34 + rnd() * 40; return;
+  }
   const m = up[Math.floor(rnd() * up.length)];
   m.say = L(boss ? m.f.boss : m.f.lines[Math.floor(rnd() * m.f.lines.length)]); m.sayT = 3.6; G.banterT = 30 + rnd() * 40;
 }
@@ -1011,18 +1037,37 @@ function updateProps(dt) {
       p.gone = true; P.acts = Math.max(P.acts, p.act + 1); G.lights = P.acts; sfx('win'); burst(p.x, p.y, p.color, 30); shake(0.4); flash(p.x, p.y, 500, p.color, 1);
       ui.toast('🔥 ' + tr('gotlight', { s: L(STORY.LIGHTS[p.act]) }));
       save();
-      if (p.act === 4) G.sched.push({ t: 1.5, fn: () => ui.story(STORY.ENDING, () => enterTown()) });
+      if (p.act === 4) G.sched.push({ t: 1.5, fn: () => ui.story(TALES.ending(P), () => enterTown()) });
       else G.props.push({ kind: 'portal', x: p.x, y: p.y });
     }
-    if ((p.kind === 'npc' || p.kind === 'well' || p.kind === 'stairs' || p.kind === 'portal' || p.kind === 'cart' || p.kind === 'board' || p.kind === 'pond' || (p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave)) && d < nd) { nd = d; near = p; }
+    if ((p.kind === 'npc' || p.kind === 'well' || p.kind === 'stairs' || p.kind === 'portal' || p.kind === 'cart' || p.kind === 'board' || p.kind === 'pond' || (p.kind === 'camp' && !p.used) || (p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave)) && d < nd) { nd = d; near = p; }
   }
   if (G.props.some((p) => p.gone)) G.props = G.props.filter((p) => !p.gone);
   G.near = near;
 }
+/** A small story this villager wants to tell. Hedda's briefing always comes first. */
+export const taleOf = (id) => (id === 'oma' && !P.flags['oma' + Math.min(P.acts, 5)] ? null : TALES.taleFor(P, id));
+/** A campfire: wounds close, and somebody says something they would not say in the tunnels. */
+function rest(p) {
+  const a = actOfFloor(G.floor), lines = [];
+  if (!P.flags['note' + a]) { P.flags['note' + a] = 1; lines.push(TALES.NOTES[a]); }
+  const talk = TALES.campFor(P); if (talk) { P.flags['c_' + talk.id] = 1; lines.push(...talk.lines); }
+  p.used = true; if (!lines.length) lines.push({ who: 'hero', ...TALES.CAMP_LAST });
+  ui.dialog(lines, () => { heal(P.maxHp); P.res = P.maxRes; P.potions = Math.max(P.potions, 3); for (const m of G.minions) if (m.ally) { m.hp = m.maxHp; m.downT = 0; } flash(p.x, p.y, 300, '#ffb060', 1); burst(p.x, p.y, '#ffb060', 24); addBuff('rest', 120, { dmg: 0.15, regen: 1 }); sfx('chest'); ui.toast('🔥 ' + tr('rested')); save(); });
+}
+export function build(id) {
+  const b = TALES.BUILDS.find((x) => x.id === id); if (!b || P.built.includes(id)) return null;
+  if (P.gold < b.cost) { sfx('no'); ui.toast(tr('nogold')); return null; }
+  P.gold -= b.cost; P.built.push(id); recalc(); if (!P.town) placeBuilds(); sfx('win'); ui.dirty = true; save(); return b;
+}
+function placeBuilds() { for (const b of TALES.BUILDS) if (P.built.includes(b.id) && !G.props.some((p) => p.id === b.id)) G.props.push({ kind: 'built', id: b.id, x: b.x, y: b.y }); }
 export function interact() {
   const p = G.near;
   if (!p || G.paused || P.dead) return;
   sfx('ui');
+  const tale = p.kind === 'npc' && taleOf(p.id);
+  if (tale) { P.flags['t_' + tale.id] = 1; ui.dialog(tale.lines, () => { sfx('item'); burst(p.x, p.y, '#ffd890', 12); gainXp(6 * xpScale(Math.max(1, P.maxFloor))); save(); }); return; }
+  if (p.kind === 'camp') return rest(p);
   if (p.kind === 'well') ui.open('well');
   else if (p.kind === 'stairs') enterFloor(G.floor + 1);
   else if (p.kind === 'portal') enterTown();
@@ -1046,6 +1091,8 @@ export function promptText() {
   if (p.kind === 'portal') return '🏠 ' + tr('p_portal');
   if (p.kind === 'cart') return '🛒 ' + tr(P.town ? 'p_cart0' : 'p_cart1');
   if (p.kind === 'board') return '📌 ' + tr('p_board');
+  if (p.kind === 'camp') return '🔥 ' + tr('p_camp');
+  if (p.kind === 'npc' && taleOf(p.id)) return '✦ ' + L(STORY.NPCS[p.id]) + ' ' + tr('p_tale');
   if (p.kind === 'pond') return '🎣 ' + tr('p_pond');
   if (p.kind === 'cage') return '🔓 ' + tr('p_cage', { s: L(STORY.NPCS[p.who]) });
   if (p.kind === 'wagon') return '🛒 ' + tr('p_wagon');
@@ -1065,7 +1112,7 @@ export function questText() {
 }
 
 function update(dt) {
-  G.t += dt;
+  G.t += dt; P.time = (P.time || 0) + dt;
   for (const s of G.sched) { s.t -= dt; if (s.t <= 0) { s.done = 1; s.fn(); } }
   if (G.sched.some((s) => s.done)) G.sched = G.sched.filter((s) => !s.done);
   updatePlayer(dt);
@@ -1160,7 +1207,7 @@ function draw(dt) {
     if (it.k === 6) { drawPlayer(c, px, py); continue; }
     const o = it.o, [sx, sy] = S.iso(o.x, o.y);
     c.save(); c.translate(sx, sy);
-    if (it.k === 1) S.drawProp(c, o, G.t, G);
+    if (it.k === 1) { S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); }
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
     else if (it.k === 7) drawCorpse(c, o);
@@ -1223,6 +1270,7 @@ function gatherLights(px, py) {
       case 'portal': L_(x, y - 26, 210 + Math.sin(G.rt * 5) * 10, '#4ab0ff', 1, 1.6); break;
       case 'stairs': L_(x, y, 110, '#8a9aff', 0.6, 0.8); break;
       case 'shrine': if (!p.used) L_(x, y - 16, 150, '#ffd84d', 0.85, 1.2); break;
+      case 'camp': L_(x, y - 14, p.used ? 90 : 240 * fl, '#ff9a48', p.used ? 0.4 : 1, 1.2); break;
       case 'page': L_(x, y - 20, 95, '#ffe0a0', 0.7, 0.8); break;
       case 'light': L_(x, y - 30, 260 + Math.sin(G.rt * 6) * 14, p.color, 1, 1.8); break;
       case 'chest': if (!p.open) L_(x, y - 10, 55, '#ffd84d', 0.35, 0.5); break;
@@ -1447,7 +1495,7 @@ export function boot() {
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge, eff, pick, pasUp, respec, respecCost, G, getP: () => P, newGame, continueGame, toTitle, hasSave, cast, usePotion, interact, promptText, questText, equip, sell, sellCommon, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  initUI({ slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge, eff, pick, pasUp, respec, respecCost, G, getP: () => P, newGame, continueGame, toTitle, cast, usePotion, interact, promptText, questText, equip, sell, sellCommon, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
   window.addEventListener('keydown', (e) => {
     if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
     keys[e.code] = true; unlockAudio();
@@ -1495,7 +1543,7 @@ export function boot() {
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   document.addEventListener('visibilitychange', () => { if (document.hidden && P) save(); });
   // developer hook for testing: open the page with ?debug
-  if (location.search.includes('debug')) window.FT = { G, get P() { return P; }, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { G.paused = ui.blocking(); if (!G.paused) update(dt); } };
+  if (location.search.includes('debug')) window.FT = { build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { G.paused = ui.blocking(); if (!G.paused) update(dt); } };
   ui.showTitle();
   requestAnimationFrame(frame);
 }

@@ -18,6 +18,16 @@ function nextStep(G, P, tx, ty) {
   const n = prev[start];
   return [(n % W) + 0.5, Math.floor(n / W) + 0.5];
 }
+// how the bot plays; see STYLES
+window.STYLES = {
+  thorough: {}, // clears every room
+  rush: { rush: 1 }, // straight for the stairs, fights only what stands in the way
+  careful: { dodge: 1, potion: 0.55, skills: 1 }, // steps out of red circles, drinks early
+  clumsy: { idle: 0.3, duty: 0.55, potion: 0.22, lazyGear: 1 }, // stands around, misses, forgets potions
+  quester: { quests: 1, dodge: 1, skills: 1 }, // does everything on the board
+};
+let ST = {};
+const qlog = (window.botQuests = {});
 let lastFloor = -1, minHp = 1, bossT = 0, bossMin = 1, goal = null;
 function botTick() {
   const G = FT.G, P = FT.P, k = FT.keys;
@@ -37,17 +47,22 @@ function botTick() {
   for (const it of [...P.inv]) { const cur = P.equip[it.slot]; const pw = (x) => Object.entries(x.aff).reduce((a, [k, v]) => a + v * (W8[k] || 1), 0); if (!cur || pw(it) > pw(cur)) { document.getElementById('bBag').click(); document.querySelector(`[data-act="sel:${it.id}"]`).click(); document.querySelector('[data-act=equip]').click(); document.getElementById('modalClose').click(); return; } }
   if (P.inv.length > 18) { document.getElementById('bBag').click(); const b = document.querySelector('[data-act=sellcommon]'); if (b) b.click(); const first = document.querySelector('.grid [data-act^=sel]'); if (first) { first.click(); const s = document.querySelector('[data-act=sell]'); if (s) s.click(); } document.getElementById('modalClose').click(); return; }
   if (P.points > 0) { document.getElementById('bSkills').click(); const b = document.querySelector('[data-act^=pick]') || document.querySelector('[data-act^=rank]') || document.querySelector('[data-act^=pas]'); if (b) b.click(); document.getElementById('modalClose').click(); if (!b) P.points = 0; return; }
-  if (P.hp < P.maxHp * 0.4) document.getElementById('bPot').dispatchEvent(new PointerEvent('pointerdown'));
+  if (ST.idle && (G.t % 7) / 7 < ST.idle) { FT.joy.on = false; FT.input.atk = false; return; } // looking around, reading, scratching
+  if (ST.dodge && P.dodgeCd <= 0 && G.warns.some((w) => !w.friendly && w.t > w.delay * 0.4 && Math.hypot(w.x - P.x, w.y - P.y) < w.r + 0.2)) FT.dodge();
+  if (P.hp < P.maxHp * (ST.potion || 0.4)) document.getElementById('bPot').dispatchEvent(new PointerEvent('pointerdown'));
   // pick a target and stick with it until it is gone, so two targets can never pull the bot back and forth
   const alive = (e) => e && !e.dead && G.enemies.includes(e);
   let near = null, nd = 1e9;
   for (const e of G.enemies) { if (e.dead || e.def.prop) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < nd) { nd = d; near = e; } }
-  if (near && near.awake && nd < 6) goal = { e: near };
-  const stale = !goal || goal.floor !== G.floor || (goal.e ? !alive(goal.e) : goal.p ? !(G.pickups.includes(goal.p) && !goal.p.warned) : goal.o ? (goal.o.open || goal.o.used || !G.props.includes(goal.o)) : true) || G.t - goal.t > 40;
+  if (near && near.awake && nd < (ST.rush ? 2.2 : 6)) goal = { e: near };
+  if (goal && goal.o && G.near === goal.o) { document.getElementById('prompt').dispatchEvent(new PointerEvent('pointerdown')); if (goal.o.kind !== 'pond' || !(P.q.fish < 4)) goal = null; return; }
+  const stale = !goal || goal.floor !== G.floor || (goal.e ? !alive(goal.e) : goal.p ? !(G.pickups.includes(goal.p) && !goal.p.warned) : goal.o ? (goal.o.open || goal.o.used || goal.o.wave || !G.props.includes(goal.o)) : true) || G.t - goal.t > 40;
   if (stale) {
     const p = G.pickups.find((p) => p.kind !== 'heart' && p.kind !== 'potion' && !p.warned);
-    const o = G.props.find((p) => (p.kind === 'chest' && !p.open) || p.kind === 'page' || p.kind === 'light' || (p.kind === 'shrine' && !p.used));
-    goal = near && (near.awake || nd < 5) ? { e: near } : p ? { p } : o ? { o } : near ? { e: near } : null;
+    const want = (p) => ST.quests && ((p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave) || p.kind === 'relic' || (p.kind === 'herb' && P.q.herbs < 6) || (p.kind === 'pond' && P.q.fish < 4));
+    const o = G.props.find(want) || G.props.find((p) => (p.kind === 'chest' && !p.open) || p.kind === 'page' || p.kind === 'light' || (p.kind === 'shrine' && !p.used));
+    if (ST.rush) goal = near && near.awake && nd < 2.6 ? { e: near } : G.boss && !G.boss.dead ? { e: G.boss } : (() => { const l = G.props.find((q) => q.kind === 'light'); return l ? { o: l } : null; })();
+    else goal = near && (near.awake || nd < 5) ? { e: near } : p ? { p } : o ? { o } : near ? { e: near } : null;
     if (goal) { goal.floor = G.floor; goal.t = G.t; }
   } else if (goal.floor == null) { goal.floor = G.floor; goal.t = G.t; }
   let tx, ty, fight = false, best = goal && goal.e, bd = best ? Math.hypot(best.x - P.x, best.y - P.y) : 1e9;
@@ -57,7 +72,9 @@ function botTick() {
   const step = (fight && bd < 1.3) || ranged ? null : nextStep(G, P, tx, ty);
   const dx = step ? step[0] - P.x : 0, dy = step ? step[1] - P.y : 0, sx = dx - dy, sy = dx + dy;
   const len = Math.hypot(dx, dy); FT.joy.on = len > 0.01; if (FT.joy.on) { FT.joy.x = (dx - dy) / 2 / len; FT.joy.y = (dx + dy) / 4 / len; const n = Math.hypot(FT.joy.x, FT.joy.y); FT.joy.x /= n; FT.joy.y /= n; }
-  FT.input.atk = fight && bd < 7;
+  FT.input.atk = fight && bd < 7 && (!ST.duty || (G.t % 2) / 2 < ST.duty);
+  if (ST.duty && (G.t % 3) > 1) return;
+  if (ST.skills && fight && bd < 5) { for (let i = 3; i >= 0; i--) FT.cast(i); return; }
   if (fight && bd < 4) for (let i = 0; i < 4; i++) if (P.ranks[i] && P.res >= 60) FT.cast(i); else if (P.ranks[i] && i === 0) FT.cast(0);
 }
 // live mode: watch the bot play
@@ -66,10 +83,43 @@ window.botLive = () => (window.bot = setInterval(botTick, 60));
 window.botRun = (seconds) => { for (let t = 0; t < seconds; t += 1 / 15) { botTick(); FT.tick(1 / 30); FT.tick(1 / 30); } return log; };
 // plays the whole story from a fresh game of the given class and returns the log
 window.botCampaign = (cls, maxMinutes = 90) => {
-  document.querySelector('[data-t=new]').click(); document.querySelector('[data-t="pick:' + cls + '"]').click(); document.querySelector('[data-t=start]').click();
+  document.querySelector('[data-t=new]').click(); const slot = document.querySelector('[data-t="slot:2"]'); if (slot) slot.click();
+  document.querySelector('[data-t="pick:' + cls + '"]').click(); document.querySelector('[data-t=start]').click();
   document.getElementById('storySkip').click(); FT.enterFloor(1);
   for (let i = 0; i < maxMinutes; i++) { botRun(60); if (!FT.G.floor) { if (FT.P.acts >= 5) break; FT.enterFloor(FT.P.acts * 9 + 1); } }
   return { cls, acts: FT.P.acts, level: FT.P.level, minutes: Math.round(FT.G.t / 60), kills: FT.P.kills, pages: FT.P.pages.length, log };
+};
+const raf = () => new Promise((r) => { const m = new MessageChannel(); m.port1.onmessage = () => r(); m.port2.postMessage(0); });
+/** Plays a campaign in the given style without freezing the page. Returns minutes per act, deaths, bosses and quest times. */
+window.botStyle = async (cls, style, comp = false, untilAct = 5) => {
+  ST = window.STYLES[style]; FT.mini.auto = (k) => (k === 'fish' ? Math.random() < 0.8 : true);
+  document.getElementById('modalClose').click(); if (!document.querySelector('[data-t=new]')) { document.getElementById('bMenu').click(); document.querySelector('[data-act=title]').click(); }
+  document.querySelector('[data-t=new]').click(); const slot = document.querySelector('[data-t^="slot:"]'); if (slot) (document.querySelector('[data-t="slot:2"]') || slot).click();
+  document.querySelector('[data-t="pick:' + cls + '"]').click(); document.querySelector('[data-t=start]').click(); document.getElementById('storySkip').click();
+  const l0 = log.length, t0 = FT.G.t, acts = [], qs = {}; let at = t0, a = 0, fl = 0, fs = t0, stuck = '', combat = 0, ticks = 0;
+  const town = () => {
+    const P = FT.P;
+    if (comp) { P.gold += 0; for (const id of ['runa', 'bertram', 'keks', 'ilse', 'tovin', 'nessa']) if (!P.comp.includes(id) && P.comp.length < 3) FT.hire(id); }
+    if (ST.quests) for (const tn of [0, 1]) {
+      if (tn && P.acts < 2) continue; P.town = tn;
+      for (const id of Object.keys(P.q)) if (P.q[id] >= FT.qdef(id).n) { FT.qClaim(id); if (qs[id]) qs[id].claimed = 1; }
+      for (const id of FT.boardList().open) { FT.qTake(id); qs[id] = { t: FT.G.t }; if (id === 'hens' || id === 'pig') P.q[id] = FT.qdef(id).n; }
+    }
+    for (const b of ['beds', 'bench', 'mill', 'bath', 'school', 'statue']) FT.build(b);
+    P.town = 0; FT.enterFloor(P.acts * 9 + 1);
+  };
+  FT.enterTown(); town();
+  for (let i = 0; i < 4000; i++) {
+    botRun(8); const P = FT.P, G = FT.G; ticks++; if (G.enemies.some((e) => e.awake && !e.dead)) combat++;
+    for (const id in qs) if (!qs[id].done && P.q[id] >= FT.qdef(id).n) qs[id].done = G.t;
+    if (P.acts > a) { acts.push(Math.round((G.t - at) / 60)); at = G.t; a = P.acts; if (a >= untilAct) break; }
+    if (!G.floor) town(); // bosses hand back the flame, then it is home and on to the next act
+    if (G.floor !== fl) { fl = G.floor; fs = G.t; } else if (G.t - fs > 1500) { stuck = ' STUCK on ' + fl; break; }
+    if (i % 3 === 0) await raf();
+  }
+  const lg = log.slice(l0), P = FT.P;
+  for (const id in qs) (qlog[id] = qlog[id] || []).push(qs[id].done ? Math.round((qs[id].done - qs[id].t) / 60) : -1);
+  return [cls, style, comp ? 'comp' : 'solo', '| min', Math.round((FT.G.t - t0) / 60), '=', acts.join('+'), '| lvl', P.level, 'kills', P.kills, 'pages', P.pages.length, 'gold', P.gold, '| fighting', Math.round((combat / ticks) * 100) + '%', '| deaths', lg.filter((l) => l.includes('died')).length, '| bosses', lg.filter((l) => l.includes('boss on')).map((l) => l.match(/took (\d+)s, lowest health (\d+)%/).slice(1, 3).join('s/')).join(' ') + stuck].join(' ');
 };
 // one-line summary of a whole campaign: lowest health per floor, and per boss "seconds/lowest health"
 window.botReport = (cls, maxMinutes = 60) => {

@@ -198,9 +198,15 @@ button.it:hover { transform: translateY(-2px); filter: brightness(1.25); } butto
 .bubble b { display: inline-block; background: linear-gradient(#3a2c22, #241a16); color: var(--gold); border: 1px solid var(--edge); border-radius: 4px; padding: 1px 12px; margin-top: -26px; transform: translateY(-10px); font-family: var(--display); letter-spacing: 0.06em; }
 .bubble p { margin: 0; font-size: clamp(15px, 2.6vw, 18px); line-height: 1.45; }
 .more { position: absolute; right: 12px; bottom: 4px; color: var(--gold); animation: pulse 0.8s infinite; }
-#storyArt { width: min(200px, 44vw); height: min(200px, 44vw); background: radial-gradient(circle at 50% 45%, #3a2420, #0b0810); border: 1px solid var(--ink); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge), inset 0 0 30px #000; }
-#storyText { font-size: clamp(16px, 2.8vw, 19px); line-height: 1.5; margin: 14px 0 6px; min-height: 5.6em; font-family: Georgia, "Palatino Linotype", serif; }
-#storyDots { color: var(--gold); letter-spacing: 2px; }
+/* cutscenes: the picture fills the screen between two black bars, the text sits in the lower one */
+#story { padding: 0; display: block; background: #000; z-index: 14; } #story[hidden] { display: none; }
+#storyArt { position: absolute; left: 0; right: 0; top: 5vh; width: 100%; height: calc(100% - 5vh - clamp(190px, 27vh, 250px)); } #storyArt.in { animation: scenein 1.1s ease-out; }
+@keyframes scenein { from { opacity: 0; transform: scale(1.05); } to { opacity: 1; transform: none; } }
+.caption { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(190px, 27vh, 250px); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); }
+#storyText { font-size: clamp(16px, 2.6vw, 21px); line-height: 1.5; margin: 0; max-width: 760px; text-align: center; text-wrap: pretty; color: #efe4d0; font-family: Georgia, "Palatino Linotype", serif; } #storyText i { visibility: hidden; font-style: normal; }
+.caption .row { width: min(760px, 100%); display: flex; align-items: center; gap: 12px; margin: 0; } #storyDots { color: var(--gold); letter-spacing: 2px; font-size: 12px; margin-right: auto; }
+#fade { position: fixed; inset: 0; z-index: 11; background: #000; opacity: 0; pointer-events: none; } #fade.run { animation: fadeup 0.9s ease-out; } @keyframes fadeup { 0%, 15% { opacity: 1; } 100% { opacity: 0; } }
+.perk { color: #a8d890 !important; font-weight: 700 !important; } .tick { color: #a8d890; font-size: 22px; }
 #sleep .card h2 { color: #e23a48; font-size: 26px; text-shadow: 0 0 24px #a01020; margin: 6px 0; }
 #sleep { background: radial-gradient(circle, rgba(60, 0, 8, 0.45), rgba(4, 0, 2, 0.92)); }
 
@@ -213,12 +219,19 @@ button.it:hover { transform: translateY(-2px); filter: brightness(1.25); } butto
   background: linear-gradient(#fff0c0 10%, #f0b040 45%, #9a4a10 90%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 28px rgba(240, 140, 40, 0.55)); animation: ember 4s infinite; }
 @keyframes ember { 0%, 100% { filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 28px rgba(240, 140, 40, 0.55)); } 47% { filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 40px rgba(240, 140, 40, 0.8)); } 52% { filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 16px rgba(240, 140, 40, 0.35)); } }
 .logo p { margin: 6px 0 0; font-size: clamp(13px, 3vw, 18px); font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: #c9b9a0; }
-.parade { display: flex; flex-wrap: wrap; justify-content: center; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.8)); } .parade canvas { width: clamp(44px, 12vw, 88px); height: clamp(44px, 12vw, 88px); }
-.tbtns { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.screen > .bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; } .screen > *:not(.bg) { z-index: 1; }
+.screen[data-view="main"] { justify-content: space-between; padding-top: max(7vh, 56px); } .screen:not([data-view="main"]) > .bg { filter: brightness(0.35) blur(3px); }
+.tmenu { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(340px, 88vw); margin-top: auto; } .tmenu .row { display: flex; gap: 12px; margin: 0; } .tmenu .row .btn { flex: 1; }
+.tmenu small { display: block; font-family: var(--body); font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; opacity: 0.85; }
+.slots { display: flex; flex-direction: column; gap: 12px; width: min(620px, 100%); }
+.save { display: flex; align-items: center; gap: 14px; text-align: left; padding: 10px 16px 10px 10px; background: linear-gradient(var(--panel2), var(--panel)); border: 1px solid var(--ink); border-left: 5px solid var(--rc, #3d3226); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge), 0 10px 22px rgba(0, 0, 0, 0.6); }
+.save canvas { width: 76px; height: 76px; flex: none; } .save > div:not(.sbtn) { flex: 1; min-width: 0; } .save small { color: var(--dim); font-weight: 600; } .save b { display: block; font-family: var(--display); letter-spacing: 0.03em; } .save p { margin: 4px 0 0; font-size: 14px; color: #cfc4b6; }
+.save.none { min-height: 92px; padding-left: 18px; opacity: 0.85; } .sbtn { display: flex; flex-direction: column; gap: 8px; align-items: stretch; } .sets { width: min(540px, 100%); text-align: left; }
+.flames { display: inline-flex; gap: 5px; margin-top: 4px; } .flames i { width: 9px; height: 13px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: #2a2430; } .flames i.on { background: var(--f); box-shadow: 0 0 8px var(--f); }
 .langs { position: absolute !important; right: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 8px; }
 .credits { font-size: 12px; color: var(--dim); max-width: 420px; }
 .choose { margin: 36px 0 0; font-size: clamp(18px, 4.4vw, 28px); color: var(--gold); text-transform: uppercase; }
-.cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 800px; }
+.cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 900px; }
 .ccard { width: clamp(92px, 22vw, 116px); border: 1px solid var(--ink); border-radius: 6px; background: linear-gradient(#2e2637, #17121d); color: var(--text); padding: 6px 2px 8px; border-bottom: 4px solid var(--rc);
   box-shadow: 0 0 0 1px #3d3226, 0 6px 14px rgba(0, 0, 0, 0.6); transition: transform 0.1s, box-shadow 0.1s, filter 0.1s; filter: saturate(0.7) brightness(0.8); }
 .ccard:hover { filter: none; transform: translateY(-3px); }
@@ -233,7 +246,7 @@ button.it:hover { transform: translateY(-2px); filter: brightness(1.25); } butto
 @media (max-height: 460px) {
   #actions button { width: 50px; height: 50px; font-size: 22px; } #bAtk { width: 66px !important; height: 66px !important; }
   #mini { width: 100px; height: 58px; } #menuBtns button { width: 38px; height: 38px; font-size: 18px; }
-  #face { width: 40px; height: 40px; } .orb { width: 42px; height: 42px; } .logo h1 { font-size: 44px; } .parade canvas { width: 44px; height: 44px; }
+  #face { width: 40px; height: 40px; } .orb { width: 42px; height: 42px; } .logo h1 { font-size: 44px; }
   body:not(.touch) .orb { width: 70px; height: 70px; }
 }
 @media (max-width: 640px) {
@@ -243,3 +256,6 @@ button.it:hover { transform: translateY(-2px); filter: brightness(1.25); } butto
   #mini { width: 96px; height: 56px; } #menuBtns { gap: 6px; } #menuBtns button { width: 40px; height: 40px; font-size: 18px; }
   body:not(.touch) #orbHp { left: 8px; } body:not(.touch) #orbRes { left: auto; right: 8px; } body:not(.touch) .orb { width: 64px; height: 64px; }
 }
+@media (max-width: 480px) { .save { gap: 8px; padding-right: 10px; } .save canvas { width: 56px; height: 56px; } .save .btn { padding-left: 10px; padding-right: 10px; } }
+@media (max-height: 460px) { #storyArt { top: 0; height: calc(100% - 132px); } .caption { height: 132px; padding: 8px 16px; } #storyText { font-size: 15px; line-height: 1.35; } .screen[data-view="main"] { padding-top: 12px; gap: 6px; } .tmenu { flex-direction: row; width: auto; align-items: center; } .credits { display: none; } }
+@media (prefers-reduced-motion: reduce) { #storyArt.in, #fade.run, .logo h1 { animation: none; } }

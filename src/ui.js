@@ -7,10 +7,12 @@ import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX } from './tree.js';
 import { sfx, unlockAudio } from './audio.js';
 import { FOLLOWERS, MAX_COMPANY } from './quests.js';
 import { mini } from './mini.js';
+import { BUILDS } from './tales.js';
+import { paintScene } from './scenes.js';
 
 let A;
 const $ = (id) => document.getElementById(id);
-let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 'pages', shopGot = null, pickCls = null, titleView = 'main';
+let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 'pages', shopGot = null, pickCls = null, titleView = 'main', pickSlot = 0, sureDel = -1, sceneT = 0, typed = 0;
 let claimed = null, toastT = 0, frameN = 0, animT = 0;
 const cache = new Map();
 function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
@@ -28,6 +30,8 @@ export const ui = {
   },
   dialog(lines, cb) { dlg = { lines, i: 0, cb }; $('dialog').hidden = false; showLine(); },
   story(pages, cb) { st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
+  /** Everything new comes up out of the dark. */
+  fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
   asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
   open(name) { panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
@@ -51,15 +55,17 @@ function showLine() {
 }
 function nextLine() { sfx('ui'); if (++dlg.i >= dlg.lines.length) { const cb = dlg.cb; dlg = null; $('dialog').hidden = true; if (cb) cb(); } else showLine(); }
 function showStory() {
-  const p = st.pages[st.i];
-  $('storyText').textContent = L(p);
-  $('story').dataset.who = p.art;
+  const p = st.pages[st.i], prev = st.pages[st.i - 1];
+  if (!prev || prev.scene !== p.scene) { sceneT = 0; $('storyArt').classList.remove('in'); void $('storyArt').offsetWidth; $('storyArt').classList.add('in'); }
+  typed = 0; $('storyText').innerHTML = '<span></span><i></i>'; typeOn();
   $('storyDots').textContent = st.pages.map((_, i) => (i === st.i ? '●' : '○')).join(' ');
   $('storyNext').textContent = tr(st.i === st.pages.length - 1 ? 'start' : 'next');
   $('storySkip').textContent = tr('skip');
 }
+// the unread rest is laid out invisibly, so the lines do not jump while typing
+function typeOn() { const s = L(st.pages[st.i]), e = $('storyText'); typed = Math.min(s.length, typed); e.children[0].textContent = s.slice(0, Math.floor(typed)); e.children[1].textContent = s.slice(Math.floor(typed)); }
 function endStory() { const cb = st.cb; st = null; $('story').hidden = true; if (cb) cb(); }
-function nextStory() { sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
+function nextStory() { const len = L(st.pages[st.i]).length; if (typed < len) { typed = len; return typeOn(); } sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
 
 // ------------------------------------------------------------------ hud
 function hud(G, P) {
@@ -86,7 +92,7 @@ function hud(G, P) {
   if (frameN % 12 === 0) {
     set($('placeName'), 'text', !G.floor ? tr(P.town ? 'town1' : 'town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(zoneName(G.floor))) + ' · ' + tr('floor', { n: G.floor }));
     set($('quest'), 'text', '⭐ ' + A.questText());
-    const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🔥', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
+    const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🔥', rest: '🏕️', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
     set($('buffs'), 'html', P.buffs.map((b) => `<span>${icons[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join(''));
     set($('bHome'), 'hidden', !G.floor);
   }
@@ -153,7 +159,7 @@ const PANELS = {
   board(P) {
     const l = A.boardList(), got = claimed ? `<div class="page"><b>${claimed.icon} ${L(claimed.title)}</b><p>${L(claimed.done)}</p></div>` : '';
     const act = l.active.sort((a, b) => (P.q[b] >= A.qdef(b).n) - (P.q[a] >= A.qdef(a).n));
-    return [tr(P.town ? 'board1' : 'board0'), `${got}${act.length ? `<h3 class="treeh">${tr('q_active')}</h3>` + act.map((id) => questRow(P, id, true)).join('') : ''}<h3 class="treeh">${tr('q_open')}</h3>${l.open.map((id) => questRow(P, id, true)).join('')}<p class="hint">${tr('q_hint')}</p>`];
+    return [tr(P.town ? 'board1' : 'board0'), `${got}${act.length ? `<h3 class="treeh">${tr('q_active')}</h3>` + act.map((id) => questRow(P, id, true)).join('') : ''}<h3 class="treeh">${tr('q_open')}</h3>${l.open.map((id) => questRow(P, id, true)).join('')}<p class="hint">${tr('q_hint')}</p><h3 class="treeh">${tr('builds')} · 🪙 ${P.gold}</h3><p class="hint">${tr('builds_d')}</p>${BUILDS.map((b) => { const has = P.built.includes(b.id); return `<div class="shoprow${has ? ' ready' : ''}"><div><b>${b.icon} ${L(b.name)}</b><p>${L(has ? b.done : b.text)}</p><p class="perk">${L(b.perk)}</p></div>${has ? '<b class="tick">✓</b>' : `<button class="btn${P.gold >= b.cost ? ' go' : ''}" data-act="build:${b.id}">${b.cost} 🪙</button>`}</div>`; }).join('')}`];
   },
   company(P) {
     const rows = Object.entries(FOLLOWERS).map(([id, f]) => {
@@ -242,6 +248,7 @@ function act(a) {
     case 'sellcommon': A.sellCommon(); sel = null; break;
     case 'rank': A.rankUp(+arg); break;
     case 'hire': A.hire(arg); break;
+    case 'build': { const b = A.build(arg); if (b) ui.toast(b.icon + ' ' + L(b.done)); break; }
     case 'pick': A.pick(+arg, +arg2); break;
     case 'pas': A.pasUp(+arg); break;
     case 'respec': A.respec(); break;
@@ -259,32 +266,59 @@ function act(a) {
 }
 
 // ------------------------------------------------------------------ title
+const played = (s) => { const m = Math.round((s || 0) / 60), h = Math.floor(m / 60); return tr('slot_time', { t: h ? tr('t_h').replace('{h}', h).replace('{m}', m % 60) : tr('t_m', { m }) }); };
+const FLAMES = ACTS.map((a) => a.light);
+const heroLine = (h) => `${L(CLASSES[h.cls].name)} · ${tr('level', { n: h.level })}`;
+const flames = (n) => `<span class="flames">${FLAMES.map((c, i) => `<i style="--f:${c}" class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 function renderTitle() {
-  const t = $('title');
+  const t = $('title'), { heroes, last } = A.slots(), best = Math.max(0, ...heroes.map((h) => (h ? h.acts : 0)));
+  const bg = `<canvas class="bg" data-lights="${best}"></canvas>`;
   const langs = `<div class="langs"><button class="btn small${getLang() === 'de' ? ' go' : ''}" data-t="lang:de">Deutsch</button><button class="btn small${getLang() === 'en' ? ' go' : ''}" data-t="lang:en">English</button></div>`;
+  const back = `<button class="btn small backbtn" data-t="back">← ${tr('back')}</button>`;
+  t.dataset.view = titleView;
   if (titleView === 'main') {
-    const heroes = CLASS_ORDER.map((c) => `<canvas width="96" height="96" data-hero="${c}"></canvas>`).join('');
-    t.innerHTML = `${langs}<div class="logo"><h1>${tr('title')}</h1><p>${tr('tagline')}</p></div><div class="parade">${heroes}</div>
-      <div class="tbtns">${A.hasSave() ? `<button class="btn go big" data-t="continue">▶ ${tr('continue')}</button>` : ''}<button class="btn big${A.hasSave() ? '' : ' go'}" data-t="new">✨ ${tr('newgame')}</button></div>
+    const h = heroes[last];
+    t.innerHTML = `${bg}${langs}<div class="logo"><h1>${tr('title')}</h1><p>${tr('tagline')}</p></div>
+      <nav class="tmenu">${h ? `<button class="btn go big" data-t="continue">${tr('continue')}<small>${heroLine(h)}${h.time ? " · " + played(h.time) : ""}</small></button>` : ''}<button class="btn big${h ? '' : ' go'}" data-t="new">${tr('newgame')}</button>
+      <div class="row">${h ? `<button class="btn" data-t="saves">${tr('slots')}</button>` : ''}<button class="btn" data-t="settings">${tr('menu')}</button></div></nav>
       <p class="credits">${tr('credits')}</p>`;
+  } else if (titleView === 'saves' || titleView === 'over') {
+    const over = titleView === 'over';
+    t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('slots')}</h2>${over ? `<p class="warn">${tr('slot_full')}</p>` : ''}<div class="slots">${heroes.map((h, i) => (h
+      ? `<div class="save" style="--rc:${CLASSES[h.cls].color}"><canvas width="112" height="112" data-hero="${h.cls}" data-slot="${i}"></canvas><div><small>${tr('slot_n', { n: i + 1 })}</small><b>${heroLine(h)}</b>${flames(h.acts)}<p>${h.acts >= 5 ? tr('slot_done') : tr('act', { n: h.acts + 1 }) + (h.maxFloor ? ' · ' + tr('floor', { n: h.maxFloor }) : '')}${h.time ? ' · ' + played(h.time) : ''}</p></div><div class="sbtn">${over ? `<button class="btn go" data-t="slot:${i}">${tr('slot_over')}</button>` : `<button class="btn go" data-t="load:${i}">${tr('slot_play')}</button><button class="btn small del" data-t="del:${i}">${tr(sureDel === i ? 'slot_sure' : 'slot_del')}</button>`}</div></div>`
+      : `<div class="save none"><div><small>${tr('slot_n', { n: i + 1 })}</small><p>${tr('slot_free')}</p></div><div class="sbtn"><button class="btn" data-t="slot:${i}">${tr('newgame')}</button></div></div>`)).join('')}</div>${back}`;
+  } else if (titleView === 'settings') {
+    const S = A.G.settings;
+    t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('menu')}</h2><div class="cinfo sets">${['sound', 'music', 'shake'].map((k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-t="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`).join('')}<div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-t="fs">⛶</button></div><p class="hint">${tr('ctrl_pc')}</p><p class="hint">${tr('ctrl_touch')}</p></div>${back}`;
   } else {
     const cards = CLASS_ORDER.map((c) => `<button class="ccard${pickCls === c ? ' on' : ''}" data-t="pick:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b></button>`).join('');
     const c = pickCls && CLASSES[pickCls];
-    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${c.skills.map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${A.hasSave() ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
-    t.innerHTML = `${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}<button class="btn small backbtn" data-t="back">← ${tr('back')}</button>`;
+    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${c.skills.map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${heroes[pickSlot] ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
+    t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}${back}`;
   }
 }
 function titleAct(a) {
-  const [cmd, arg] = a.split(':');
+  const [cmd, arg] = a.split(':'), { heroes, last } = A.slots();
   unlockAudio(); sfx('ui');
-  if (cmd === 'lang') { A.changeLang(arg); cache.clear(); return renderTitle(); }
-  if (cmd === 'new') { titleView = 'pick'; pickCls = null; return renderTitle(); }
-  if (cmd === 'back') { titleView = 'main'; return renderTitle(); }
-  if (cmd === 'pick') { pickCls = arg; return renderTitle(); }
+  if (cmd !== 'del') sureDel = -1;
+  const pickView = (i) => { pickSlot = i; pickCls = null; titleView = 'pick'; renderTitle(); };
   const go = () => { $('title').hidden = true; $('hud').hidden = false; ui.dirty = true; cache.clear(); };
-  if (cmd === 'continue') { go(); A.continueGame(); }
-  if (cmd === 'start' && pickCls) { go(); A.newGame(pickCls); }
+  switch (cmd) {
+    case 'lang': A.changeLang(arg); cache.clear(); return renderTitle();
+    case 'new': { const free = heroes.findIndex((h) => !h); if (free >= 0) return pickView(free); titleView = 'over'; return renderTitle(); }
+    case 'slot': return pickView(+arg);
+    case 'back': titleView = 'main'; return renderTitle();
+    case 'saves': case 'settings': titleView = cmd; return renderTitle();
+    case 'toggle': A.setSetting(arg, !A.G.settings[arg]); return renderTitle();
+    case 'fs': return fullscreen();
+    case 'pick': pickCls = arg; renderTitle(); { const b = $('title').querySelector('.cinfo'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return;
+    case 'del': if (sureDel !== +arg) { sureDel = +arg; return renderTitle(); } sureDel = -1; A.deleteSlot(+arg); if (!A.slots().heroes.some(Boolean)) titleView = 'main'; return renderTitle();
+    case 'continue': go(); return A.continueGame(last);
+    case 'load': go(); return A.continueGame(+arg);
+    case 'start': if (pickCls) { go(); A.newGame(pickCls, pickSlot); }
+  }
 }
+function fullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
 
 export function initUI(api) {
   A = api;
@@ -308,11 +342,13 @@ export function initUI(api) {
   // a short buzz on every button press on phones
   document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.target.closest('button') && navigator.vibrate && e.isTrusted) navigator.vibrate(8); }, true);
   // small animated portraits (title parade, class cards, dialog, story)
+  let lastA = performance.now();
   setInterval(() => {
-    animT += 0.07;
-    if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT));
-    const P = A.getP();
+    animT += 0.05;
+    if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, cv.dataset.slot ? (A.slots().heroes[cv.dataset.slot] || {}).equip : null));
+    const P = A.getP(), dt = Math.min(0.2, (performance.now() - lastA) / 1000); lastA = performance.now(); sceneT += dt;
+    if (!$('title').hidden) { const bg = $('title').querySelector('.bg'); if (bg) paintScene(bg, 'title', animT * 0.8, { lights: Number(bg.dataset.lights) }); }
     if (dlg && P) drawPortrait($('dlgFace'), $('dialog').dataset.who, P.cls, animT, P.equip);
-    if (st && P) drawPortrait($('storyArt'), $('story').dataset.who, P.cls, animT, P.equip);
-  }, 70);
+    if (st && P) { const p = st.pages[st.i]; paintScene($('storyArt'), p.scene, sceneT, { cls: P.cls, gear: P.equip, lights: p.lights, close: p.close }); if (typed < L(p).length) { typed += dt * 48; typeOn(); } }
+  }, 50);
 }

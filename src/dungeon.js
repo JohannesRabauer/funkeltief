@@ -167,6 +167,7 @@ export function generate(floor, seed) {
     if (wild) {
       for (let i = 0; i < 5; i++) props.push({ ...spot(normal[ri(0, normal.length - 1)]), kind: 'herb' });
       props.push({ ...spot(normal[ri(0, normal.length - 1)], 2), kind: 'pond' });
+      if (fInAct === 1 && floor <= CAMPAIGN_FLOORS) props.push({ ...spot(normal[ri(0, normal.length - 1)], 2), kind: 'camp' });
     }
   }
   const out = {

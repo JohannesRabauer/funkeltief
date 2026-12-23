@@ -1,10 +1,11 @@
 // Funkeltief – lore, dialogs and chronicle pages in German and English.
 const l = (who, de, en) => ({ who, de, en });
 
-import { PEOPLE } from './quests.js';
+import { FOLLOWERS, PEOPLE } from './quests.js';
 
 export const NPCS = {
   oma: { de: 'Hedda', en: 'Hedda' },
+  ...Object.fromEntries(Object.entries(FOLLOWERS).map(([id, f]) => [id, f.name])),
   krims: { de: 'Krimm', en: 'Krimm' },
   brakka: { de: 'Hauptfrau Brakka', en: 'Captain Brakka' }, wirt: { de: 'Wirt Oswin', en: 'Oswin the Innkeeper' }, mara: { de: 'Mara', en: 'Mara' },
   hero: { de: 'Du', en: 'You' },
@@ -23,22 +24,6 @@ export const LIGHTS = [
   { de: 'Schmiedeflamme', en: 'Forge Flame' },
   { de: 'Gedenkflamme', en: 'Memory Flame' },
   { de: 'Wachflamme', en: 'Watch Flame' },
-];
-
-export const INTRO = [
-  { art: 'lights', de: 'Unter dem Dorf Laternenau liegt das Funkeltief. Die Alten sagen, dort unten schläft etwas. Was es ist, fragt keiner.', en: 'Beneath the village of Lanternbrook lies the Glimmerdeep. The old folk say something sleeps down there. Nobody asks what.' },
-  { art: 'lights', de: 'Mitten im Dorf steht die Große Laterne. Fünf Flammen brennen in ihr, seit es das Dorf gibt. Solange sie brennen, schläft das Dunkel weiter.', en: 'In the middle of the village stands the Great Lantern. Five flames have burned in it for as long as the village has stood. While they burn, the Dark sleeps on.' },
-  { art: 'lantern', de: 'Vor einem Monat kam nachts etwas aus dem Brunnen. Am Morgen stand die Laterne offen und leer. Nur ein Rest Glut war geblieben.', en: 'A month ago something came out of the well at night. In the morning the lantern stood open and empty. Only a last ember was left.' },
-  { art: 'oma', de: 'Seitdem steigt das Dunkel. Erst verdarb das Korn in den Kellern. Dann kamen die Ratten. Dann verschwanden Leute. „Jemand muss hinunter“, sagt Hedda, die Laternenwärterin. „Und ich habe nicht mehr viele, die ich fragen kann.“', en: 'Since then the Dark has been rising. First the grain spoiled in the cellars. Then the rats came. Then people went missing. "Someone has to go down," says Hedda, the lantern keeper. "And I am running out of people to ask."' },
-  { art: 'hero', de: 'Du gehörst zur Laternenwacht. Du hast auf die Flammen geschworen. Bisher hieß das: Docht schneiden und Glas putzen. Ab heute heißt es etwas anderes.', en: 'You belong to the Lantern Watch. You swore an oath on the flames. Until now that meant trimming wicks and polishing glass. From today it means something else.' },
-];
-
-export const ENDING = [
-  { art: 'king', de: 'Wolfram legt dir die Wachflamme in die Hände. Dann setzt er sich auf die Stufen der Feste und schließt die Augen. Zum ersten Mal seit hundert Jahren.', en: 'Wolfram lays the Watch Flame in your hands. Then he sits down on the steps of the keep and closes his eyes. For the first time in a hundred years.' },
-  { art: 'lights', de: 'Du trägst die Flamme die tausend Stufen hinauf. Den Wächter trägst du auch. Er wiegt fast nichts.', en: 'You carry the flame up the thousand steps. You carry the watchman too. He weighs almost nothing.' },
-  { art: 'lantern', de: 'Fünf Flammen brennen wieder in der Großen Laterne. Im Brunnen wird es still. Laternenau zählt, wer fehlt. Es sind viele. Aber in dieser Nacht lässt zum ersten Mal wieder jemand die Fensterläden offen.', en: 'Five flames burn in the Great Lantern again. The well falls silent. Lanternbrook counts its missing. There are many. But that night, for the first time, someone leaves the shutters open again.' },
-  { art: 'oma', de: '„Ich habe die Ablösung ins Wachbuch geschrieben“, sagt Hedda. „Alle zehn Jahre. Diesmal mit Namen, damit es keiner vergessen kann. Der erste Name ist deiner. Tut mir leid. Du warst gerade da.“', en: '"I have written the relief into the watch book," says Hedda. "Every ten years. With names this time, so nobody can forget. The first name is yours. Sorry. You happened to be standing there."' },
-  { art: 'hero', de: 'ENDE … fürs Erste. Unter der Feste geht es weiter hinab, und niemand weiß, wie tief. Das Dunkel schläft. Aber es träumt. Jemand muss Wache halten. Das bist jetzt du.', en: 'THE END … for now. Below the keep the way leads further down, and nobody knows how far. The Dark is asleep. But it dreams. Someone has to keep watch. That is you now.' },
 ];
 
 // Hedda's talk, by number of finished acts (0..5)

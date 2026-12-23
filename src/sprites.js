@@ -606,6 +606,7 @@ export const NPC_LOOK = {
   oma: ['oma', '#b78cff', 1.08], krims: ['krims', '#7a5a45', 1.0], ratqueen: ['rat', '#c9a08a', 1.3], knollo: ['shroom', '#d9534f', 1.35],
   crab: ['crab', '#ff6b5c', 1.3], kleckso: ['ghost', '#6a6ab0', 1.3], king: ['king', '#7f86b8', 1.35],
   brakka: ['hero', 'knight', 1.05], wirt: ['hero', 'monk', 1.05], mara: ['krims', '#5a6a7a', 1.0],
+  runa: ['hero', 'rogue', 1], bertram: ['hero', 'knight', 1], keks: ['hound', '#a8743a', 1.0], ilse: ['hero', 'monk', 1], tovin: ['hero', 'shifter', 1], nessa: ['hero', 'sorc', 1],
   v0: ['hero', 'rogue', 0.92], v1: ['oma', '#7a9a6a', 0.95], v2: ['hero', 'monk', 0.92], v3: ['krims', '#8a5a6a', 0.95], v4: ['hero', 'sorc', 0.92],
   v5: ['oma', '#9a7a5a', 0.95], v6: ['hero', 'knight', 0.92], v7: ['krims', '#5a7a8a', 0.95], v8: ['hero', 'shifter', 0.92], v9: ['oma', '#6a7aa8', 0.95],
 };
@@ -617,6 +618,8 @@ export function drawNpc(c, id, t) {
   drawCreature(c, L[0], L[1], boss ? t * 0.35 : t, { scale: L[2] });
 }
 
+/** Floats over somebody who has a story to tell. */
+export function drawTaleMark(c, t) { const y = -62 + Math.sin(t * 2.4) * 3; glow(c, 0, y, 16, '#ffd870', 0.55); star(c, 0, y, 8, '#ffe9a0', INK, 4, 0); }
 // ---------------------------------------------------------------- props
 export function drawProp(c, p, t, G) {
   switch (p.kind) {
@@ -701,6 +704,13 @@ export function drawProp(c, p, t, G) {
     case 'brazier':
       shadow(c, 10); P(c, [-2, 0, -2, -18, 2, -18, 2, 0], '#3a3c48'); P(c, [-9, -18, 9, -18, 6, -11, -6, -11], '#2a2c36'); flame(c, 0, -19, 1.3, '#ff9a3a', t + p.x); glow(c, 0, -24, 30, '#ffb060', 0.5);
       break;
+    case 'camp':
+      E(c, 0, 0, 20, 10, 'rgba(0,0,0,0.35)', null); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; E(c, Math.cos(a) * 15, Math.sin(a) * 7.5, 3.4, 2.6, '#5a5a62', INK, 1); }
+      P(c, [-9, 2, 9, -4], null, INK, 5.5, false); P(c, [-9, -4, 9, 2], null, INK, 5.5, false); P(c, [-9, 2, 9, -4], null, WOOD, 3, false); P(c, [-9, -4, 9, 2], null, WOOD, 3, false);
+      if (!p.used) { flame(c, 0, 0, 2, '#ff9a3a', t); flame(c, -5, 1, 1.2, '#ffb84a', t + 1); glow(c, 0, -10, 60, '#ffa050', 0.5); } else { glow(c, 0, -2, 22, '#ff7030', 0.4); }
+      P(c, [-34, 6, -18, 12, -18, 7, -34, 1], '#4a3626', INK, 1.4); E(c, -18, 9.5, 2.6, 3, '#8a6a4a', INK, 1); P(c, [24, 6, 24, -12], null, WOOD, 2, false); RR(c, 18, -18, 12, 9, 1, '#e8dcc0', INK, 1);
+      break;
+    case 'built': drawBuilt(c, p.id, t); break;
     case 'pond':
       E(c, 0, 0, 30, 15, '#2a3a4a', INK, 2); E(c, 0, -1, 25, 12, '#3a6a8a', null); E(c, -6 + Math.sin(t) * 3, -3, 9, 2.5, 'rgba(255,255,255,0.25)', null); E(c, 8, 3, 6 + Math.sin(t * 1.7) * 2, 1.6, 'rgba(255,255,255,0.18)', null);
       P(c, [16, 6, 20, -12], null, '#4a6a3a', 2, false); P(c, [20, 4, 25, -8], null, '#4a6a3a', 2, false);
@@ -756,6 +766,15 @@ export function drawShot(c, s, t) {
   }
 }
 
+/** Things the village has built with the hero's gold. */
+function drawBuilt(c, id, t) {
+  if (id === 'beds') { P(c, [-30, 0, 0, 15, 30, 0, 0, -15], '#3a2a1e', INK, 1.5); for (let i = 0; i < 14; i++) { const x = -20 + (i % 5) * 10 + (i % 2) * 3, y = -5 + Math.floor(i / 5) * 6 - Math.abs(x) * 0.05, s = Math.sin(t * 1.4 + i) * 1.2; P(c, [x, y, x + s, y - 9], null, '#4a8a3a', 1.6, false); E(c, x + s, y - 10, 3, 2.7, ['#ffd84d', '#ff8aa0', '#e8e4ff', '#ff9a4a'][i % 4], INK, 0.8); E(c, x + s, y - 10, 1, 1, '#7a4a10', null); } }
+  else if (id === 'bench') { shadow(c, 18); for (const x of [-16, 14]) P(c, [x, 0, x, -10], null, INK, 4, false); P(c, [-22, -9, 20, -9, 24, -13, -18, -13], '#7a5636'); P(c, [-19, -14, -19, -25, 23, -25, 23, -14], '#6a4a2e'); P(c, [-19, -19.5, 23, -19.5], null, INK, 1.2, false); }
+  else if (id === 'mill') { shadow(c, 24); P(c, [-20, 0, -13, -62, 13, -62, 20, 0, 0, 7], '#7a7060'); P(c, [-16, -60, 0, -82, 16, -60], '#5a2e28'); P(c, [-6, 4, -6, -16, 6, -16, 6, 4], '#2c1f16'); c.save(); c.translate(0, -56); c.rotate(t * 0.5); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); P(c, [0, 0, 0, -40], null, INK, 3, false); P(c, [1, -10, 11, -12, 9, -40, 1, -40], '#d8ccb0', INK, 1.2); } c.restore(); E(c, 0, -56, 3.5, 3.5, '#8a6a4a', INK, 1.2); }
+  else if (id === 'bath') { shadow(c, 26); E(c, 0, -5, 26, 13, '#6a4a30'); E(c, 0, -13, 26, 12, '#7a5636'); E(c, 0, -13, 21, 9, '#5a9ab0', null); P(c, [-26, -8, 0, 4, 26, -8], null, '#3a3c48', 1.6, false); E(c, -8, -15, 5, 4, '#f0d040', INK, 1); E(c, -4, -19, 3, 2.8, '#f0d040', INK, 1); P(c, [-1, -19, 2, -18, -1, -17.5], '#e87a30', null); for (let i = 0; i < 5; i++) { const k = (t * 0.25 + i / 5) % 1; c.globalAlpha *= 1; E(c, -14 + i * 7 + Math.sin(t + i) * 4, -18 - k * 34, 4 + k * 6, 3 + k * 4, 'rgba(230,240,255,' + 0.28 * (1 - k) + ')', null); } }
+  else if (id === 'school') { shadow(c, 20); P(c, [-18, 0, -18, -44], null, INK, 5, false); P(c, [18, 0, 18, -44], null, INK, 5, false); P(c, [-18, 0, -18, -44], null, WOOD, 2.6, false); P(c, [18, 0, 18, -44], null, WOOD, 2.6, false); P(c, [-26, -42, 0, -58, 26, -42], '#2a3248'); const a = Math.sin(t * 1.3) * 0.18; c.save(); c.translate(0, -42); c.rotate(a); P(c, [-8, 14, -5, 2, 5, 2, 8, 14], '#d8a83e', INK, 1.4); E(c, 0, 15, 2.2, 2.2, '#8a6a20', INK, 1); c.restore(); RR(c, -13, -22, 26, 16, 1, '#1e2e28', '#7a5636', 2); P(c, [-9, -17, -2, -17], null, '#e8e4d8', 1, false); P(c, [-9, -13, 7, -13], null, '#e8e4d8', 1, false); }
+  else { shadow(c, 18); P(c, [-15, 0, -13, -16, 13, -16, 15, 0, 0, 6], '#6a6c78'); RR(c, -8, -11, 16, 6, 1, '#c89a3a', INK, 1); c.save(); c.translate(0, -17); c.scale(1.7, 1.7); drawProp(c, { kind: 'hen', x: 0 }, 0); c.globalCompositeOperation = 'source-atop'; c.restore(); glow(c, 0, -34, 26, '#ffe0a0', 0.25 + 0.1 * Math.sin(t * 2)); }
+}
 /** Portrait for dialogs and story pages. */
 export function drawPortrait(canvas, who, cls, t = 0, gear = null) {
   const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height;

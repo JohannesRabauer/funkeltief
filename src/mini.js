@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 let cur = null, raf = 0;
 
 export const mini = {
+  auto: null, // set by the playtest bot: (kind) => result, skips the game itself
   active: () => !!cur,
   tap: () => { if (cur && cur.tap) cur.tap(); },
   cancel: () => { if (cur) finish(cur.cancelValue); },
@@ -27,6 +28,7 @@ const buttons = (main) => `<div class="row"><button class="btn small" data-m="qu
 
 /** Three pins, each faster and tighter than the last. cb(true) = open, cb(false) = pick broken, cb(null) = left alone. */
 export function lockGame(level, cb) {
+  if (mini.auto) return cb(mini.auto('lock'));
   let pin = 0, miss = 0, t = 0, zone = 0.5;
   const width = () => Math.max(0.12, 0.24 - pin * 0.04 - level * 0.01);
   const place = () => {
@@ -50,6 +52,7 @@ export function lockGame(level, cb) {
 
 /** Wait for the bite, then pull. cb(true) = something is on the hook. */
 export function fishGame(cb) {
+  if (mini.auto) return cb(mini.auto('fish'));
   let t = 1.4 + Math.random() * 2.8, state = 'wait', nib = 0.6 + Math.random();
   const g = {
     cb, cancelValue: null, quit: () => finish(null),
@@ -69,6 +72,7 @@ export function fishGame(cb) {
 export const pigHolds = (sum, own, other) => own + sum >= 30 || sum >= (other >= 24 ? 16 : other - own > 10 ? 14 : 10);
 /** First to thirty; a one loses the round. cb(true) = the hero won. */
 export function pigGame(cb) {
+  if (mini.auto) return cb(mini.auto('pig'));
   let me = 0, he = 0, sum = 0, mine = true, die = 0, wait = 0;
   const F = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
   const show = (msg) => { $('mgMe').textContent = me; $('mgHe').textContent = he; $('mgDie').textContent = F[die] || '🎲'; $('mgSum').textContent = sum; if (msg) $('mgText').textContent = msg; $('minigame').querySelectorAll('.mgpl button').forEach((b) => { b.disabled = !mine; }); };

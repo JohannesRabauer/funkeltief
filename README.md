@@ -39,13 +39,16 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 - Bis zu drei Gefährten aus sechs, darunter ein Hund
 - 22 Nebenaufträge, zehn Vermisste zum Befreien und endlose Kopfgelder
 - Minispiele: Schlösser knacken, angeln, würfeln
+- Gemalte Zwischenszenen: Vorspann, jede Heimkehr einer Flamme und ein Ende, das davon abhängt, wen du gerettet hast
+- Kleine Geschichten: Dorfbewohner mit einem Stern haben etwas zu erzählen, an Lagerfeuern reden die Gefährten
+- Dorfkasse: Mit deinem Gold baut Laternenau wieder auf, vom Blumenbeet bis zum Hühnerdenkmal
+- Drei Spielstände
 - Fähigkeitenbaum: jede Fähigkeit bis Rang 10, ab Rang 5 eine von zwei Meisterungen, dazu drei Wesenszüge pro Klasse
 - Wucht: Treffer mit Rückstoß, taumelnde Gegner, fliegende Leichen, Feuer, Gift, Frost, Fluch und Blitz
 - Besiegte Flammenträger finden als Überlebende ins Dorf zurück
 - Jede Ebene wird neu ausgewürfelt: Räume, Gänge, Gegner, Truhen, Urnen
 - Beute in vier Seltenheiten mit zufälligen Eigenschaften, Rucksack mit Vergleich; angelegte Ausrüstung ist an der Figur zu sehen
-- Stufen, vier Fähigkeiten je Klasse mit fünf Rängen
-- Fünfzehn verlorene Seiten zum Sammeln: Aushänge, Schichtbücher, das Wachbuch des Nachtwächters
+- Fünfundzwanzig verlorene Seiten zum Sammeln: Aushänge, Schichtbücher, das Wachbuch des Nachtwächters
 - Nach dem Ende: der Abgrund, ein endloses Verlies
 - Spielstand bleibt im Browser auf deinem Gerät
 
@@ -80,13 +83,16 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 - Up to three companions out of six, one of them a dog
 - 22 side quests, ten missing people to free and endless bounties
 - Mini-games: lock picking, fishing, dice
+- Painted cutscenes: an intro, every homecoming of a flame, and an ending that depends on whom you rescued
+- Small stories: villagers with a star have something to tell, and companions talk by the campfire
+- Village fund: Lanternbrook rebuilds with your gold, from flower beds to a monument to the hen
+- Three save slots
 - Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class
 - Impact: hits with knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
 - Defeated flame bearers make it back to the village as survivors
 - Every floor is generated anew: rooms, tunnels, enemies, chests, urns
 - Loot in four rarities with random properties, and a backpack that compares items; equipped gear shows on your character
-- Levels, four skills per class with five ranks
-- Fifteen collectible lost pages: notices, shift logs, the night watchman's watch book
+- Twenty-five collectible lost pages: notices, shift logs, the night watchman's watch book
 - After the ending: the Abyss, an endless dungeon
 - Your saved game stays in the browser on your device
 
