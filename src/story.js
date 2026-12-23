@@ -1,10 +1,14 @@
 // Funkeltief – lore, dialogs and chronicle pages in German and English.
 const l = (who, de, en) => ({ who, de, en });
 
+import { PEOPLE } from './quests.js';
+
 export const NPCS = {
   oma: { de: 'Hedda', en: 'Hedda' },
   krims: { de: 'Krimm', en: 'Krimm' },
+  brakka: { de: 'Hauptfrau Brakka', en: 'Captain Brakka' }, wirt: { de: 'Wirt Oswin', en: 'Oswin the Innkeeper' }, mara: { de: 'Mara', en: 'Mara' },
   hero: { de: 'Du', en: 'You' },
+  ...Object.fromEntries(PEOPLE.map((p, i) => ['v' + i, p.name])),
   ratqueen: { de: 'Die Aasmutter', en: 'The Carrion Mother' },
   knollo: { de: 'Knoll', en: 'Knoll' },
   crab: { de: 'Steiger Brack', en: 'Foreman Brack' },
@@ -173,6 +177,8 @@ export const PAGES = [
 ];
 
 export const WORLD = [
+  { t: { de: 'Graustein', en: 'Greystone' }, de: 'Bergmannsdorf jenseits des Passes, auf derselben Tiefe gebaut wie Laternenau. Man arbeitet hart, redet wenig und würfelt schlecht. Hauptfrau Brakka führt hier die Listen: wer hinabgeht, wer mitgeht, wer zurückkommt.', en: 'A mining village beyond the pass, built above the same depths as Lanternbrook. People work hard, say little and play dice badly. Captain Brakka keeps the lists here: who goes down, who goes along, who comes back.' },
+  { t: { de: 'Das Land darüber', en: 'The Land Above' }, de: 'Der Brunnen führt längst nicht mehr gerade nach unten. Wer hinabsteigt, kommt oft erst einmal woanders heraus: auf Feldern, die niemand mehr bestellt, in Wäldern, die es vorher nicht gab. Erst dahinter liegt der Weg in die Tiefe.', en: 'The well stopped leading straight down some time ago. Whoever climbs in often comes out somewhere else first: in fields nobody tends any more, in woods that were not there before. The way into the deep lies beyond them.' },
   { t: { de: 'Laternenau', en: 'Lanternbrook' }, de: 'Ein Dorf über einem Loch, das sich nicht zuschütten ließ. Hier warten Hedda, die Laternenwärterin, und Krimm, der Händler. Wen du unten dem Dunkel entreißt, der findet hierher zurück.', en: 'A village above a hole that could not be filled in. Hedda the lantern keeper waits here, and Krimm the trader. Whoever you tear from the Dark down below finds their way back here.' },
   { t: { de: 'Das Funkeltief', en: 'The Glimmerdeep' }, de: 'Fünf Tiefen liegen unter dem Brunnen: die Fäulniskeller, die Sporengrotte, die Scherbenminen, das Versunkene Archiv und die Wachtfeste. Seinen Namen hat es vom Kristall, der im Fels glitzert. Die Gänge verschieben sich, sobald keiner hinsieht.', en: 'Five depths lie beneath the well: the Rot Cellars, the Spore Grotto, the Shard Mines, the Sunken Archive and the Watch Keep. It takes its name from the crystal that glitters in the rock. The tunnels shift as soon as nobody is looking.' },
   { t: { de: 'Tod und Schwur', en: 'Death and the Oath' }, de: 'Was das Dunkel verdorben hat, lässt sich nicht retten, nur erschlagen. Anders die Flammenträger: Schlägst du die Flamme aus ihnen heraus, bleibt übrig, wer sie einmal waren. Fällst du selbst, ruft dich die Glut der Laterne zurück an den Anfang der Ebene. Du kommst wütender wieder.', en: 'What the Dark has spoiled cannot be saved, only struck down. The flame bearers are different: beat the flame out of them, and what remains is who they once were. If you fall yourself, the ember of the lantern calls you back to the start of the floor. You come back angrier.' },

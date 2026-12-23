@@ -1,22 +1,24 @@
 // Funkeltief – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, SLOT_ICON, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
+import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, SLOT_ICON, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, zoneName, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait } from './sprites.js';
 import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX } from './tree.js';
 import { sfx, unlockAudio } from './audio.js';
+import { FOLLOWERS, MAX_COMPANY } from './quests.js';
+import { mini } from './mini.js';
 
 let A;
 const $ = (id) => document.getElementById(id);
 let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 'pages', shopGot = null, pickCls = null, titleView = 'main';
-let toastT = 0, frameN = 0, animT = 0;
+let claimed = null, toastT = 0, frameN = 0, animT = 0;
 const cache = new Map();
 function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
 const pct = (v) => Math.max(0, Math.min(100, v * 100)).toFixed(1) + '%';
 
 export const ui = {
   dirty: true,
-  blocking: () => !!(panel || dlg || st || sleeping),
+  blocking: () => !!(panel || dlg || st || sleeping || mini.active()),
   toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); },
   banner(title, sub) { const b = $('banner'); b.children[0].textContent = title; b.children[1].textContent = sub || ''; b.classList.remove('run'); void b.offsetWidth; b.classList.add('run'); },
   loot(item) {
@@ -28,11 +30,11 @@ export const ui = {
   story(pages, cb) { st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
   asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name) { panel = name; shopGot = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name) { panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
-  escape() { if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu'); },
-  advance() { if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
-  showTitle() { titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
+  escape() { if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu'); },
+  advance() { if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
+  showTitle() { mini.close(); titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
   hud, minimap,
 };
 
@@ -82,7 +84,7 @@ function hud(G, P) {
   set($('bossbar'), 'hidden', !boss);
   if (boss) { set($('bossName'), 'text', L(boss.def.name)); set($('bossFill'), 'width', pct(boss.hp / boss.maxHp)); }
   if (frameN % 12 === 0) {
-    set($('placeName'), 'text', !G.floor ? tr('town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(ACTS[Math.floor((G.floor - 1) / FPA) % 5].name)) + ' · ' + tr('floor', { n: G.floor }));
+    set($('placeName'), 'text', !G.floor ? tr(P.town ? 'town1' : 'town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(zoneName(G.floor))) + ' · ' + tr('floor', { n: G.floor }));
     set($('quest'), 'text', '⭐ ' + A.questText());
     const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🔥', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
     set($('buffs'), 'html', P.buffs.map((b) => `<span>${icons[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join(''));
@@ -112,6 +114,8 @@ function minimap(G, P) {
     else if (p.kind === 'npc') dot(p.x, p.y, '#7ee58a', 2);
     else if (p.kind === 'chest' && !p.open) dot(p.x, p.y, '#ff9a3d', 2);
     else if (p.kind === 'page') dot(p.x, p.y, '#b78cff', 2);
+    else if ((p.kind === 'cage' && !p.open) || p.kind === 'relic' || (p.kind === 'wagon' && !p.done) || p.kind === 'board') dot(p.x, p.y, '#5ad0ff', 2.6);
+    else if (p.kind === 'hen' || p.kind === 'herb') dot(p.x, p.y, '#ffffff', 1.4);
   }
   if (G.boss && !G.boss.dead && G.explored[Math.floor(G.boss.y) * m.w + Math.floor(G.boss.x)]) dot(G.boss.x, G.boss.y, '#ff5a6e', 4);
   dot(P.x, P.y, '#000000', 4.4); dot(P.x, P.y, '#ffb040', 2.8);
@@ -140,7 +144,25 @@ function detail(P) {
     <ul>${rows}</ul>
     <div class="row">${eq ? `<span class="tag">${tr('equipped')}</span>` : `<button class="btn go" data-act="equip">${tr('equip')}</button><button class="btn" data-act="sell">${tr('sell')} +${itemPrice(it)} 🪙</button>`}</div></div>`;
 }
+const reward = (r) => ['🪙 ' + r.gold, r.point ? '✨ ' + tr('rew_point') : '', r.item ? '🎁 ' + tr('rew_item') : '', r.potions ? '🧪' : ''].filter(Boolean).join(' · ');
+function questRow(P, id, board) {
+  const d = A.qdef(id), n = P.q[id], on = n != null, ready = on && n >= d.n;
+  return `<div class="shoprow qrow${ready ? ' ready' : ''}"><div><b>${d.icon} ${L(d.title)}</b><p>${L(d.text)}</p>${on ? `<span class="rk"><i style="width:${Math.min(100, (n / d.n) * 100)}%"></i><em>${n} / ${d.n}</em></span> ` : ''}<small>${reward(d.rew)}</small></div>${ready ? (board ? `<button class="btn go" data-act="claim|${id}">${tr('q_claim')}</button>` : `<small>${tr('q_toboard')}</small>`) : !on ? `<button class="btn go" data-act="take|${id}">${tr('q_take')}</button>` : ''}</div>`;
+}
 const PANELS = {
+  board(P) {
+    const l = A.boardList(), got = claimed ? `<div class="page"><b>${claimed.icon} ${L(claimed.title)}</b><p>${L(claimed.done)}</p></div>` : '';
+    const act = l.active.sort((a, b) => (P.q[b] >= A.qdef(b).n) - (P.q[a] >= A.qdef(a).n));
+    return [tr(P.town ? 'board1' : 'board0'), `${got}${act.length ? `<h3 class="treeh">${tr('q_active')}</h3>` + act.map((id) => questRow(P, id, true)).join('') : ''}<h3 class="treeh">${tr('q_open')}</h3>${l.open.map((id) => questRow(P, id, true)).join('')}<p class="hint">${tr('q_hint')}</p>`];
+  },
+  company(P) {
+    const rows = Object.entries(FOLLOWERS).map(([id, f]) => {
+      const inn = P.comp.includes(id), own = P.owned.includes(id), can = A.canHire(id);
+      const lock = f.quest ? tr('hire_quest', { s: L(A.qdef(f.quest).title) }) : tr('hire_act', { n: f.need });
+      return `<div class="shoprow${inn ? ' ready' : ''}${can ? '' : ' dim'}"><div><b>${f.icon} ${L(f.name)}</b><p>${can ? L(f.desc) : '🔒 ' + lock}</p></div>${can ? `<button class="btn${inn ? '' : ' go'}" data-act="hire:${id}">${inn ? tr('hire_out') : own || !f.cost ? tr('hire_in') : f.cost + ' 🪙'}</button>` : ''}</div>`;
+    }).join('');
+    return [tr('company'), `<p class="points">🪙 <b>${P.gold}</b> · ${tr('comp_n', { n: P.comp.length, m: MAX_COMPANY })}</p>${rows}<p class="hint">${tr('comp_hint')}</p>`];
+  },
   bag(P) {
     const eq = SLOTS.map((s) => `<div class="slot"><small>${tr('slot_' + s)}</small>${P.equip[s] ? itemCell(P.equip[s], P, true) : `<span class="it none">${SLOT_ICON[s]}</span>`}</div>`).join('');
     let grid = P.inv.map((it) => itemCell(it, P)).join('');
@@ -168,9 +190,10 @@ const PANELS = {
     return [tr('skills'), `<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p>${rows}<h3 class="treeh">${tr('passives')}</h3>${pas}<p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
   },
   book(P) {
-    const tabs = ['pages', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
+    const tabs = ['quests', 'pages', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
     let body = '';
-    if (bookTab === 'pages') body = STORY.PAGES.map((p, i) => (P.pages.includes(i) ? `<div class="page"><b>${i + 1}. ${L(p.t)}</b><p>${L(p)}</p></div>` : `<div class="page dim"><b>${i + 1}. ???</b><p>${tr('page_missing', { n: floorOfPage(i) })}</p></div>`)).join('');
+    if (bookTab === 'quests') { const ids = Object.keys(P.q); body = (ids.length ? ids.map((id) => questRow(P, id, false)).join('') : `<p class="hint">${tr('q_none')}</p>`) + `<p class="hint">${tr('q_stats', { n: P.qd.length, b: P.bounties, s: P.saved.length })}</p>`; }
+    else if (bookTab === 'pages') body = STORY.PAGES.map((p, i) => (P.pages.includes(i) ? `<div class="page"><b>${i + 1}. ${L(p.t)}</b><p>${L(p)}</p></div>` : `<div class="page dim"><b>${i + 1}. ???</b><p>${tr('page_missing', { n: floorOfPage(i) })}</p></div>`)).join('');
     else if (bookTab === 'world') body = STORY.WORLD.map((p) => `<div class="page"><b>${L(p.t)}</b><p>${L(p)}</p></div>`).join('') + `<p class="hint">${tr('kills', { n: P.kills })}</p>`;
     else body = `<div class="page"><p>🖥️ ${tr('ctrl_pc')}</p></div><div class="page"><p>📱 ${tr('ctrl_touch')}</p></div>`;
     return [tr('book'), `<div class="tabs">${tabs}</div>${body}`];
@@ -208,7 +231,9 @@ function render() {
   $('modalTitle').textContent = title; $('modalBody').innerHTML = body;
 }
 function act(a) {
-  const P = A.getP(), [cmd, arg, arg2] = a.split(':');
+  const P = A.getP();
+  if (a.startsWith('take|')) A.qTake(a.slice(5)); else if (a.startsWith('claim|')) { claimed = A.qClaim(a.slice(6)) || claimed; $('modalBody').scrollTop = 0; }
+  const [cmd, arg, arg2] = a.split(':');
   switch (cmd) {
     case 'close': return ui.close();
     case 'sel': sel = arg; sfx('ui'); break;
@@ -216,6 +241,7 @@ function act(a) {
     case 'sell': { const it = findItem(P, sel); if (it) { A.sell(it); sel = null; } break; }
     case 'sellcommon': A.sellCommon(); sel = null; break;
     case 'rank': A.rankUp(+arg); break;
+    case 'hire': A.hire(arg); break;
     case 'pick': A.pick(+arg, +arg2); break;
     case 'pas': A.pasUp(+arg); break;
     case 'respec': A.respec(); break;

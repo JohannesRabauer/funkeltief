@@ -2,15 +2,18 @@
 // Pure data and formulas, no DOM access, so Node can test it.
 
 export const INK = '#1c2444';
-export const FLOORS_PER_ACT = 7;
-export const CAMPAIGN_FLOORS = 35;
+export const FLOORS_PER_ACT = 9;
+export const CAMPAIGN_FLOORS = 45;
+/** The first floors of every act lie under the open sky. */
+export const WILD_FLOORS = 2;
+export const isWild = (f) => f >= 1 && f <= CAMPAIGN_FLOORS && (f - 1) % FLOORS_PER_ACT < WILD_FLOORS;
 /** Five lost pages per act: on which floors of an act they lie (0 = first floor). */
-const PAGE_SPOTS = [0, 1, 3, 5, 6];
+const PAGE_SPOTS = [1, 3, 4, 6, 8];
 /** The page that lies on a campaign floor, or -1. */
 export const pageOfFloor = (f) => { if (f < 1 || f > CAMPAIGN_FLOORS) return -1; const p = PAGE_SPOTS.indexOf((f - 1) % FLOORS_PER_ACT); return p < 0 ? -1 : Math.floor((f - 1) / FLOORS_PER_ACT) * 5 + p; };
 export const floorOfPage = (i) => Math.floor(i / 5) * FLOORS_PER_ACT + PAGE_SPOTS[i % 5] + 1;
 /** How strong a floor is. The campaign has more floors than it has steps of strength, so two floors share roughly one step. */
-export const TIER_STEP = 0.74;
+export const TIER_STEP = 0.58;
 export const tierOf = (f) => 1 + (Math.max(1, f) - 1) * TIER_STEP;
 
 export const ACTS = [
@@ -32,6 +35,16 @@ export const ACTS = [
 ];
 export const TOWN_PAL = { bg: '#12243a', f1: '#8fd47a', f2: '#86cc72', deco: '#f7e36b', wt: '#4fa35c', wl: '#3a8548', wr: '#2e6b3a' };
 
+export const TOWN2_PAL = { bg: '#14161c', f1: '#9a968c', f2: '#908c82', deco: '#c8c0a8', wt: '#6a6a72', wl: '#55555e', wr: '#44444c' };
+/** The land above each depth: what you cross before you find the way down. */
+export const WILDS = [
+  { name: { de: 'Faulfelder', en: 'Blighted Fields' }, nature: 'tree', sky: ['40,30,20', 0.12, 'pollen'], pal: { bg: '#0d120c', f1: '#7f9a58', f2: '#76904f', deco: '#c9b65a', wt: '#3a5a34', wl: '#2e4a2a', wr: '#243c22' } },
+  { name: { de: 'Pilzwald', en: 'Fungal Woods' }, nature: 'shroom', sky: ['20,34,40', 0.26, 'spore'], pal: { bg: '#0c1014', f1: '#5f8f86', f2: '#58867d', deco: '#d07ad0', wt: '#3a5a5a', wl: '#2e4a4a', wr: '#243c3c' } },
+  { name: { de: 'Scherbenhang', en: 'Shard Slopes' }, nature: 'rock', sky: ['30,30,50', 0.08, 'dust'], pal: { bg: '#101014', f1: '#9a968c', f2: '#908c82', deco: '#7ad8ff', wt: '#6a6a72', wl: '#55555e', wr: '#44444c' } },
+  { name: { de: 'Ertrunkenes Ufer', en: 'Drowned Shore' }, nature: 'pillar', sky: ['14,24,46', 0.32, 'rain'], pal: { bg: '#0a0e16', f1: '#7f8fa0', f2: '#768698', deco: '#4a6a8a', wt: '#4a5a6a', wl: '#3c4a5a', wr: '#303c4a' } },
+  { name: { de: 'Frostpass', en: 'Frost Pass' }, nature: 'pine', sky: ['40,60,90', 0.1, 'snow'], pal: { bg: '#10141c', f1: '#d8e2ea', f2: '#ccd8e2', deco: '#9ab8d0', wt: '#8a9aa8', wl: '#6a7a88', wr: '#566472' } },
+];
+export const zoneName = (f) => (isWild(f) ? WILDS[actOfFloor(f)] : ACTS[actOfFloor(f)]).name;
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;
 export const hpScale = (f) => Math.pow(1.15, tierOf(f) - 1);

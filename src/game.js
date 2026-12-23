@@ -1,10 +1,12 @@
 // Funkeltief – game loop, combat, AI, input and rendering.
 import {
-  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor,
+  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult,
   rollItem, itemName, itemPrice, potionPrice, bagPrice,
 } from './data.js';
 import { generate, townMap } from './dungeon.js';
+import { FOLLOWERS, MAX_COMPANY, PEOPLE, QUESTS, questDef, TALK } from './quests.js';
+import { mini, lockGame, fishGame, pigGame } from './mini.js';
 import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX, effSkill } from './tree.js';
 import * as S from './sprites.js';
 import { sfx, audio, unlockAudio, setMusicKey } from './audio.js';
@@ -14,7 +16,7 @@ import { ui, initUI } from './ui.js';
 
 const KEY = 'funkeltief-save-v1';
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'picks', 'pas', 'urns'];
+const HERO_KEYS = ['cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'picks', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -43,7 +45,7 @@ export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage may be unavailable */ }
 }
 function newHero(cls) {
-  return { cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 3, picks: [0, 0, 0, 0], pas: [0, 0, 0], urns: 0, drought: 0 };
+  return { cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 4, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, picks: [0, 0, 0, 0], pas: [0, 0, 0], urns: 0, drought: 0 };
 }
 function runtime(h) {
   Object.assign(h, { x: 0, y: 0, r: 0.3, hp: 1, res: 0, face: 1, dirx: 1, diry: 0, cds: [0, 0, 0, 0], basicCd: 0, atk: 0, buffs: [], dash: null, potCd: 0, moving: false, hurtT: 0, dead: false, moveTo: null, s: {} });
@@ -87,6 +89,11 @@ export function continueGame() {
     d.hero.maxFloor = f < 1 ? 0 : f > 25 ? f + 10 : Math.floor((f - 1) / 5) * 7 + [1, 2, 4, 6, 7][(f - 1) % 5];
     d.hero.sv = 3;
   }
+  if (d.hero.sv === 3) { // saves from the 35-floor campaign: two floors of open country now come before every depth
+    const f = d.hero.maxFloor || 0;
+    d.hero.maxFloor = f < 1 ? 0 : f > 35 ? f + 10 : Math.floor((f - 1) / 7) * 9 + ((f - 1) % 7) + 3;
+    d.hero.sv = 4;
+  }
   P = runtime(Object.assign(newHero('knight'), d.hero));
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
@@ -95,20 +102,20 @@ export function continueGame() {
 export function toTitle() { save(); G.mode = 'title'; P = null; ui.showTitle(); }
 
 function loadMap(map, pal) {
-  G.map = map; G.tiles = S.makeTiles(pal); G.pal = pal;
+  G.map = map; G.tiles = S.makeTiles(pal, map.wild ? map.nature : null); G.pal = pal;
   G.explored = new Uint8Array(map.w * map.h);
   G.edge = new Uint8Array(map.w * map.h);
   G.dist = new Int16Array(map.w * map.h);
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     if (map.tiles[y * map.w + x]) continue;
     let e = 0;
-    for (let dy = -1; dy <= 1 && !e; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < map.w && yy < map.h && map.tiles[yy * map.w + xx]) { e = 1; break; } }
+    const er = map.wild ? 3 : 1; for (let dy = -er; dy <= er && !e; dy++) for (let dx = -er; dx <= er; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < map.w && yy < map.h && map.tiles[yy * map.w + xx]) { e = 1; break; } }
     const fl = (xx, yy) => xx >= 0 && yy >= 0 && map.tiles[yy * map.w + xx] > 0;
     G.edge[y * map.w + x] = e ? (fl(x - 1, y) || fl(x, y - 1) || fl(x - 1, y - 1) ? 2 : 1) : 0;
   }
   // wall torches: on tall walls that face a floor tile to the south (left face) or east (right face)
   G.torch = new Int8Array(map.w * map.h);
-  if (!map.town) for (let y = 0; y < map.h - 1; y++) for (let x = 0; x < map.w - 1; x++) {
+  if (!map.town && !map.wild) for (let y = 0; y < map.h - 1; y++) for (let x = 0; x < map.w - 1; x++) {
     const i = y * map.w + x;
     if (G.edge[i] !== 1) continue;
     const h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
@@ -125,29 +132,36 @@ function loadMap(map, pal) {
 }
 export function enterTown(first) {
   G.floor = 0; G.lights = P.acts;
-  const tm = townMap(); tm.town = true;
-  loadMap(tm, TOWN_PAL);
+  if (P.acts < 2) P.town = 0;
+  const tm = townMap(P.town || 0); tm.town = true;
+  loadMap(tm, P.town ? TOWN2_PAL : TOWN_PAL);
   G.explored.fill(1);
-  G.props = G.props.filter((p) => p.act == null || P.acts > p.act);
-  P.hp = P.maxHp; P.res = P.maxRes;
+  G.props = G.props.filter((p) => (p.act == null || P.acts > p.act) && (p.saved == null || P.saved.includes(p.saved)));
+  spawnHens();
+  P.hp = P.maxHp; P.res = P.maxRes; spawnCompany();
   setMusicKey(0);
-  if (!first) { ui.banner(tr('town'), tr('town_sub')); save(); }
+  if (P.town && !P.flags.grey) { P.flags.grey = 1; G.sched.push({ t: 1.2, fn: () => ui.dialog(TALK.grey) }); }
+  else if (!P.town && P.acts >= 2 && !P.flags.carter) { P.flags.carter = 1; G.sched.push({ t: 1.2, fn: () => ui.dialog(TALK.carter) }); }
+  if (!first) { ui.banner(tr(P.town ? 'town1' : 'town'), tr(P.town ? 'town1_sub' : 'town_sub')); save(); }
 }
 export function enterFloor(f) {
   G.floor = f;
   P.maxFloor = Math.max(P.maxFloor, f);
   const a = actOfFloor(f), act = ACTS[a];
   const map = generate(f, (Math.random() * 2 ** 31) | 0);
-  loadMap(map, act.pal);
+  loadMap(map, map.wild ? WILDS[a].pal : act.pal);
   for (const s of map.spawns) G.enemies.push(mkEnemy(s.type, s.x, s.y, s.elite, s.champ));
   G.props = G.props.filter((p) => p.kind !== 'page' || (pageOfFloor(f) >= 0 && !P.pages.includes(pageOfFloor(f))));
+  const story = f <= CAMPAIGN_FLOORS;
+  G.props = G.props.filter((p) => { if (p.kind === 'cage') { p.v = a * 2 + p.slot; p.who = 'v' + p.v; return story && !P.saved.includes(p.v); } return p.kind !== 'relic' || (story && P.q['relic' + a] === 0); });
+  spawnCompany();
   for (const p of G.props) if (p.kind === 'chest' && f > 1 && rnd() < 0.28) p.cursed = 1;
   if (map.exit) G.props.push({ kind: 'stairs', x: map.exit.x, y: map.exit.y });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); G.enemies.push(G.boss); }
   setMusicKey([0, 3, 5, -2, -4][a]);
   sfx('stairs');
   const depth = f > CAMPAIGN_FLOORS;
-  ui.banner(depth ? tr('depths') : L(act.name), tr('floor', { n: f }) + (map.boss ? ' · ' + L(BOSSES[act.boss].short) : ''));
+  ui.banner(depth ? tr('depths') : L(zoneName(f)), tr('floor', { n: f }) + (map.boss ? ' · ' + L(BOSSES[act.boss].short) : ''));
   save();
 }
 export const storyBoss = () => G.floor <= CAMPAIGN_FLOORS && isBossFloor(G.floor) && P.acts === actOfFloor(G.floor);
@@ -182,7 +196,7 @@ function flow() {
   }
 }
 function reveal() {
-  const m = G.map, R = 7, px = Math.floor(P.x), py = Math.floor(P.y);
+  const m = G.map, R = m.wild ? 13 : 7, px = Math.floor(P.x), py = Math.floor(P.y);
   for (let y = Math.max(0, py - R); y <= Math.min(m.h - 1, py + R); y++) for (let x = Math.max(0, px - R); x <= Math.min(m.w - 1, px + R); x++) {
     if ((x - px) ** 2 + (y - py) ** 2 <= R * R + 2) G.explored[y * m.w + x] = 1;
   }
@@ -268,6 +282,8 @@ function applyEl(e, el, pow) {
 }
 
 // ------------------------------------------------------------------ enemies
+/** The more people come along, the more the Dark puts up against them. */
+const crowd = (k = 0.12) => 1 + k * (P && P.comp ? P.comp.length : 0);
 function mkEnemy(type, x, y, elite, champ) {
   const e = mkEnemy0(type, x, y, elite, champ);
   if (elite && !e.def.prop) { const ks = Object.keys(ELITE_MODS); e.mod = ks[Math.floor(rnd() * ks.length)]; if (e.mod === 'swift') e.speed *= 1.35; }
@@ -275,12 +291,12 @@ function mkEnemy(type, x, y, elite, champ) {
 }
 function mkEnemy0(type, x, y, elite, champ) {
   const d = ENEMIES[type], f = Math.max(1, G.floor);
-  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f)) * (champ ? 10 : elite ? 3.5 : 1));
+  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd()) * (champ ? 10 : elite ? 3.5 : 1));
   return { type, def: d, champ: !!champ, x, y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 function mkBoss(type, x, y) {
   const d = BOSSES[type], f = G.floor;
-  const hp = Math.round(d.hp * 6.4 * hpScale(f));
+  const hp = Math.round(d.hp * 6.4 * hpScale(f) * crowd(0.06));
   return { type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * dmgScale(f), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
 }
 function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face = s > 0 ? 1 : -1; }
@@ -358,7 +374,8 @@ function updateEnemy(e, dt) {
   if (e.stunT > 0) { e.stunT -= dt; return; }
   const slow = e.slowT > 0 ? 0.5 : 1; e.slowT -= dt;
   let tgt = P, d = dist(e, P);
-  for (const m of G.minions) { const dm = dist(e, m); if (dm < d - 0.4) { d = dm; tgt = m; } }
+  for (const m of G.minions) { if (m.downT > 0) continue; const dm = dist(e, m) - (m.def.taunt ? 1.5 : 0); if (dm < d - 0.4) { d = dm; tgt = m; } }
+  if (tgt !== P) d = dist(e, tgt);
   if (P.dead) return;
   if (!e.awake) { if (dist(e, P) < 7 && (e.boss || los(e.x, e.y, P.x, P.y) || dist(e, P) < 3.5)) wake(e); else return; }
   e.cd -= dt;
@@ -392,6 +409,7 @@ function updateEnemy(e, dt) {
   }
 }
 function wake(e) {
+  if (e.boss) banter(true);
   e.awake = true;
   if (!e.boss) return;
   sfx('boss'); shake(0.5);
@@ -493,7 +511,8 @@ function kill(e) {
   if (e.boss || e.elite) flash(e.x, e.y, e.boss ? 420 : 160, e.boss ? e.def.pcol : '#ffd84d', e.boss ? 0.8 : 0.3);
   sfx(e.def.prop ? 'break' : 'poof');
   if (e.def.prop) { P.urns = (P.urns || 0) + 1; urnJoke(); if (rnd() < 0.5) dropGold(e.x, e.y, 1); else if (rnd() < 0.12) drop('heart', e.x, e.y); return; }
-  P.kills++;
+  P.kills++; qEvent('kill', e.type); if (e.champ) qEvent('champ');
+  if (e.elite && rnd() < 0.3) banter();
   G.freeze = Math.max(G.freeze, e.boss ? 0.14 : e.elite ? 0.09 : 0.04); shake(e.elite ? 0.3 : 0.1);
   // what is left of it
   if (e.frzT > 0) { // frozen things shatter
@@ -591,7 +610,7 @@ export function hurtPlayer(dmg, src) {
     P.hp = 0; P.dead = true; sfx('sleep'); shake(0.8); G.freeze = 0.2; gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
     ui.asleep(() => {
       P.dead = false; P.hp = P.maxHp; P.res = P.maxRes; P.x = G.map.start.x; P.y = G.map.start.y; P.buffs = []; P.dash = null; P.burnT = P.poisT = P.chillT = 0;
-      G.shots = []; G.warns = []; G.minions = [];
+      G.shots = []; G.warns = []; G.minions = []; spawnCompany();
       // defiance: every death on the same floor makes the hero a bit stronger, so nobody gets stuck
       P.cocoa = Math.min(6, (P.cocoa || 0) + 1); ui.toast('🔥 ' + tr('cocoa', { n: P.cocoa })); flash(P.x, P.y, 260, '#ff8a3a', 0.8);
       if (G.boss && !G.boss.dead) { G.boss.hp = G.boss.maxHp; G.boss.awake = false; G.boss.state = 'idle'; G.boss.x = G.map.boss.x; G.boss.y = G.map.boss.y; }
@@ -792,7 +811,111 @@ function updatePlayer(dt) {
   }
   if (attack && G.floor) basicAttack(aim);
 }
+/** Followers stand up again after a while; they are too stubborn for anything else. */
+function spawnCompany() {
+  G.minions = G.minions.filter((m) => !m.ally);
+  (P.comp || []).forEach((id, i) => {
+    const f = FOLLOWERS[id], hp = P.maxHp * f.hp, a = (i / 3) * TAU + 2;
+    let x = P.x + Math.cos(a) * 1.1, y = P.y + Math.sin(a) * 1.1; if (!canStand(x, y, 0.25)) { x = P.x; y = P.y; }
+    G.minions.push({ ally: id, f, i, type: 'ally', def: { range: f.range, rate: f.rate, speed: f.speed, shot: f.shot, taunt: f.taunt }, x, y, r: 0.3, hp, maxHp: hp, dmg: P.dmg * f.dmg, life: 1e9, cd: 0, t: rnd() * 9, flash: 0, face: 1, atk: 0, healT: 4, sayT: 0, say: '' });
+  });
+  G.banterT = 14 + rnd() * 20;
+}
+function banter(boss) {
+  const up = G.minions.filter((m) => m.ally && !(m.downT > 0)); if (!up.length || (!boss && G.minions.some((m) => m.sayT > 0))) return;
+  const m = up[Math.floor(rnd() * up.length)];
+  m.say = L(boss ? m.f.boss : m.f.lines[Math.floor(rnd() * m.f.lines.length)]); m.sayT = 3.6; G.banterT = 30 + rnd() * 40;
+}
+export function hire(id) {
+  const f = FOLLOWERS[id]; if (!f || !canHire(id)) return sfx('no');
+  if (!P.owned.includes(id)) { if (P.gold < f.cost) { sfx('no'); return ui.toast(tr('nogold')); } P.gold -= f.cost; P.owned.push(id); }
+  if (P.comp.includes(id)) P.comp = P.comp.filter((x) => x !== id);
+  else if (P.comp.length >= MAX_COMPANY) { sfx('no'); return ui.toast(tr('comp_full')); }
+  else P.comp.push(id);
+  sfx('item'); spawnCompany(); save();
+}
+export const canHire = (id) => { const f = FOLLOWERS[id]; return (f.need == null || P.acts >= f.need) && (!f.quest || P.qd.includes(f.quest)); };
+
+// ------------------------------------------------------------------ side quests
+const mobName = (m) => ENEMIES[m].name;
+export const qdef = (id) => questDef(id, mobName);
+/** What hangs on the board of this village: open jobs, running ones, and always one bounty. */
+export function boardList() {
+  if (!P.bid) { const a = Math.min(P.acts, 4), mobs = ACTS[a].mobs; P.bid = 'b:' + mobs[Math.floor(rnd() * mobs.length)] + ':' + (15 + 5 * Math.floor(rnd() * 4)) + ':' + a; }
+  const here = P.town || 0, open = QUESTS.filter((x) => x.town === here && P.acts >= x.act && P.q[x.id] == null && !P.qd.includes(x.id)).map((x) => x.id);
+  return { active: Object.keys(P.q), open: P.q[P.bid] == null ? [...open, P.bid] : open };
+}
+export function qTake(id) { if (P.q[id] != null || !qdef(id)) return; P.q[id] = 0; sfx('item'); if (id === 'hens') spawnHens(); save(); }
+function qEvent(ev, of) {
+  for (const id in P.q) {
+    const d = qdef(id); if (!d || d.ev !== ev || P.q[id] >= d.n || (d.of != null && d.of !== of)) continue;
+    P.q[id]++; const n = P.q[id];
+    if (n >= d.n) { ui.toast('✅ ' + L(d.title) + ' – ' + tr('q_ready')); sfx('skill'); } else if (d.n <= 6 || n % 5 === 0) ui.toast(d.icon + ' ' + L(d.title) + ' ' + n + ' / ' + d.n);
+  }
+}
+export function qClaim(id) {
+  const d = qdef(id); if (!d || !(P.q[id] >= d.n)) return;
+  delete P.q[id]; const r = d.rew;
+  if (id === P.bid) { P.bid = null; P.bounties++; } else P.qd.push(id);
+  P.gold += r.gold; if (r.point) P.points += r.point; if (r.potions) P.potions = Math.max(P.potions, r.potions);
+  if (r.item) { const it = rollItem(rnd, Math.round(tierOf(Math.max(1, P.maxFloor))), P.cls, { minRar: r.item, luck: 0.5 }); P.inv.push(it); ui.loot(it); }
+  gainXp(20 * xpScale(Math.max(1, P.maxFloor)) * 3); sfx('win'); ui.dirty = true; save();
+  return d;
+}
+function spawnHens() { if (G.floor || P.town || P.q.hens == null) return; for (let i = P.q.hens; i < 5; i++) { let x, y, k = 0; do { x = 3 + rnd() * 18; y = 5 + rnd() * 12; } while (!canStand(x, y, 0.4) && k++ < 50); G.props.push({ kind: 'hen', x, y, face: 1, t: rnd() * 3, a: rnd() * TAU }); } }
+function updateHen(p, d, dt) {
+  p.t -= dt; let a = p.a, sp = 0;
+  if (d < 2.8) { a = Math.atan2(p.y - P.y, p.x - P.x) + Math.sin(G.t * 5 + p.a) * 0.7; sp = 3.0; } else if (p.t < 0) { p.t = 1 + rnd() * 2; p.a = rnd() * TAU; } else if (p.t < 0.8) sp = 1.1;
+  p.run = sp > 0; if (sp) { const ox = p.x, oy = p.y; moveEnt(p, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt, 0.25); if (Math.abs(p.x - ox) > 0.001 || Math.abs(p.y - oy) > 0.001) faceTo(p, p.x - ox, p.y - oy); }
+  if (d < 0.75) { p.gone = true; sfx('item'); burst(p.x, p.y, '#efe6d6', 14, false); text(p.x, p.y, tr('cluck'), '#ffffff'); qEvent('hen'); save(); }
+}
+function openCage(p) {
+  lockGame(actOfFloor(G.floor), (ok) => {
+    if (ok) {
+      p.open = true; const i = p.v; if (!P.saved.includes(i)) P.saved.push(i);
+      flash(p.x, p.y, 240, '#ffe9a0', 0.6); burst(p.x, p.y, '#ffe9a0', 16); gainXp(40 * xpScale(G.floor)); dropGold(p.x, p.y, 8); save();
+      ui.dialog([{ who: 'v' + i, ...PEOPLE[i].free }], () => { qEvent('rescue', i); ui.toast('🏠 ' + tr('saved_n', { n: P.saved.length, m: PEOPLE.length })); });
+    } else if (ok === false) { ui.toast('📎 ' + tr('lock_noise')); ambush(p, 3); }
+  });
+}
+function ambush(p, n, tag) {
+  const mobs = ACTS[actOfFloor(G.floor)].mobs;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 12; k++) {
+    const a = rnd() * TAU, r = 2.4 + rnd() * 2.2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (!canStand(x, y, 0.35) || dist({ x, y }, P) < 1.2) continue;
+    const e = mkEnemy(mobs[Math.floor(rnd() * Math.min(mobs.length, 4))], x, y, tag === 3 && i === 0); e.awake = true; e.stunT = 0.5; e.wag = tag ? 1 : 0; G.enemies.push(e); burst(x, y, '#b78cff', 5, false); break;
+  }
+  sfx('boss');
+}
+function updateWagon(p) {
+  if (!p.wave || p.done || G.enemies.some((e) => e.wag && !e.dead)) return;
+  if (p.wave < 3) { p.wave++; ui.banner(tr('wave', { n: p.wave }), ''); ambush(p, 4 + p.wave, p.wave); return; }
+  p.done = true; sfx('win'); flash(p.x, p.y, 260, '#ffd84d', 0.6); dropItem(p.x + 0.7, p.y + 0.7, { minRar: 1, luck: 0.6 }); for (let i = 0; i < 6; i++) dropGold(p.x, p.y, 2.5); drop('potion', p.x + 0.5, p.y);
+  ui.toast('🛒 ' + tr('wagon_done')); qEvent('wagon'); save();
+}
+function goFishing(p) {
+  fishGame((ok) => {
+    if (ok == null) return;
+    if (!ok) return ui.toast('🎣 ' + tr('fish_lost'));
+    const k = rnd();
+    if (k < 0.68) { heal(P.maxHp * 0.1); P.gold += 5 + 3 * P.acts; ui.toast('🐟 ' + tr('fish' + Math.floor(rnd() * 5))); qEvent('fish'); }
+    else if (k < 0.82) ui.toast('🥾 ' + tr('boot' + Math.floor(rnd() * 3)));
+    else if (k < 0.93) { P.potions = Math.min(5, P.potions + 1); ui.toast('🧪 ' + tr('fish_potion')); }
+    else { const it = rollItem(rnd, Math.round(tierOf(Math.max(1, P.maxFloor))), P.cls, { minRar: 1, luck: 0.5 }); if (P.inv.length < INV_MAX) { P.inv.push(it); ui.loot(it); } ui.toast('✨ ' + tr('fish_item')); }
+    ui.dirty = true; save();
+  });
+}
+function playPig() {
+  const stake = 20 + 20 * P.acts; if (P.gold < stake) { sfx('no'); return ui.toast(tr('nogold')); }
+  pigGame((won) => { if (won == null) return; if (won) { P.gold += stake; sfx('win'); ui.toast('🎲 ' + tr('pig_won', { n: stake })); qEvent('pig'); } else { P.gold -= stake; sfx('no'); ui.toast('🎲 ' + tr('pig_lost', { n: stake })); } save(); });
+}
 function updateMinion(m, dt) {
+  if (m.ally) {
+    m.sayT -= dt;
+    if (m.downT > 0) { m.downT -= dt; if (m.downT <= 0) { m.hp = m.maxHp * 0.6; ring(m.x, m.y, 1, '#7ee58a'); } if (dist(m, P) > 11) { m.x = P.x; m.y = P.y; } return; }
+    m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.02 * dt);
+    if (m.f.heals) { m.healT -= dt; if (m.healT <= 0 && P.hp < P.maxHp * 0.65 && !P.dead) { m.healT = 7; heal(P.maxHp * 0.12); ring(P.x, P.y, 1.2, '#7ee58a', 0.5); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.12), '#7ee58a'); } }
+    m.mv = Math.hypot(m.x - (m.px ?? m.x), m.y - (m.py ?? m.y)) > 0.004; m.px = m.x; m.py = m.y;
+  }
   if (m.aura) { m.at = (m.at || 0) - dt; if (m.at <= 0) { m.at = 1; ring(m.x, m.y, 2.4, EL[m.aura], 0.5); for (const e of G.enemies) if (!e.dead && dist(e, m) < 2.4 + e.r) applyEl(e, m.aura, P.dmg); } }
   m.t += dt; m.life -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.atk = Math.max(0, m.atk - dt * 4);
   if (dist(m, P) > 11) { m.x = P.x; m.y = P.y; }
@@ -800,8 +923,8 @@ function updateMinion(m, dt) {
   for (const e of G.enemies) { if (e.dead || e.def.prop || !e.awake) continue; const d = dist(e, m); if (d < bd) { bd = d; tgt = e; } }
   if (tgt) {
     if (bd > m.def.range + tgt.r - 0.3) steer(m, tgt.x, tgt.y, m.def.speed, dt);
-    else if (m.cd <= 0) { m.cd = m.def.rate; m.atk = 1; faceTo(m, tgt.x - m.x, tgt.y - m.y); if (m.def.shot) { const a = Math.atan2(tgt.y - m.y, tgt.x - m.x); G.shots.push({ x: m.x, y: m.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.16, dmg: m.dmg, side: 'p', life: 0.75, pierce: 0, explode: 0, color: '#f4f0e0', vis: 'bone', hit: new Set() }); sfx('shoot'); } else hitEnemy(tgt, m.dmg, { dot: true, fx: m.x, fy: m.y, knock: 0.2 }); }
-  } else if (dist(m, P) > 2.2) steer(m, P.x, P.y, m.def.speed * 1.15, dt);
+    else if (m.cd <= 0) { m.cd = m.def.rate; m.atk = 1; faceTo(m, tgt.x - m.x, tgt.y - m.y); if (m.def.shot) { const a = Math.atan2(tgt.y - m.y, tgt.x - m.x); G.shots.push({ x: m.x, y: m.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.16, dmg: m.dmg, side: 'p', life: 0.75, pierce: 0, explode: m.ally ? m.f.explode || 0 : 0, color: m.ally ? m.f.color : '#f4f0e0', vis: m.ally ? m.f.shot : 'bone', el: m.ally ? m.f.el : undefined, elc: 0.35, hit: new Set() }); sfx('shoot'); } else { hitEnemy(tgt, m.dmg, { dot: true, fx: m.x, fy: m.y, knock: 0.2 }); if (m.ally && m.f.el && rnd() < 0.3) applyEl(tgt, m.f.el, m.dmg); } }
+  } else if (dist(m, P) > (m.ally ? 1.5 + m.i * 0.6 : 2.2)) steer(m, P.x, P.y, m.def.speed * 1.15, dt);
 }
 function updateShots(dt) {
   for (const s of G.shots) {
@@ -819,7 +942,7 @@ function updateShots(dt) {
       else if (s.life === -1) burst(s.x - s.vx * dt, s.y - s.vy * dt, s.color, 3, false);
     } else {
       if (!P.dead && Math.hypot(P.x - s.x, P.y - s.y) < s.r + P.r) { hurtPlayer(s.dmg, s); s.life = -2; }
-      else for (const m of G.minions) if (Math.hypot(m.x - s.x, m.y - s.y) < s.r + m.r) { m.hp -= s.dmg; m.flash = 1; s.life = -2; break; }
+      else for (const m of G.minions) if (!(m.downT > 0) && Math.hypot(m.x - s.x, m.y - s.y) < s.r + m.r) { m.hp -= s.dmg; m.flash = 1; s.life = -2; break; }
     }
   }
   G.shots = G.shots.filter((s) => s.life > 0);
@@ -846,6 +969,7 @@ function updatePickups(dt) {
   for (const p of G.pickups) {
     p.t += dt;
     if (p.t < 0.35) { const k = p.t / 0.35; p.x += (p.tx - p.x) * Math.min(1, dt * 12); p.y += (p.ty - p.y) * Math.min(1, dt * 12); p.z = Math.sin(k * Math.PI) * 18; continue; }
+    if (!p.down) { p.down = 1; p.x = p.tx; p.y = p.ty; } // land exactly on the spot that was checked, never in a wall
     p.z = 0;
     const d = dist(p, P);
     const magnet = p.kind === 'gold' || (p.kind === 'heart' && P.hp < P.maxHp) || (p.kind === 'potion' && P.potions < POTION_MAX);
@@ -861,10 +985,14 @@ function updatePickups(dt) {
   }
   G.pickups = G.pickups.filter((p) => !p.got);
 }
-function updateProps() {
+function updateProps(dt) {
   let near = null, nd = 1.7;
   for (const p of G.props) {
     const d = dist(p, P);
+    if (p.kind === 'hen') { updateHen(p, d, dt); continue; }
+    if (p.kind === 'wagon') updateWagon(p);
+    if (p.kind === 'herb' && d < 0.9) { p.gone = true; sfx('item'); heal(P.maxHp * 0.1); burst(p.x, p.y, '#8fe04a', 8); qEvent('herb'); }
+    if (p.kind === 'relic' && d < 0.9) { p.gone = true; sfx('win'); flash(p.x, p.y, 260, '#ffd070', 0.6); burst(p.x, p.y, '#ffd070', 18); qEvent('relic', actOfFloor(G.floor)); save(); }
     if (p.kind === 'chest' && p.cursed && !p.open && rnd() < 0.06) G.fx.push({ k: 'p', x: p.x + (rnd() - 0.5) * 0.5, y: p.y + (rnd() - 0.5) * 0.5, z: 10 + rnd() * 14, vx: 0, vy: 0, vz: 22, t: 0, dur: 0.8, color: EL.curse, size: 2 + rnd() * 2, float: 1, glow: 1 });
     if (p.kind === 'chest' && p.cursed && !p.open && d < 1) { // of course it was a trap
       const mobs = ACTS[actOfFloor(G.floor)].mobs, n = 5 + Math.floor(rnd() * 3);
@@ -886,7 +1014,7 @@ function updateProps() {
       if (p.act === 4) G.sched.push({ t: 1.5, fn: () => ui.story(STORY.ENDING, () => enterTown()) });
       else G.props.push({ kind: 'portal', x: p.x, y: p.y });
     }
-    if ((p.kind === 'npc' || p.kind === 'well' || p.kind === 'stairs' || p.kind === 'portal') && d < nd) { nd = d; near = p; }
+    if ((p.kind === 'npc' || p.kind === 'well' || p.kind === 'stairs' || p.kind === 'portal' || p.kind === 'cart' || p.kind === 'board' || p.kind === 'pond' || (p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave)) && d < nd) { nd = d; near = p; }
   }
   if (G.props.some((p) => p.gone)) G.props = G.props.filter((p) => !p.gone);
   G.near = near;
@@ -898,6 +1026,15 @@ export function interact() {
   if (p.kind === 'well') ui.open('well');
   else if (p.kind === 'stairs') enterFloor(G.floor + 1);
   else if (p.kind === 'portal') enterTown();
+  else if (p.kind === 'cart') { if (P.acts < 2) ui.toast('🛒 ' + tr('cart_closed')); else { P.town = P.town ? 0 : 1; sfx('stairs'); enterTown(); } }
+  else if (p.id === 'mara') ui.open('shop');
+  else if (p.kind === 'board') ui.open('board');
+  else if (p.kind === 'pond') goFishing(p);
+  else if (p.kind === 'cage') openCage(p);
+  else if (p.kind === 'wagon') { p.wave = 1; ui.banner(tr('wave', { n: 1 }), tr('wagon_go')); ambush(p, 5, 1); }
+  else if (p.id === 'brakka') { if (!P.flags.brakka) { P.flags.brakka = 1; ui.dialog(TALK.brakka, () => ui.open('company')); } else ui.open('company'); }
+  else if (p.id === 'wirt') { if (!P.flags.wirt) { P.flags.wirt = 1; ui.dialog(TALK.wirt, playPig); } else playPig(); }
+  else if (p.saved != null) ui.dialog([{ who: p.id, ...PEOPLE[p.saved].home }]);
   else if (p.id === 'oma') { const st = Math.min(P.acts, 5); ui.dialog(STORY.OMA[st], () => { P.flags['oma' + st] = 1; save(); }); }
   else if (p.id === 'krims') { if (!P.flags.krims) { P.flags.krims = 1; ui.dialog(STORY.KRIMS, () => ui.open('shop')); } else ui.open('shop'); }
   else ui.dialog(STORY.TOWN_BOSS[p.id]);
@@ -907,6 +1044,12 @@ export function promptText() {
   if (p.kind === 'well') return '🕳️ ' + tr('p_well');
   if (p.kind === 'stairs') return '⬇️ ' + tr('p_stairs');
   if (p.kind === 'portal') return '🏠 ' + tr('p_portal');
+  if (p.kind === 'cart') return '🛒 ' + tr(P.town ? 'p_cart0' : 'p_cart1');
+  if (p.kind === 'board') return '📌 ' + tr('p_board');
+  if (p.kind === 'pond') return '🎣 ' + tr('p_pond');
+  if (p.kind === 'cage') return '🔓 ' + tr('p_cage', { s: L(STORY.NPCS[p.who]) });
+  if (p.kind === 'wagon') return '🛒 ' + tr('p_wagon');
+  if (p.id === 'wirt') return '🎲 ' + tr('p_pig', { n: 20 + 20 * P.acts });
   return '💬 ' + L(STORY.NPCS[p.id]);
 }
 export function questText() {
@@ -943,9 +1086,11 @@ function update(dt) {
   for (const e of G.enemies) if (!e.dead && e.hp <= 0) kill(e);
   G.enemies = G.enemies.filter((e) => !e.dead);
   for (const m of G.minions) updateMinion(m, dt);
+  for (const m of G.minions) if (m.ally && m.hp <= 0) { m.hp = 1; m.downT = 12; burst(m.x, m.y, '#ffffff', 6, false); ui.toast('💫 ' + tr('ally_down', { s: L(m.f.name) })); }
+  G.banterT = (G.banterT ?? 20) - dt; if (G.banterT <= 0) banter();
   for (const m of G.minions) if (m.hp <= 0 || m.life <= 0) { burst(m.x, m.y, '#ffffff', 6, false); if (m.boom) { novaAt(m.x, m.y, 1.9, m.dmg * m.boom, { color: '#fff7d6', knock: 1 }); sfx('poof'); } }
   G.minions = G.minions.filter((m) => m.hp > 0 && m.life > 0);
-  updateShots(dt); updateZones(dt); updatePickups(dt); updateProps(); updateCorpses(dt);
+  updateShots(dt); updateZones(dt); updatePickups(dt); updateProps(dt); updateCorpses(dt);
   for (const f of G.fx) { f.t += dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (!f.float) f.vz -= 220 * dt; if (f.z < 0) { f.z = 0; f.vz *= -0.4; } } }
   G.fx = G.fx.filter((f) => f.t < f.dur);
   for (const f of G.flashes) f.t += dt;
@@ -965,7 +1110,7 @@ const list = [];
 function draw(dt) {
   const c = ctx, m = G.map;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.fillStyle = G.pal.bg; c.fillRect(0, 0, W, H);
+  c.fillStyle = G.map.wild ? S.shade(S.grim(G.pal.f1, 0.8, 0.8), 0.42) : G.pal.bg; c.fillRect(0, 0, W, H);
   const [px, py] = S.iso(P.x, P.y);
   G.cam.x += (px - G.cam.x) * Math.min(1, dt * 9); G.cam.y += (py - G.cam.y) * Math.min(1, dt * 9);
   const sh = G.settings.shake ? G.trauma * G.trauma * 9 : 0;
@@ -982,7 +1127,7 @@ function draw(dt) {
     if (!G.explored[i]) continue;
     const sx = (x - y) * 32, sy = (x + y) * 16;
     if (Math.abs(sx - G.cam.x) > hw || Math.abs(sy - G.cam.y) > hh) continue;
-    if (m.tiles[i]) { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1); }
+    if (m.tiles[i]) { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1); }
     else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy, low: G.edge[i] === 2, torch: G.torch[i] });
   }
   // ground decals
@@ -1112,9 +1257,13 @@ function lighting(c, px, py) {
   if (!lcv) { lcv = document.createElement('canvas'); lctx = lcv.getContext('2d'); }
   if (lcv.width !== lw || lcv.height !== lh) { lcv.width = lw; lcv.height = lh; }
   const l = lctx, town = !G.floor;
-  const amb = town ? 0.66 - G.lights * 0.075 : 0.84;
+  const sky = G.map.sky, amb = town ? 0.66 - G.lights * 0.075 : sky ? sky[1] : 0.84;
   l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, lw, lh);
-  l.fillStyle = town ? `rgba(8,10,28,${amb})` : `rgba(4,3,10,${amb})`; l.fillRect(0, 0, lw, lh);
+  l.fillStyle = town ? `rgba(8,10,28,${amb})` : sky ? `rgba(${sky[0]},${amb})` : `rgba(4,3,10,${amb})`; l.fillRect(0, 0, lw, lh);
+  if (sky) for (let i = 0; i < 4; i++) { // cloud shadows drifting over the land
+    const cw = 900, cx = ((i * 520 + G.rt * 16 - G.cam.x) % 2080 + 2080) % 2080 - 500, cy = ((i * 397 - G.cam.y) % 1300 + 1300) % 1300 - 300, x = cx * LS, y = cy * LS, r = cw * 0.5 * LS;
+    const g = l.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${sky[0]},0.26)`); g.addColorStop(0.6, `rgba(${sky[0]},0.16)`); g.addColorStop(1, `rgba(${sky[0]},0)`); l.fillStyle = g; l.fillRect(x - r, y - r, r * 2, r * 2);
+  }
   l.globalCompositeOperation = 'destination-out';
   const X = (ix) => (ix - G.cam.x) * G.zoom + W / 2, Y = (iy) => (iy - G.cam.y) * G.zoom + H / 2 + 20;
   for (const q of lights) {
@@ -1126,7 +1275,7 @@ function lighting(c, px, py) {
   // vignette
   l.globalCompositeOperation = 'source-over';
   const vg = l.createRadialGradient(lw / 2, lh / 2, Math.min(lw, lh) * 0.35, lw / 2, lh / 2, Math.hypot(lw, lh) * 0.56);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)'); l.fillStyle = vg; l.fillRect(0, 0, lw, lh);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, sky ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.6)'); l.fillStyle = vg; l.fillRect(0, 0, lw, lh);
   c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.drawImage(lcv, 0, 0, W, H);
   c.globalCompositeOperation = 'lighter';
@@ -1134,10 +1283,19 @@ function lighting(c, px, py) {
     if (!q.add) continue;
     const x = X(q.x), y = Y(q.y), r = q.r * G.zoom * 0.8;
     const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, S.rgba(q.col, Math.min(0.5, 0.2 * q.a * q.add))); g.addColorStop(1, S.rgba(q.col, 0));
+    g.addColorStop(0, S.rgba(q.col, Math.min(0.5, 0.2 * q.a * q.add) * (sky ? 0.3 : 1))); g.addColorStop(1, S.rgba(q.col, 0));
     c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
   }
   c.globalCompositeOperation = 'source-over';
+  if (sky) { // weather, wrapped around the screen and moving with the ground
+    const k = sky[2], n = k === 'rain' ? 70 : k === 'snow' ? 80 : 26, t = G.rt;
+    for (let i = 0; i < n; i++) {
+      const vx = k === 'rain' ? 60 : k === 'dust' ? 40 : Math.sin(i) * 14 + 10, vy = k === 'rain' ? 620 : k === 'snow' ? 55 + (i % 5) * 14 : -6 - (i % 4) * 3;
+      const x = (((i * 197.3 + t * vx + Math.sin(t + i) * 10 - G.cam.x * G.zoom) % W) + W) % W, y = (((i * 131.7 + t * vy - G.cam.y * G.zoom) % H) + H) % H;
+      if (k === 'rain') { c.strokeStyle = 'rgba(190,215,240,0.32)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 1.6, y - 15); c.stroke(); }
+      else { c.fillStyle = k === 'snow' ? 'rgba(255,255,255,0.75)' : k === 'spore' ? 'rgba(220,150,240,0.55)' : k === 'pollen' ? 'rgba(255,240,170,0.5)' : 'rgba(230,220,200,0.35)'; c.beginPath(); c.arc(x, y, k === 'snow' ? 1.3 + (i % 3) * 0.7 : 1.5, 0, TAU); c.fill(); }
+    }
+  }
   // danger: the screen edges pulse red when health is low or the hero was just hit
   const low = P.dead ? 0.8 : Math.max(G.hurtFlash * 0.5, P.hp < P.maxHp * 0.35 ? 0.3 + Math.sin(G.rt * 6) * 0.12 : 0);
   if (low > 0.01) { const rg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55); rg.addColorStop(0, 'rgba(120,0,10,0)'); rg.addColorStop(1, `rgba(150,0,14,${low})`); c.fillStyle = rg; c.fillRect(0, 0, W, H); }
@@ -1203,6 +1361,23 @@ function drawEnemy(c, e) {
   if (e.curseT > 0) { c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.fillStyle = EL.curse; c.fillText('☠', 12 * sc, top + 8); }
 }
 function drawMinion(c, m) {
+  if (m.ally) {
+    const f = m.f, down = m.downT > 0;
+    c.save(); if (down) { c.translate(0, -8); c.rotate(-Math.PI / 2 * m.face); c.translate(0, 14); c.globalAlpha = 0.75; }
+    if (f.beast) { S.shadow(c, 10); if (m.atk > 0) c.translate(m.face * 5 * m.atk, 0); S.drawCreature(c, f.beast, f.tint, m.t, { scale: 0.8, face: m.face }); }
+    else { c.scale(0.94, 0.94); S.drawHero(c, f.look, { t: m.t, moving: !down && m.mv, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); }
+    c.restore();
+    if (down) { c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffe14d'; c.fillText('💫 ' + Math.ceil(m.downT), 0, -26); return; }
+    if (m.hp < m.maxHp * 0.98) hpBar(c, -56, m.hp / m.maxHp, 26, '#7ee58a');
+    if (m.sayT > 0) {
+      c.font = '600 12px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center';
+      const words = m.say.split(' '), ls = ['']; for (const w of words) { const q = ls[ls.length - 1]; if (c.measureText(q + ' ' + w).width > 150 && q) ls.push(w); else ls[ls.length - 1] = q ? q + ' ' + w : w; }
+      const w = Math.max(...ls.map((s) => c.measureText(s).width)) + 16, h = ls.length * 15 + 9, y = -64 - h;
+      c.globalAlpha = Math.min(1, m.sayT * 2); c.fillStyle = '#e8dcc0'; c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-w / 2, y, w, h, 5); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-5, y + h - 1); c.lineTo(0, y + h + 7); c.lineTo(5, y + h - 1); c.fill(); c.fillStyle = '#2a2018'; ls.forEach((s, i) => c.fillText(s, 0, y + 16 + i * 15)); c.globalAlpha = 1;
+    }
+    return;
+  }
   if (m.type === 'shadow') { c.globalAlpha = 0.6; S.drawHero(c, 'ninja', { t: m.t, moving: true, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); c.globalAlpha = 1; }
   else { const sc = m.type === 'bonegiant' ? 1.7 : 0.95; S.shadow(c, 11 * sc); c.save(); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); if (m.atk > 0) c.translate(m.face * 5 * m.atk, 0); S.drawCreature(c, 'skelly', '#fff', m.t, { scale: sc, face: m.face }); c.restore(); if (m.hp < m.maxHp) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
 }
@@ -1272,7 +1447,7 @@ export function boot() {
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ dodge, eff, pick, pasUp, respec, respecCost, G, getP: () => P, newGame, continueGame, toTitle, hasSave, cast, usePotion, interact, promptText, questText, equip, sell, sellCommon, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  initUI({ mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge, eff, pick, pasUp, respec, respecCost, G, getP: () => P, newGame, continueGame, toTitle, hasSave, cast, usePotion, interact, promptText, questText, equip, sell, sellCommon, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
   window.addEventListener('keydown', (e) => {
     if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
     keys[e.code] = true; unlockAudio();

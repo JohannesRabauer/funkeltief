@@ -77,6 +77,7 @@ for (let floor = 1; floor <= 24; floor++) {
     else { ok(map.exit && !map.boss, 'normal floor has stairs, ' + at); ok(r(map.exit.x, map.exit.y), 'stairs reachable, ' + at); }
     ok(map.spawns.filter((s) => s.type !== 'pot').length >= 6, 'enough enemies, ' + at);
     for (const s of map.spawns) { ok(ENEMIES[s.type], 'spawn type ' + s.type); ok(r(s.x, s.y), 'spawn reachable, ' + at); ok(Math.hypot(s.x - map.start.x, s.y - map.start.y) > 2, 'no spawn on the start, ' + at); }
+    if (map.exit) ok(!map.props.some((p) => Math.hypot(p.x - map.exit.x, p.y - map.exit.y) < 0.8), 'nothing stands on the stairs, ' + at);
     for (const p of map.props) ok(r(p.x, p.y), p.kind + ' reachable, ' + at);
     ok(map.props.filter((p) => p.kind === 'page').length === 1, 'one dream page spot, ' + at);
     for (let x = 0; x < map.w; x++) ok(!map.tiles[x] && !map.tiles[(map.h - 1) * map.w + x], 'closed border, ' + at);
@@ -85,7 +86,18 @@ for (let floor = 1; floor <= 24; floor++) {
 }
 const a = generate(4, 123), b = generate(4, 123);
 ok(a.tiles.join() === b.tiles.join(), 'same seed gives the same dungeon');
+const Q = await import('../src/quests.js');
 const town = townMap();
+{
+  const t1 = townMap(1), r1 = reach(t1, t1.start.x, t1.start.y);
+  for (const p of t1.props) if (p.kind === 'npc') ok(r1(p.x, p.y), 'npc reachable in Greystone: ' + p.id);
+  for (const k of ['well', 'board', 'cart', 'stall']) ok(town.props.some((p) => p.kind === k) && t1.props.some((p) => p.kind === k), 'both villages have a ' + k);
+}
+ok(Q.PEOPLE.length === 10 && Q.HOMES.length === 10, 'ten missing people with a home');
+Q.PEOPLE.forEach((p, i) => { both(p.name, 'person ' + i); both(p.free, 'freed ' + i); both(p.home, 'home ' + i); });
+ok(new Set(Q.QUESTS.map((x) => x.id)).size === Q.QUESTS.length, 'quest ids are unique');
+for (const x of Q.QUESTS) { both(x.title, x.id); both(x.text, x.id); both(x.done, x.id); ok(x.ev !== 'kill' || ACTS[x.act].mobs.includes(x.of), 'quest monster lives in that act: ' + x.id); }
+for (const id in Q.FOLLOWERS) { const f = Q.FOLLOWERS[id]; both(f.name, id); both(f.desc, id); both(f.boss, id); f.lines.forEach((l) => both(l, id)); ok(!f.quest || Q.QUESTS.some((x) => x.id === f.quest), 'unlock quest exists: ' + id); }
 const tr = reach(town, town.start.x, town.start.y);
 for (const p of town.props) if (p.kind === 'npc') ok(tr(p.x, p.y), 'npc reachable in town: ' + p.id);
 ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind === 'lantern'), 'town has a well and a lantern');

@@ -34,7 +34,11 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 
 ### Was steckt drin?
 
-- Fünf Akte mit je sieben Ebenen, zwei Anführern unterwegs und einem Endgegner: Fäulniskeller, Sporengrotte, Scherbenminen, Versunkenes Archiv, Wachtfeste
+- Fünf Akte mit je neun Ebenen: erst zwei unter freiem Himmel (Faulfelder, Pilzwald, Scherbenhang, Ertrunkenes Ufer, Frostpass), dann sieben in der Tiefe, mit zwei Anführern und einem Endgegner: Fäulniskeller, Sporengrotte, Scherbenminen, Versunkenes Archiv, Wachtfeste
+- Zwei Dörfer: Laternenau und ab dem dritten Akt Graustein
+- Bis zu drei Gefährten aus sechs, darunter ein Hund
+- 22 Nebenaufträge, zehn Vermisste zum Befreien und endlose Kopfgelder
+- Minispiele: Schlösser knacken, angeln, würfeln
 - Fähigkeitenbaum: jede Fähigkeit bis Rang 10, ab Rang 5 eine von zwei Meisterungen, dazu drei Wesenszüge pro Klasse
 - Wucht: Treffer mit Rückstoß, taumelnde Gegner, fliegende Leichen, Feuer, Gift, Frost, Fluch und Blitz
 - Besiegte Flammenträger finden als Überlebende ins Dorf zurück
@@ -71,7 +75,11 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 
 ### What is inside?
 
-- Five acts of seven floors each, with two champions on the way and a boss at the end: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
+- Five acts of nine floors each: two under the open sky first (Blighted Fields, Fungal Woods, Shard Slopes, Drowned Shore, Frost Pass), then seven in the deep, with two champions and a boss: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
+- Two villages: Lanternbrook and, from the third act, Greystone
+- Up to three companions out of six, one of them a dog
+- 22 side quests, ten missing people to free and endless bounties
+- Mini-games: lock picking, fishing, dice
 - Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class
 - Impact: hits with knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
 - Defeated flame bearers make it back to the village as survivors
