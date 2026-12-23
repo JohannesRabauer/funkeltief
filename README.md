@@ -4,7 +4,7 @@
 
 🇩🇪 Unter der Laterne wartet das Dunkel: ein düsteres Action-Rollenspiel in schräger 2,5D-Ansicht, das im Browser läuft, am Handy genauso wie am PC. Für Jugendliche ab etwa 10 Jahren und für Erwachsene. Deutsch und Englisch, ohne Werbung, ohne Käufe, ohne Installation.
 
-🇬🇧 Beneath the lantern, the Dark is waiting: a grim action RPG in a slanted 2.5D view that runs in the browser, on a phone as well as on a PC. For teenagers from about 10 and for adults. German and English, no ads, no purchases, no install.
+🇬🇧 Beneath the lantern, the Dark is waiting: a grim action RPG in an isometric 2.5D view that runs in the browser, on phones as well as on PCs. For players from about 10 up, adults included. German and English, no ads, no purchases, no install.
 
 ---
 
@@ -69,11 +69,11 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 
 ### What is it about?
 
-Beneath the village of Lanternbrook lies the Glimmerdeep, and something sleeps down there. Five flames in the Great Lantern keep it asleep. A month ago something came out of the well at night and took the flames. Since then the Dark has been rising: the grain spoils, vermin crawl out of the cellars, people go missing. You belong to the Lantern Watch, and you go down to bring the flames back.
+The village of Lanternbrook sits on top of the Glimmerdeep, and there is something asleep down there. Five flames in the Great Lantern keep it that way. One night a month ago, something came out of the well and took the flames. The Dark has been rising ever since: the grain is spoiling, vermin are crawling out of the cellars and people are going missing. You belong to the Lantern Watch, and you go down to bring the flames back.
 
-Each flame has burned its way into someone the village knew: the gardener, the mine foreman, the archivist. At the very bottom stands the night watchman the village forgot a hundred years ago. If you fall here, you have fallen. Your oath on the lantern pulls you back to the start of the floor, and you come back angrier.
+Each flame has burned its way into someone the village knew: the gardener, the mine foreman, the archivist. At the very bottom stands the night watchman the village forgot a hundred years ago. Death is real here, but your oath on the lantern pulls you back to the start of the floor, and you come back angrier.
 
-The tone sits between Torchlight and Diablo: grim and serious, with some dry humour and no gore.
+The tone is somewhere between Torchlight and Diablo: grim and serious, with some dry humour and no gore.
 
 The whole story is in [docs/LORE.md](docs/LORE.md) and in the in-game chronicle.
 
@@ -81,22 +81,22 @@ The whole story is in [docs/LORE.md](docs/LORE.md) and in the in-game chronicle.
 
 Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (unarmed, fast, heals himself), Storm Mage (lightning, fire, frost, falling stars), Shapeshifter (turns into a heavy panda or a fast fox), Rogue (hand crossbow, caltrops, dodge roll) and Shadowrunner (throwing stars, shadow step, smoke bomb).
 
-### What is inside?
+### What’s in it?
 
 - Five acts of nine floors each: two under the open sky first (Blighted Fields, Fungal Woods, Shard Slopes, Drowned Shore, Frost Pass), then seven in the deep, with two champions and a boss: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
 - Two villages: Lanternbrook and, from the third act, Greystone
 - Up to three companions out of six, one of them a dog
 - 22 side quests, ten missing people to free and endless bounties
 - Mini-games: lock picking, fishing, dice
-- Painted cutscenes: an intro, every homecoming of a flame, and an ending that depends on whom you rescued
-- Small stories: villagers with a star have something to tell, and companions talk by the campfire
+- Painted cutscenes: an intro, one for every flame you bring home, and an ending that depends on who you rescued
+- Small stories: villagers with a star over their heads have something to tell you, and companions talk by the campfire
 - Village fund: Lanternbrook rebuilds with your gold, from flower beds to a monument to the hen
 - Three save slots
 - Two players on one screen: two controllers, or a controller and the keyboard; join and leave at any time
 - Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class
-- Impact: hits with knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
-- Defeated flame bearers make it back to the village as survivors
-- Every floor is generated anew: rooms, tunnels, enemies, chests, urns
+- Weighty combat: knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
+- The flame bearers survive their defeat and find their way back to the village
+- Every floor is randomly generated: rooms, tunnels, enemies, chests, urns
 - Loot in four rarities with random properties, and a backpack that compares items; equipped gear shows on your character
 - Twenty-five collectible lost pages: notices, shift logs, the night watchman's watch book
 - After the ending: the Abyss, an endless dungeon
@@ -110,13 +110,13 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 
 **Two players:** press Back (View) on the second controller, or pick "Two players" in the menu
 
-**Phone and tablet:** drag anywhere on the left = move, buttons on the right. You aim at the nearest enemy automatically.
+**Phone and tablet:** drag anywhere on the left to move, buttons on the right. You aim at the nearest enemy automatically.
 
 ---
 
 ## Development
 
-The game is plain static files with no build step and no dependencies. All graphics are drawn in code and all sounds are synthesized, so there are no asset files.
+The game is plain static files with no build step and no dependencies. All graphics are drawn in code and all sounds are synthesised, so there are no asset files.
 
 ```
 node tools/serve.mjs
