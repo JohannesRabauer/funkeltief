@@ -292,6 +292,26 @@ function charm(c, ch, g) {
   else E(c, 0, -19.4, 2.2, 2.4, col, INK, 1);
   if (ch.rar) glow(c, 0, -19, 7, col, 0.5);
 }
+/** The item itself as a small picture for the backpack: the same drawing the hero wears. */
+const icons = new Map();
+export function itemIcon(it) {
+  const g = itemGlow(it), look = it.slot === 'weapon' ? it.base % 2 : lookOf(it), key = [it.slot, it.cls, look, it.rar === 3 ? 3 : 0, g].join();
+  let url = icons.get(key); if (url) return url;
+  const k = cv(96, 96), c = k.getContext('2d'), C = HERO[it.cls] || HERO.knight; c.lineJoin = c.lineCap = 'round';
+  c.translate(48, 48); if (g) glow(c, 0, 0, 46, g, it.rar === 3 ? 0.55 : 0.35);
+  if (it.slot === 'weapon') {
+    const pair = (it.cls === 'rogue' || it.cls === 'ninja') && look === 1;
+    if (it.cls === 'monk') { for (const d of [-1, 1]) { c.save(); c.scale(d * 3.3, 3.3); c.translate(6.2, d > 0 ? 2.5 : 0.5); WEAPON.monk[look](c, 0.4, g); c.restore(); } }
+    else if (it.cls === 'rogue' && look === 0) { c.rotate(-0.6); c.scale(3.1, 3.1); c.translate(-4, 0); WEAPON.rogue[0](c, 0.4, g); }
+    else if (pair) for (const d of [-1, 1]) { c.save(); c.scale(d * 2.7, 2.7); c.rotate(0.5); c.translate(-2, 8); WEAPON[it.cls][1](c, 0.4, g); c.restore(); }
+    else { const z = it.cls === 'sorc' ? 2 : 2.35; c.rotate(0.75); c.scale(z, z); c.translate(-1, it.cls === 'sorc' ? 14 : 11.5); WEAPON[it.cls || 'knight'][look](c, 0.4, g); }
+  } else if (it.slot === 'hat') {
+    if (look === 2) { c.scale(4, 4); c.translate(0, 40); band(c, -41, '#c8a050', 3.2, 9); P(c, [0.4, -45, 3.6, -39.8, 0.4, -34.6, -2.8, -39.8], g || '#d8d0c0', INK, 1.1); }
+    else { c.scale(look === 3 ? 2.35 : 2.8, look === 3 ? 2.35 : 2.8); c.translate(0, look === 3 ? 40 : 36.5); E(c, 1, -34.5, 8.6, 8.4, '#120e16', null); HAT[look](c, C, g); }
+  } else if (it.slot === 'armor') { c.scale(3.5, 3.5); c.translate(0, 17.8); ARMOR[look](c, C, g); if (look === 3) pauldron(c, 8.6, g); }
+  else { c.scale(6, 6); c.translate(0, 20.5); charm(c, { base: look }, g); }
+  url = k.toDataURL(); icons.set(key, url); return url;
+}
 /** Sleeve from the shoulder to the hand. */
 function arm(c, x0, y0, x1, y1, col) { const ex = (x0 + x1) / 2 + Math.sign(x1) * 1.2, ey = (y0 + y1) / 2 + 1.4; P(c, [x0, y0, ex, ey, x1, y1], null, INK, 7.4, false); P(c, [x0, y0, ex, ey, x1, y1], null, col, 3.8, false); }
 function torsoPath(c) { c.beginPath(); c.moveTo(-8, -9); c.lineTo(-9.5, -21); c.quadraticCurveTo(-9, -27.5, -4, -28); c.lineTo(4, -28); c.quadraticCurveTo(9, -27.5, 9.5, -21); c.lineTo(8, -9); c.quadraticCurveTo(0, -6.5, -8, -9); c.closePath(); }

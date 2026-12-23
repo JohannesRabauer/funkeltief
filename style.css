@@ -259,3 +259,24 @@ button.it:hover { transform: translateY(-2px); filter: brightness(1.25); } butto
 @media (max-width: 480px) { .save { gap: 8px; padding-right: 10px; } .save canvas { width: 56px; height: 56px; } .save .btn { padding-left: 10px; padding-right: 10px; } }
 @media (max-height: 460px) { #storyArt { top: 0; height: calc(100% - 132px); } .caption { height: 132px; padding: 8px 16px; } #storyText { font-size: 15px; line-height: 1.35; } .screen[data-view="main"] { padding-top: 12px; gap: 6px; } .tmenu { flex-direction: row; width: auto; align-items: center; } .credits { display: none; } }
 @media (prefers-reduced-motion: reduce) { #storyArt.in, #fade.run, .logo h1 { animation: none; } }
+
+/* items are shown as they look on the hero */
+.pic { display: block; width: 88%; height: 88%; object-fit: contain; pointer-events: none; }
+.pic.inl { display: inline-block; width: 24px; height: 24px; vertical-align: middle; } .pic.big { display: inline-block; width: 52px; height: 52px; vertical-align: middle; }
+
+/* the second player: a small panel of their own, in their colour */
+#hud2 { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: calc(80px + env(safe-area-inset-top)); display: flex; gap: 8px; align-items: center; padding: 6px 10px 6px 6px;
+  background: linear-gradient(rgba(30, 36, 52, 0.94), rgba(16, 18, 28, 0.94)); border: 1px solid var(--ink); border-radius: 8px; box-shadow: 0 0 0 1px #3f7ab0, inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 14px rgba(0, 0, 0, 0.6); }
+#hud2[hidden] { display: none; }
+#face2 { width: 60px; height: 60px; background: radial-gradient(circle at 50% 40%, #34404a, #10151a); border: 1px solid var(--ink); border-radius: 6px; box-shadow: 0 0 0 1px #3f7ab0; }
+.b2 { width: 172px; } .n2 { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; } #hud2 .bar { height: 12px; margin: 2px 0; }
+#hud2 .bar.res { height: 7px; } #hud2 .bar.xp { height: 4px; } .bar.hp i { background: linear-gradient(#ff5a5f, #8a0f1a); } .bar.res i { background: linear-gradient(#6ac8ff, #1f5fc0); }
+#hud2.low { animation: low2 0.7s infinite; } @keyframes low2 { 50% { box-shadow: 0 0 0 2px #ff3040, 0 0 18px #ff2030; } } #hud2.down { filter: grayscale(0.9) brightness(0.75); }
+.s2 { display: flex; gap: 5px; margin-top: 4px; }
+.sk2 { position: relative; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 16px; background: radial-gradient(circle at 50% 35%, #4a4058, #1e1826 75%); box-shadow: 0 0 0 1px #3f7ab0; }
+.sk2 b { font-weight: 400; } .sk2 i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(6, 4, 10, 0.78); } .sk2 em { position: absolute; bottom: 0; font: 800 9px/1 var(--body); color: #bfe0ff; text-shadow: 0 1px 1px #000, 0 0 3px #000; }
+.sk2.locked b { opacity: 0.25; filter: grayscale(1); } .sk2.poor b { filter: grayscale(0.9) brightness(0.6); }
+body.duo #buffs { top: calc(182px + env(safe-area-inset-top)); } body.duo #lootlog { top: calc(214px + env(safe-area-inset-top)); }
+.tabs.duo .tab:last-child.on { color: #8ac8ff; } .cards.mini { margin-top: 10px; } .cards.mini .ccard { width: 92px; } .cards.mini small { color: var(--gold); font-weight: 700; } .cards.mini + p { text-align: center; }
+/* the button a controller is on */
+body.pad .padsel { outline: 3px solid #ffe9a0; outline-offset: 3px; filter: brightness(1.25); }

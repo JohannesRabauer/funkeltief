@@ -43,6 +43,7 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 - Kleine Geschichten: Dorfbewohner mit einem Stern haben etwas zu erzählen, an Lagerfeuern reden die Gefährten
 - Dorfkasse: Mit deinem Gold baut Laternenau wieder auf, vom Blumenbeet bis zum Hühnerdenkmal
 - Drei Spielstände
+- Zu zweit am selben Bildschirm: zwei Controller, oder Controller und Tastatur; einsteigen und aussteigen jederzeit
 - Fähigkeitenbaum: jede Fähigkeit bis Rang 10, ab Rang 5 eine von zwei Meisterungen, dazu drei Wesenszüge pro Klasse
 - Wucht: Treffer mit Rückstoß, taumelnde Gegner, fliegende Leichen, Feuer, Gift, Frost, Fluch und Blitz
 - Besiegte Flammenträger finden als Überlebende ins Dorf zurück
@@ -55,6 +56,10 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 ### Steuerung
 
 **PC:** WASD oder Linksklick = laufen · Linksklick auf Gegner, Rechtsklick oder F = angreifen · Leertaste = Ausweichrolle · 1 bis 4 = Fähigkeiten · Q = Heiltrank · E = reden und benutzen · I = Rucksack · K = Fähigkeiten · L = Chronik
+
+**Controller:** Linker Stick = laufen · RT oder A = angreifen · rechter Stick = zielen · B = Ausweichrolle · X, Y, LB, RB = Fähigkeiten · LT = Heiltrank · A = reden und benutzen · Steuerkreuz = Rucksack, Fähigkeiten, Chronik, ins Dorf · Start = Menü
+
+**Zu zweit:** Auf dem zweiten Controller Back (Ansicht) drücken, oder im Menü „Zu zweit spielen“
 
 **Handy und Tablet:** links irgendwo ziehen = laufen, rechts die Knöpfe. Gezielt wird automatisch auf den nächsten Gegner.
 
@@ -87,6 +92,7 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 - Small stories: villagers with a star have something to tell, and companions talk by the campfire
 - Village fund: Lanternbrook rebuilds with your gold, from flower beds to a monument to the hen
 - Three save slots
+- Two players on one screen: two controllers, or a controller and the keyboard; join and leave at any time
 - Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class
 - Impact: hits with knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
 - Defeated flame bearers make it back to the village as survivors
@@ -99,6 +105,10 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 ### Controls
 
 **PC:** WASD or left click = move · left click on an enemy, right click or F = attack · space = dodge roll · 1 to 4 = skills · Q = healing potion · E = talk and use · I = backpack · K = skills · L = chronicle
+
+**Controller:** left stick = move · RT or A = attack · right stick = aim · B = dodge roll · X, Y, LB, RB = skills · LT = healing potion · A = talk and use · d-pad = backpack, skills, chronicle, to the village · Start = menu
+
+**Two players:** press Back (View) on the second controller, or pick "Two players" in the menu
 
 **Phone and tablet:** drag anywhere on the left = move, buttons on the right. You aim at the nearest enemy automatically.
 
@@ -132,6 +142,7 @@ runs the checks for texts, data and dungeon generation.
 | `src/audio.js` | sound effects and music |
 | `tools/bot.js` | a playtest bot that plays the story by itself (open the game with `?debug`) |
 | `tools/pathtest.js`, `tools/deathtest.js` | measure on real floors whether anybody gets stuck, and whether anybody still hunts the hero after a death (also with `?debug`) |
+- `tools/duotest.js`: two players at once, the second one by a pretend controller (`tools/pads.js`): `await duoTest({ cls: 'rogue', floors: [1, 9, 20] })`
 | `tools/gallery.js` | a dressing room: every hero with every piece of equipment side by side (also with `?debug`) |
 
 ### Deployment
