@@ -51,7 +51,7 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 - Beute in vier Seltenheiten mit zufälligen Eigenschaften, Rucksack mit Vergleich; angelegte Ausrüstung ist an der Figur zu sehen
 - Fünfundzwanzig verlorene Seiten zum Sammeln: Aushänge, Schichtbücher, das Wachbuch des Nachtwächters
 - Nach dem Ende: der Abgrund, ein endloses Verlies
-- Spielstand bleibt im Browser auf deinem Gerät
+- Spielstand liegt im Browser auf deinem Gerät, auf Wunsch zusätzlich in deinem eigenen Google Drive ([Datenschutz](privacy.html))
 
 ### Steuerung
 
@@ -100,7 +100,7 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 - Loot in four rarities with random properties, and a backpack that compares items; equipped gear shows on your character
 - Twenty-five collectible lost pages: notices, shift logs, the night watchman's watch book
 - After the ending: the Abyss, an endless dungeon
-- Your saved game stays in the browser on your device
+- Your saved game is kept in the browser on your device, and in your own Google Drive if you like ([privacy](privacy.html))
 
 ### Controls
 
@@ -142,6 +142,7 @@ runs the checks for texts, data and dungeon generation.
 | `src/audio.js` | sound effects and music |
 | `tools/bot.js` | a playtest bot that plays the story by itself (open the game with `?debug`) |
 | `tools/pathtest.js`, `tools/deathtest.js` | measure on real floors whether anybody gets stuck, and whether anybody still hunts the hero after a death (also with `?debug`) |
+- `tools/fakegoogle.js`: a pretend Google Drive for testing the backup without an account
 - `tools/duotest.js`: two players at once, the second one by a pretend controller (`tools/pads.js`): `await duoTest({ cls: 'rogue', floors: [1, 9, 20] })`
 | `tools/gallery.js` | a dressing room: every hero with every piece of equipment side by side (also with `?debug`) |
 

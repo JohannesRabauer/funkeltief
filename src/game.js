@@ -15,10 +15,11 @@ import * as STORY from './story.js';
 import { tr, L, setLang, getLang } from './i18n.js';
 import { ui, initUI } from './ui.js';
 import { readPads, BTN } from './pads.js';
+import { cloud } from './cloud.js';
 
 const KEY = 'funkeltief-save-v1';
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'picks', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls'];
+const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'picks', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -71,17 +72,18 @@ function loadRaw() {
 function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* storage may be unavailable */ } }
 /** The saved heroes for the title screen, and which one was played last. */
 export function slots() { const d = loadRaw(); let last = d.heroes[d.slot] ? d.slot : d.heroes.findIndex(Boolean); return { heroes: d.heroes, last }; }
-export function deleteSlot(i) { const d = loadRaw(); d.heroes[i] = null; store(d); }
+export function deleteSlot(i) { const d = loadRaw(), h = d.heroes[i]; if (h && h.id) (d.gone || (d.gone = {}))[h.id] = Date.now(); d.heroes[i] = null; store(d); cloud.touch(); }
 export function save() {
   const data = Object.assign(loadRaw(), { v: 2, lang: getLang(), settings: G.settings });
   if (lead) {
     if (mate) { const m = {}; for (const k of MATE_KEYS) m[k] = mate[k]; (lead.mates || (lead.mates = {}))[mate.cls] = m; lead.mateCls = mate.cls; }
     lead.last = Date.now(); const h = (data.heroes[slot] = {}); for (const k of HERO_KEYS) h[k] = lead[k]; data.slot = slot;
   }
-  store(data);
+  store(data); cloud.touch();
 }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function newHero(cls) {
-  return { cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 4, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, built: [], time: 0, last: 0, picks: [0, 0, 0, 0], pas: [0, 0, 0], urns: 0, drought: 0 };
+  return { id: newId(), cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 4, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, built: [], time: 0, last: 0, picks: [0, 0, 0, 0], pas: [0, 0, 0], urns: 0, drought: 0 };
 }
 function runtime(h) {
   Object.assign(h, { x: 0, y: 0, r: 0.3, hp: 1, res: 0, face: 1, dirx: 1, diry: 0, cds: [0, 0, 0, 0], basicCd: 0, atk: 0, buffs: [], dash: null, potCd: 0, moving: false, hurtT: 0, dead: false, moveTo: null, s: {} });
@@ -107,7 +109,7 @@ export function recalc() {
 
 // ------------------------------------------------------------------ start / travel
 export function newGame(cls, i = 0) {
-  slot = i;
+  slot = i; if (loadRaw().heroes[i]) deleteSlot(i);
   mate = null; lead = P = runtime(newHero(cls));
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
@@ -139,7 +141,7 @@ export function continueGame(i = 0) {
   G.mode = 'play';
   enterTown();
 }
-export function toTitle() { save(); G.mode = 'title'; P = lead = mate = null; mateDev = null; document.body.classList.remove('duo'); ui.showTitle(); }
+export function toTitle() { save(); cloud.push().catch(() => {}); G.mode = 'title'; P = lead = mate = null; mateDev = null; document.body.classList.remove('duo'); ui.showTitle(); }
 
 /** The second player steps in: with the hero of that class they played before, or a new one at the same level. */
 export function join(cls, device) {
@@ -1713,6 +1715,7 @@ export function boot() {
   const d = loadRaw();
   if (d.settings) Object.assign(G.settings, d.settings);
   audio.sound = G.settings.sound; audio.music = G.settings.music;
+  if (d.heroes.some((h) => h && !h.id)) { for (const h of d.heroes) if (h && !h.id) h.id = newId(); store(d); } // saves from before every hero had a number
   setLang(d.lang || 'de'); // German unless the player picked English before
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
@@ -1770,9 +1773,14 @@ export function boot() {
     if (e.button === 2) mouse.r = false; else mouse.l = false;
   };
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && P) save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && P) { save(); cloud.push().catch(() => {}); } });
   // developer hook for testing: open the page with ?debug
-  if (location.search.includes('debug')) window.FT = { build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
+  if (location.search.includes('debug')) window.FT = { cloud, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
+  cloud.init({
+    read: () => { const x = loadRaw(); return { heroes: x.heroes, gone: x.gone || {} }; },
+    write: (x) => store(Object.assign(loadRaw(), { heroes: x.heroes, gone: x.gone })),
+    playing: () => G.mode === 'play', changed: () => ui.cloudChanged(), warn: (p) => { if (G.mode === 'play') ui.toast('☁️ ' + tr('cl_' + p)); },
+  });
   ui.showTitle();
   requestAnimationFrame(frame);
 }

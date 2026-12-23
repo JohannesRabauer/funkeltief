@@ -10,6 +10,7 @@ import { mini } from './mini.js';
 import { BUILDS } from './tales.js';
 import { paintScene } from './scenes.js';
 import { BTN, BTN_NAME } from './pads.js';
+import { cloud } from './cloud.js';
 
 let A;
 const pic = (it, c = 'pic') => `<img class="${c}" src="${itemIcon(it)}" alt="">`, slotPic = (s, cls) => pic({ slot: s, base: 0, rar: 0, cls }, 'pic inl');
@@ -43,6 +44,7 @@ export const ui = {
   advance() { if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
   showTitle() { mini.close(); titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
   hud, minimap,
+  cloudChanged() { if (!$('title').hidden && ['main', 'cloud'].includes(titleView)) renderTitle(); if (panel === 'menu') render(); $('bMenu').classList.toggle('warn', cloud.on && !!cloud.problem); },
   padsChanged() { if (panel === 'join' || panel === 'menu') { joinDev = null; render(); } ui.dirty = true; },
   /** One frame of controller input while a menu, a dialog or the title screen is open. */
   pad(p) {
@@ -279,7 +281,8 @@ const PANELS = {
     const S = A.G.settings, tog = (k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-act="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`;
     const M = A.getMate(), mine = M && A.devices().find((d) => d.id === A.mateDev());
     const duo = M ? `<div class="setrow"><span>${tr('p2')}: ${L(CLASSES[M.cls].name)}<small class="sub"> ${mine ? devName(mine) : ''}</small></span><span><button class="btn" data-act="swapdev">⇄ ${tr('swapdev')}</button> <button class="btn" data-act="leave">${tr('p2_leave')}</button></span></div>` : A.G.touch ? '' : `<div class="setrow"><span>🎮 ${tr('duo')}</span><button class="btn go" data-act="opjoin">${tr('p2_add')}</button></div>`;
-    return [tr('menu'), `${duo}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${tog('sound')}${tog('music')}${tog('shake')}
+    const cl = cloud.on ? `<div class="setrow"><span>☁️ ${tr('cl_name')}<small class="sub"> ${cloudLine()}</small></span><button class="btn${cloud.problem ? ' go' : ''}" data-act="cloud"${cloud.busy ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
+    return [tr('menu'), `${duo}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${tog('sound')}${tog('music')}${tog('shake')}
       <div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-act="fs">⛶</button></div><button class="btn wide" data-act="title">${tr('totitle')}</button><p class="hint">${tr('credits')}</p>`];
   },
   home() { return ['🏠 ' + tr('home'), `<p>${tr('home_q')}</p><div class="row"><button class="btn go" data-act="home">${tr('yes')}</button><button class="btn" data-act="close">${tr('no')}</button></div>`]; },
@@ -324,6 +327,7 @@ function act1(a) {
     case 'join': if (joinCls && joinDev != null) { const c = joinCls, d = joinDev; ui.close(); A.join(c, d); } return;
     case 'swapdev': A.swapControls(); sfx('ui'); break;
     case 'leave': A.leave(); break;
+    case 'cloud': A.save(); (cloud.live && cloud.synced ? cloud.push() : cloud.renew()).then((ok) => { if (ok) ui.toast('☁️ ' + tr('cl_done')); }).catch(() => {}); return;
     case 'sel': sel = arg; sfx('ui'); break;
     case 'equip': { const it = findItem(P, sel); if (it) A.equip(it); break; }
     case 'sell': { const it = findItem(P, sel); if (it) { A.sell(it); sel = null; } break; }
@@ -349,6 +353,10 @@ function act1(a) {
 }
 
 // ------------------------------------------------------------------ title
+const G_LOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24s.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const when = (t) => new Date(t).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' });
+const cloudLine = () => (cloud.busy ? tr('cl_busy') : cloud.problem ? tr('cl_' + cloud.problem) : cloud.saved ? tr('cl_last', { t: when(cloud.saved) }) : '');
 const played = (s) => { const m = Math.round((s || 0) / 60), h = Math.floor(m / 60); return tr('slot_time', { t: h ? tr('t_h').replace('{h}', h).replace('{m}', m % 60) : tr('t_m', { m }) }); };
 const FLAMES = ACTS.map((a) => a.light);
 const heroLine = (h) => `${L(CLASSES[h.cls].name)} · ${tr('level', { n: h.level })}`;
@@ -363,8 +371,13 @@ function renderTitle() {
     const h = heroes[last];
     t.innerHTML = `${bg}${langs}<div class="logo"><h1>${tr('title')}</h1><p>${tr('tagline')}</p></div>
       <nav class="tmenu">${h ? `<button class="btn go big" data-t="continue">${tr('continue')}<small>${heroLine(h)}${h.time ? " · " + played(h.time) : ""}</small></button>` : ''}<button class="btn big${h ? '' : ' go'}" data-t="new">${tr('newgame')}</button>
-      <div class="row">${h ? `<button class="btn" data-t="saves">${tr('slots')}</button>` : ''}<button class="btn" data-t="settings">${tr('menu')}</button></div></nav>
-      <p class="credits">${tr('credits')}</p>`;
+      <div class="row">${h ? `<button class="btn" data-t="saves">${tr('slots')}</button>` : ''}<button class="btn" data-t="settings">${tr('menu')}</button></div>${cloud.ready ? `<button class="btn" data-t="cloud">☁️ ${tr(cloud.on ? 'cl_name' : 'cl_offer')}${cloud.on ? `<small>${cloudLine()}</small>` : ''}</button>` : ''}</nav>
+      <p class="credits">${tr('credits')}${cloud.ready ? ` <a href="privacy.html" target="_blank" rel="noopener">${tr('privacy')}</a>` : ''}</p>`;
+  } else if (titleView === 'cloud') {
+    const q = cloud.questions[0], dis = cloud.busy ? ' disabled' : '';
+    const card = (h, k) => `<div class="save" style="--rc:${CLASSES[h.cls].color}"><canvas width="112" height="112" data-hero="${h.cls}"></canvas><div><small>${tr(k ? 'cl_there' : 'cl_here')}</small><b>${heroLine(h)}</b>${flames(h.acts)}<p>${played(h.time)}${h.last ? ' · ' + when(h.last) : ''}</p></div><div class="sbtn"><button class="btn go" data-t="clpick:${k}"${dis}>${tr('cl_keep')}</button></div></div>`;
+    t.innerHTML = q ? `${bg}${langs}<h2 class="choose">${tr('cl_two')}</h2><p class="warn">${tr(q.local.id === q.remote.id ? 'cl_two_same' : 'cl_two_full')}</p><div class="slots">${card(q.local, 0)}${card(q.remote, 1)}</div>`
+      : `${bg}${langs}<h2 class="choose">☁️ ${tr('cl_name')}</h2><div class="cinfo sets"><p>${tr('cl_text')}</p>${cloud.on ? `<p class="points">${cloud.who ? tr('cl_as', { s: esc(cloud.who) }) + '<br>' : ''}${cloudLine()}</p><button class="btn go wide" data-t="clsync"${dis}>${tr('cl_now')}</button><div class="row wrap"><button class="btn small" data-t="cloff"${dis}>${tr('cl_off')}</button><button class="btn small del" data-t="clerase"${dis}>${tr(sureDel === 'cloud' ? 'slot_sure' : 'cl_erase')}</button></div>` : `${cloud.problem ? `<p class="warn">${tr(cloud.problem === 'login' ? 'cl_closed' : 'cl_' + cloud.problem)}</p>` : ''}<button class="gbtn" data-t="clsync"${dis}>${G_LOGO}<span>${tr(cloud.busy ? 'cl_busy' : 'cl_google')}</span></button>`}<p class="hint"><a href="privacy.html" target="_blank" rel="noopener">${tr('privacy')}</a></p></div>${back}`;
   } else if (titleView === 'saves' || titleView === 'over') {
     const over = titleView === 'over';
     t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('slots')}</h2>${over ? `<p class="warn">${tr('slot_full')}</p>` : ''}<div class="slots">${heroes.map((h, i) => (h
@@ -380,10 +393,17 @@ function renderTitle() {
     t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}${back}`;
   }
 }
+let afterSync = null; // the hero to start with once the player has answered
+/** Starts a saved game. With the backup on, both copies are compared first, so nobody plays on with an old one. */
+function begin(id) {
+  const start = () => { const l = A.slots().heroes, i = l.findIndex((h) => h && h.id === id); if (i < 0) { titleView = 'main'; return renderTitle(); } $('title').hidden = true; $('hud').hidden = false; ui.dirty = true; cache.clear(); A.continueGame(i); };
+  if (!cloud.on || (cloud.synced && cloud.problem !== 'newer') || navigator.onLine === false) return start();
+  cloud.sync().then((ok) => { if (ok) return start(); afterSync = id; titleView = 'cloud'; renderTitle(); }).catch(() => { start(); ui.toast('☁️ ' + tr('cl_later')); });
+}
 function titleAct(a) {
   const [cmd, arg] = a.split(':'), { heroes, last } = A.slots();
   unlockAudio(); sfx('ui');
-  if (cmd !== 'del') sureDel = -1;
+  if (cmd !== 'del' && cmd !== 'clerase') sureDel = -1;
   const pickView = (i) => { pickSlot = i; pickCls = null; titleView = 'pick'; renderTitle(); };
   const go = () => { $('title').hidden = true; $('hud').hidden = false; ui.dirty = true; cache.clear(); };
   switch (cmd) {
@@ -396,8 +416,13 @@ function titleAct(a) {
     case 'fs': return fullscreen();
     case 'pick': pickCls = arg; renderTitle(); { const b = $('title').querySelector('.cinfo'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return;
     case 'del': if (sureDel !== +arg) { sureDel = +arg; return renderTitle(); } sureDel = -1; A.deleteSlot(+arg); if (!A.slots().heroes.some(Boolean)) titleView = 'main'; return renderTitle();
-    case 'continue': go(); return A.continueGame(last);
-    case 'load': go(); return A.continueGame(+arg);
+    case 'continue': return begin(heroes[last].id);
+    case 'load': return begin(heroes[+arg].id);
+    case 'cloud': titleView = 'cloud'; cloud.prepare().catch(() => {}); return renderTitle();
+    case 'clsync': cloud.sync().then((ok) => { if (!ok) { titleView = 'cloud'; renderTitle(); } }).catch(() => {}); return;
+    case 'clpick': cloud.answer(arg === '1').then((ok) => { if (ok && afterSync) { const id = afterSync; afterSync = null; begin(id); } else renderTitle(); }).catch(() => { afterSync = null; renderTitle(); }); return;
+    case 'cloff': return cloud.off();
+    case 'clerase': if (sureDel !== 'cloud') { sureDel = 'cloud'; return renderTitle(); } sureDel = -1; cloud.erase().catch(() => {}); return;
     case 'start': if (pickCls) { go(); A.newGame(pickCls, pickSlot); }
   }
 }

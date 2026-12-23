@@ -280,3 +280,8 @@ body.duo #buffs { top: calc(182px + env(safe-area-inset-top)); } body.duo #lootl
 .tabs.duo .tab:last-child.on { color: #8ac8ff; } .cards.mini { margin-top: 10px; } .cards.mini .ccard { width: 92px; } .cards.mini small { color: var(--gold); font-weight: 700; } .cards.mini + p { text-align: center; }
 /* the button a controller is on */
 body.pad .padsel { outline: 3px solid #ffe9a0; outline-offset: 3px; filter: brightness(1.25); }
+
+/* Google's own button, in the look Google asks for */
+.gbtn { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px auto 4px; min-height: 44px; padding: 0 18px; background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 22px; font: 500 15px/1 Roboto, Arial, sans-serif; }
+.gbtn:hover { background: #f4f6fb; } .gbtn[disabled] { opacity: 0.6; } .cinfo a, .credits a { color: var(--gold); }
+#bMenu.warn { box-shadow: 0 0 0 2px #ffb030, 0 0 12px #ffb030; }

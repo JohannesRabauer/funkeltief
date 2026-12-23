@@ -111,4 +111,29 @@ for (const p of town.props) if (p.kind === 'npc') ok(tr(p.x, p.y), 'npc reachabl
 for (const b of T.BUILDS) { ok(tr(b.x, b.y), 'building stands on free ground: ' + b.id); ok(!town.props.some((p) => Math.hypot(p.x - b.x, p.y - b.y) < 0.9), 'building blocks nobody: ' + b.id); }
 ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind === 'lantern'), 'town has a well and a lantern');
 
+{ // two copies of the saved games, on this device and in Google Drive
+  const { merge, choose } = await import('../src/merge.js');
+  const h = (id, last, lv = 1) => ({ id, last, level: lv }), side = (heroes, gone = {}) => ({ heroes: [0, 1, 2].map((i) => heroes[i] || null), gone }), ids = (m) => m.heroes.map((x) => (x ? x.id + x.last : '-')).join();
+  let m = merge(side([h('a', 5)]), side([])); ok(ids(m) === 'a5,-,-' && !m.ask.length, 'first backup keeps the local hero');
+  m = merge(side([]), side([null, h('a', 5)])); ok(ids(m) === '-,a5,-', 'a new device gets the hero in the same slot');
+  m = merge(side([h('a', 5)]), side([h('a', 9)]), { a: 5 }); ok(ids(m) === 'a9,-,-' && !m.ask.length, 'only the other device moved on');
+  m = merge(side([h('a', 9)]), side([h('a', 5)]), { a: 5 }); ok(ids(m) === 'a9,-,-' && !m.ask.length, 'only this device moved on');
+  m = merge(side([h('a', 9)]), side([h('a', 8)]), { a: 5 }); ok(m.ask.length === 1 && m.ask[0].slot === 0, 'both moved on: ask');
+  choose(m, m.ask[0], true, 20); ok(ids(m) === 'a20,-,-' && !m.ask.length && !m.gone.a, 'the chosen version is the newest');
+  m = merge(side([h('a', 5)]), side([h('b', 6)])); ok(ids(m) === 'a5,b6,-' && !m.ask.length, 'different heroes in one slot both survive');
+  m = merge(side([h('a', 5)], { b: 7 }), side([h('a', 5), h('b', 6)])); ok(ids(m) === 'a5,-,-' && m.gone.b === 7, 'a deleted hero stays deleted');
+  m = merge(side([h('a', 5)], { b: 7 }), side([h('a', 5), h('b', 9)])); ok(ids(m) === 'a5,b9,-', 'played after the deletion: comes back');
+  m = merge(side([h('a', 1), h('b', 2), h('c', 3)]), side([h('d', 4)])); ok(m.ask.length === 1 && ids(m) === 'a1,b2,c3', 'four heroes: ask');
+  choose(m, m.ask[0], true, 20); ok(ids(m) === 'd4,b2,c3' && m.gone.a === 20, 'the one left behind is marked as deleted');
+  m = merge(side([h('a', 1), h('b', 2), h('c', 3)]), side([h('d', 4), h('e', 5), h('f', 6)])); ok(m.ask.length === 3 && new Set(m.ask.map((q) => q.slot)).size === 3, 'six heroes: three questions');
+  // random histories: no hero may vanish without a question or a deletion
+  let seed = 1; const r = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let k = 0; k < 3000; k++) {
+    const mk = () => side([0, 1, 2].map(() => (r(3) ? h('abcdef'[r(6)], 1 + r(6)) : null)).filter((x, i, l) => !x || l.findIndex((y) => y && y.id === x.id) === i), r(3) ? {} : { ['abcdef'[r(6)]]: r(7) });
+    const l = mk(), q = mk(), x = merge(l, q, r(2) ? { a: r(6), b: r(6) } : {}), have = new Set(x.heroes.filter(Boolean).map((y) => y.id));
+    ok(have.size === x.heroes.filter(Boolean).length, 'no hero twice');
+    for (const y of [...l.heroes, ...q.heroes]) if (y) ok(have.has(y.id) || x.gone[y.id] >= y.last || x.ask.some((z) => z.remote.id === y.id), 'no hero lost silently');
+    for (const z of x.ask) ok(x.heroes[z.slot] && z.local && z.remote, 'every question is complete');
+  }
+}
 console.log(`OK – ${checks} checks passed`);
