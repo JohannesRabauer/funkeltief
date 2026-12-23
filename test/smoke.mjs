@@ -136,4 +136,9 @@ ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind ==
     for (const z of x.ask) ok(x.heroes[z.slot] && z.local && z.remote, 'every question is complete');
   }
 }
+{ // every text the guest screens ask for exists
+  const { tr } = await import('../src/i18n.js');
+  for (const k of ['home', 'wait', 'newer', 'same', 'busy', 'unsaved', 'pick', 'picked', 'new', 'other', 'up', 'down', 'own', 'here', 'd', 'mouse', 'rules']) ok(tr('gu_' + k) && tr('gu_' + k) !== 'gu_' + k, 'text gu_' + k);
+  for (const k of ['login', 'error', 'newer', 'popup', 'closed']) ok(tr('cl_' + k) !== 'cl_' + k && tr('cl_' + k), 'text cl_' + k);
+}
 console.log(`OK – ${checks} checks passed`);

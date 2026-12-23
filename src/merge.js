@@ -1,6 +1,6 @@
 // Funkeltief – brings two copies of the saved games together: the one on this device and the one in Google Drive.
 // Rule: nothing is ever thrown away silently. Where only one side has moved on, that side wins; otherwise the player is asked.
-const SLOTS = 3;
+export const SLOTS = 3;
 const byId = (list) => new Map((list || []).map((h, slot) => [h && h.id, { h, slot }]).filter(([id]) => id));
 
 /**

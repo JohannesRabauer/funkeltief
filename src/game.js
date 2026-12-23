@@ -15,7 +15,7 @@ import * as STORY from './story.js';
 import { tr, L, setLang, getLang } from './i18n.js';
 import { ui, initUI } from './ui.js';
 import { readPads, BTN } from './pads.js';
-import { cloud } from './cloud.js';
+import { cloud, guest } from './cloud.js';
 
 const KEY = 'funkeltief-save-v1';
 const TAU = Math.PI * 2;
@@ -35,6 +35,11 @@ export let P = null; // the hero the code is acting for right now; outside of as
 let lead = null, mate = null;
 const SHARED = ['gold', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time'];
 const MATE_KEYS = ['cls', 'level', 'xp', 'potions', 'ranks', 'points', 'equip', 'inv', 'picks', 'pas'];
+// A guest is a second player with a hero from their own account: own gold, and nothing about their own story changes while they help out here.
+const GUEST_KEYS = [...MATE_KEYS, 'gold'];
+function guestRecord() { const h = { ...mate.home }; for (const k of GUEST_KEYS) h[k] = mate[k]; h.time = (mate.home.time || 0) + (lead.time || 0) - mate.t0; h.last = Date.now(); return JSON.parse(JSON.stringify(h)); }
+/** Gold that is found or earned: two purses are both filled, a shared one once. */
+function earn(n) { P.gold += n; if (mate && mate.guest) other(P).gold += n; }
 export const heroes = () => (mate ? [lead, mate] : lead ? [lead] : []);
 /** Runs fn with P pointing at hero h. */
 export function as(h, fn) { const was = P; P = h; try { return fn(); } finally { if (G.mode === 'play') P = was; } }
@@ -76,7 +81,7 @@ export function deleteSlot(i) { const d = loadRaw(), h = d.heroes[i]; if (h && h
 export function save() {
   const data = Object.assign(loadRaw(), { v: 2, lang: getLang(), settings: G.settings });
   if (lead) {
-    if (mate) { const m = {}; for (const k of MATE_KEYS) m[k] = mate[k]; (lead.mates || (lead.mates = {}))[mate.cls] = m; lead.mateCls = mate.cls; }
+    if (mate && mate.guest) guest.put(guestRecord()); else if (mate) { const m = {}; for (const k of MATE_KEYS) m[k] = mate[k]; (lead.mates || (lead.mates = {}))[mate.cls] = m; lead.mateCls = mate.cls; }
     lead.last = Date.now(); const h = (data.heroes[slot] = {}); for (const k of HERO_KEYS) h[k] = lead[k]; data.slot = slot;
   }
   store(data); cloud.touch();
@@ -104,7 +109,15 @@ export function recalc() {
   P.maxHp = Math.round((c.hp + 14 * (P.level - 1) + s.hp) * (1 + (pvv.hp || 0)));
   P.maxRes = c.res + (pvv.res || 0);
   P.dmg = c.dmg * (1 + 0.08 * (P.level - 1)) * (1 + s.dmg / 100) * (1 + (pvv.dmg || 0));
+  if (P.guest) matchLead(c, s);
   P.hp = Math.min(P.hp, P.maxHp);
+  if (P === lead && mate && mate.guest) as(mate, () => { const k = P.hp / P.maxHp; recalc(); if (!P.dead) P.hp = Math.max(1, Math.round(P.maxHp * k)); });
+}
+/** A guest fights about as strongly as the first player, whatever level they come with, so both have something to do. */
+function matchLead(c, s) {
+  const l = CLASSES[lead.cls], d = P.dmg, h = P.maxHp, wd = c.dmg * (lead.dmg / l.dmg), wh = c.hp + Math.max(0, lead.maxHp - l.hp);
+  P.dmg = clamp(d, wd * 0.85, wd * 1.2); P.maxHp = Math.round(clamp(h, wh * 0.85, wh * 1.2)); s.armor = Math.round(clamp(s.armor, lead.s.armor * 0.8, lead.s.armor * 1.5 + 25));
+  P.adj = P.dmg > d * 1.02 ? 1 : P.dmg < d * 0.98 ? -1 : 0;
 }
 
 // ------------------------------------------------------------------ start / travel
@@ -117,41 +130,45 @@ export function newGame(cls, i = 0) {
   save();
   ui.story(TALES.INTRO, () => { ui.fade(); ui.banner(tr('town'), tr('town_sub')); });
 }
+/** Brings heroes from older versions up to date. */
+function migrate(h) {
+  if (!h.sv) { // saves from the 15-floor campaign: move floors and pages to where they are now
+    const f = h.maxFloor || 0, a = Math.floor((f - 1) / 3);
+    h.maxFloor = f < 1 ? 0 : f > 15 ? f + 10 : a * 5 + ((f - 1) % 3 === 2 ? 5 : ((f - 1) % 3) + 1);
+    h.pages = (h.pages || []).map((i) => (i >= 12 ? 20 + (i - 12) * 2 : Math.floor(i / 3) * 5 + (i % 3 === 2 ? 4 : i % 3)));
+    h.sv = 2;
+  }
+  if (h.sv === 2) { // saves from the 25-floor campaign: the pages keep their numbers, the floors move
+    const f = h.maxFloor || 0;
+    h.maxFloor = f < 1 ? 0 : f > 25 ? f + 10 : Math.floor((f - 1) / 5) * 7 + [1, 2, 4, 6, 7][(f - 1) % 5];
+    h.sv = 3;
+  }
+  if (h.sv === 3) { // saves from the 35-floor campaign: two floors of open country now come before every depth
+    const f = h.maxFloor || 0;
+    h.maxFloor = f < 1 ? 0 : f > 35 ? f + 10 : Math.floor((f - 1) / 7) * 9 + ((f - 1) % 7) + 3;
+    h.sv = 4;
+  }
+  return h;
+}
 export function continueGame(i = 0) {
   slot = i;
-  const d = { hero: loadRaw().heroes[i] };
-  if (!d.hero.sv) { // saves from the 15-floor campaign: move floors and pages to where they are now
-    const f = d.hero.maxFloor || 0, a = Math.floor((f - 1) / 3);
-    d.hero.maxFloor = f < 1 ? 0 : f > 15 ? f + 10 : a * 5 + ((f - 1) % 3 === 2 ? 5 : ((f - 1) % 3) + 1);
-    d.hero.pages = (d.hero.pages || []).map((i) => (i >= 12 ? 20 + (i - 12) * 2 : Math.floor(i / 3) * 5 + (i % 3 === 2 ? 4 : i % 3)));
-    d.hero.sv = 2;
-  }
-  if (d.hero.sv === 2) { // saves from the 25-floor campaign: the pages keep their numbers, the floors move
-    const f = d.hero.maxFloor || 0;
-    d.hero.maxFloor = f < 1 ? 0 : f > 25 ? f + 10 : Math.floor((f - 1) / 5) * 7 + [1, 2, 4, 6, 7][(f - 1) % 5];
-    d.hero.sv = 3;
-  }
-  if (d.hero.sv === 3) { // saves from the 35-floor campaign: two floors of open country now come before every depth
-    const f = d.hero.maxFloor || 0;
-    d.hero.maxFloor = f < 1 ? 0 : f > 35 ? f + 10 : Math.floor((f - 1) / 7) * 9 + ((f - 1) % 7) + 3;
-    d.hero.sv = 4;
-  }
-  mate = null; lead = P = runtime(Object.assign(newHero('knight'), d.hero));
+  mate = null; lead = P = runtime(Object.assign(newHero('knight'), migrate(loadRaw().heroes[i])));
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
   enterTown();
 }
-export function toTitle() { save(); cloud.push().catch(() => {}); G.mode = 'title'; P = lead = mate = null; mateDev = null; document.body.classList.remove('duo'); ui.showTitle(); }
+export function toTitle() { save(); cloud.push().catch(() => {}); guest.end(); G.mode = 'title'; P = lead = mate = null; mateDev = null; document.body.classList.remove('duo'); ui.showTitle(); }
 
 /** The second player steps in: with the hero of that class they played before, or a new one at the same level. */
-export function join(cls, device) {
+export function join(cls, device, own) {
   if (mate || !lead) return;
-  const old = (lead.mates || {})[cls];
+  const old = own || (lead.mates || {})[cls];
   mate = runtime(Object.assign(newHero(cls), old || {})); mateDev = device;
-  for (const k of SHARED) Object.defineProperty(mate, k, { configurable: true, enumerable: true, get: () => lead[k], set: (v) => { lead[k] = v; } });
+  if (own) { mate.guest = true; mate.home = JSON.parse(JSON.stringify(own)); mate.t0 = lead.time || 0; }
+  for (const k of SHARED) if (!own || k !== 'gold') Object.defineProperty(mate, k, { configurable: true, enumerable: true, get: () => lead[k], set: (v) => { lead[k] = v; } });
   mate.aim = device === 'kb' ? 'kb' : 'pad'; if (device === 'kb') lead.aim = 'pad';
   as(mate, () => {
-    while (P.level < lead.level) { P.level++; P.points++; }
+    if (!own) while (P.level < lead.level) { P.level++; P.points++; }
     CLASSES[cls].skills.forEach((s, i) => { if (!P.ranks[i] && P.level >= s.unlock) P.ranks[i] = 1; });
     if (!old && lead.maxFloor > 1) for (const slot of ['weapon', 'hat', 'armor', 'charm']) P.equip[slot] = rollItem(rnd, Math.round(tierOf(lead.maxFloor)), cls, { slot, minRar: 1 });
     recalc(); P.hp = P.maxHp; P.res = P.maxRes; beside(P, lead);
@@ -159,13 +176,20 @@ export function join(cls, device) {
   });
   document.body.classList.add('duo'); ui.dirty = true; sfx('level'); ui.banner(L(CLASSES[cls].name), tr('p2_joined')); save();
 }
+/** The second player brings a hero of their own: one from their account, or a new one of class cls. */
+export function joinGuest(h, cls, device) {
+  if (mate || !lead || !guest.in || (h && (!CLASSES[h.cls] || h.id === lead.id))) return sfx('no');
+  const own = h ? migrate(JSON.parse(JSON.stringify(h))) : newHero(cls);
+  guest.take(own); join(own.cls, device, own); guest.push();
+}
 export function leave() {
   if (!mate) return;
-  save(); G.minions = G.minions.filter((m) => m.own !== mate); burst(mate.x, mate.y, '#9be8ff', 14);
+  save(); const home = mate.guest; if (home) guest.end().then((why) => ui.toast('☁️ ' + tr(why ? 'gu_' + why : 'gu_home')));
+  G.minions = G.minions.filter((m) => m.own !== mate); burst(mate.x, mate.y, '#9be8ff', 14);
   for (const o of [...G.shots, ...G.zones, ...G.sched]) if (o.own === mate) o.own = lead;
   mate = null; mateDev = null; document.body.classList.remove('duo');
   if (lead.dead) standUp(lead, 0.4);
-  ui.dirty = true; ui.toast(tr('p2_left'));
+  ui.dirty = true; if (!home) ui.toast(tr('p2_left'));
 }
 /** Both players trade their input devices. */
 export function swapControls() {
@@ -744,7 +768,7 @@ function bossDown(e) {
   G.shots = G.shots.filter((s) => s.side !== 'e'); G.warns = [];
   const a = actOfFloor(G.floor);
   if (storyBoss()) {
-    for (const h of heroes()) h.points++; ui.dirty = true;
+    for (const h of heroes()) if (!h.guest) h.points++; ui.dirty = true; // a guest earns this one in their own story
     G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(STORY.BOSS_POST[e.type], () => { G.props.push({ kind: 'light', x: e.x, y: e.y, color: ACTS[a].light, act: a }); ring(e.x, e.y, 3, ACTS[a].light, 0.8); }) });
   } else {
     G.props.push({ kind: 'stairs', x: Math.floor(e.x) + 0.5, y: Math.floor(e.y) + 0.5 });
@@ -1032,7 +1056,7 @@ export function qClaim(id) {
   const d = qdef(id); if (!d || !(P.q[id] >= d.n)) return;
   delete P.q[id]; const r = d.rew;
   if (id === P.bid) { P.bid = null; P.bounties++; } else P.qd.push(id);
-  P.gold += r.gold; for (const h of heroes()) { if (r.point) h.points += r.point; if (r.potions) h.potions = Math.max(h.potions, r.potions); }
+  earn(r.gold); for (const h of heroes()) { if (r.point && !h.guest) h.points += r.point; if (r.potions) h.potions = Math.max(h.potions, r.potions); }
   if (r.item) { const it = rollItem(rnd, Math.round(tierOf(Math.max(1, P.maxFloor))), P.cls, { minRar: r.item, luck: 0.5 }); P.inv.push(it); ui.loot(it); }
   gainXp(20 * xpScale(Math.max(1, P.maxFloor)) * 3); sfx('win'); ui.dirty = true; save();
   return d;
@@ -1163,7 +1187,7 @@ function pickup(p, dt) {
     const magnet = p.kind === 'gold' || (p.kind === 'heart' && P.hp < P.maxHp) || (p.kind === 'potion' && P.potions < POTION_MAX);
     if (magnet && d < 2.6) { p.x += ((P.x - p.x) / d) * 9 * dt; p.y += ((P.y - p.y) / d) * 9 * dt; }
     if (d > 0.6 || P.dead) return;
-    if (p.kind === 'gold') { P.gold += p.val; sfx('gold'); text(P.x, P.y, '+' + p.val, '#ffd84d'); p.got = 1; }
+    if (p.kind === 'gold') { earn(p.val); sfx('gold'); text(P.x, P.y, '+' + p.val, '#ffd84d'); p.got = 1; }
     else if (p.kind === 'heart') { if (P.hp < P.maxHp) { heal(P.maxHp * 0.2); sfx('potion'); p.got = 1; } }
     else if (p.kind === 'potion') { if (P.potions < POTION_MAX) { P.potions++; sfx('potion'); p.got = 1; ui.toast('🧪 ' + tr('gotpotion')); } }
     else if (p.kind === 'item') {
@@ -1720,7 +1744,7 @@ export function boot() {
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pick, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellCommon, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  initUI({ slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pick, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellCommon, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
   const mouseUsed = () => { document.body.classList.remove('pad'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {
@@ -1773,13 +1797,13 @@ export function boot() {
     if (e.button === 2) mouse.r = false; else mouse.l = false;
   };
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && P) { save(); cloud.push().catch(() => {}); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && P) { save(); cloud.push().catch(() => {}); guest.push(); } });
   // developer hook for testing: open the page with ?debug
-  if (location.search.includes('debug')) window.FT = { cloud, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
+  if (location.search.includes('debug')) window.FT = { cloud, guest, joinGuest, save, toTitle, recalc, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
   cloud.init({
     read: () => { const x = loadRaw(); return { heroes: x.heroes, gone: x.gone || {} }; },
     write: (x) => store(Object.assign(loadRaw(), { heroes: x.heroes, gone: x.gone })),
-    playing: () => G.mode === 'play', changed: () => ui.cloudChanged(), warn: (p) => { if (G.mode === 'play') ui.toast('☁️ ' + tr('cl_' + p)); },
+    playing: () => G.mode === 'play', changed: () => ui.cloudChanged(), warn: (p, second) => { if (G.mode === 'play') ui.toast('☁️ ' + (second ? tr('p2') + ': ' + tr(p === 'newer' ? 'gu_newer' : 'cl_' + p) : tr('cl_' + p))); },
   });
   ui.showTitle();
   requestAnimationFrame(frame);

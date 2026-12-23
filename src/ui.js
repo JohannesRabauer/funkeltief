@@ -10,13 +10,13 @@ import { mini } from './mini.js';
 import { BUILDS } from './tales.js';
 import { paintScene } from './scenes.js';
 import { BTN, BTN_NAME } from './pads.js';
-import { cloud } from './cloud.js';
+import { cloud, guest } from './cloud.js';
 
 let A;
 const pic = (it, c = 'pic') => `<img class="${c}" src="${itemIcon(it)}" alt="">`, slotPic = (s, cls) => pic({ slot: s, base: 0, rar: 0, cls }, 'pic inl');
 const $ = (id) => document.getElementById(id);
 let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 'pages', shopGot = null, pickCls = null, titleView = 'main', pickSlot = 0, sureDel = -1, sceneT = 0, typed = 0;
-let who = false, joinCls = null, joinDev = null; // whose bag is open, and what the second player has chosen
+let who = false, joinCls = null, joinDev = null, joinOwn = false, joinHero = null; // whose bag is open, and what the second player has chosen
 let claimed = null, toastT = 0, frameN = 0, animT = 0;
 const cache = new Map();
 function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
@@ -38,13 +38,13 @@ export const ui = {
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
   asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name, second, dev) { who = second ?? A.isMate(); if (name === 'join') { joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name, second, dev) { who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
   escape() { if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu'); },
   advance() { if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
   showTitle() { mini.close(); titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
   hud, minimap,
-  cloudChanged() { if (!$('title').hidden && ['main', 'cloud'].includes(titleView)) renderTitle(); if (panel === 'menu') render(); $('bMenu').classList.toggle('warn', cloud.on && !!cloud.problem); },
+  cloudChanged() { if (!$('title').hidden && ['main', 'cloud'].includes(titleView)) renderTitle(); if (panel === 'menu' || panel === 'join') render(); $('bMenu').classList.toggle('warn', (cloud.on && !!cloud.problem) || (guest.in && !!guest.problem)); },
   padsChanged() { if (panel === 'join' || panel === 'menu') { joinDev = null; render(); } ui.dirty = true; },
   /** One frame of controller input while a menu, a dialog or the title screen is open. */
   pad(p) {
@@ -162,7 +162,7 @@ function hud2(G, M) {
     const k = 'sk2' + (!r ? ' locked' : M.res < s.cost ? ' poor' : ''); if (cache.get('s2' + i) !== k) { cache.set('s2' + i, k); sk[i].className = k; }
   }
   if (frameN % 20 && !ui.dirty) return;
-  $('lvl2').textContent = tr('p2') + ' · ' + tr('level', { n: M.level }) + (M.points ? ' ✨' : ''); $('pot2').textContent = '🧪 ' + M.potions;
+  $('lvl2').textContent = tr('p2') + ' · ' + tr('level', { n: M.level }) + (M.points ? ' ✨' : ''); $('pot2').textContent = '🧪 ' + M.potions + (M.guest ? ' · 🪙 ' + M.gold : '');
   drawPortrait($('face2'), 'hero', M.cls, 0, M.equip);
   sk.forEach((b, i) => { b.children[0].textContent = c.skills[i].icon; b.children[2].textContent = A.mateDev() === 'kb' ? i + 1 : BTN_NAME[i]; });
 }
@@ -224,9 +224,16 @@ const PANELS = {
   join(P) {
     const dev = A.devices(), mates = P.mates || {}; if (!dev.some((d) => d.id === joinDev)) joinDev = dev.length ? dev.filter((d) => d.id !== 'kb').pop().id : null;
     const first = dev.filter((d) => d.id !== joinDev);
-    return ['🎮 ' + tr('duo'), `<p class="hint">${tr('duo_d')}</p>${dev.length ? `<h3 class="treeh">${tr('duo_dev')}</h3><div class="row wrap">${dev.map((d) => `<button class="btn${d.id === joinDev ? ' go' : ''}" data-act="jdev:${d.id}">${devName(d)}</button>`).join('')}</div><p class="hint">${tr('duo_rest', { d: first.length ? first.map(devName).join(', ') : '–' })}</p>` : `<p class="warn">🎮 ${tr('duo_nopad')}</p>`}
-      <h3 class="treeh">${tr('duo_cls')}</h3><div class="cards mini">${CLASS_ORDER.map((c) => `<button class="ccard${joinCls === c ? ' on' : ''}" data-act="jcls:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b>${mates[c] ? `<small>${tr('level', { n: Math.max(P.level, mates[c].level) })}</small>` : ''}</button>`).join('')}</div>
-      ${joinCls ? `<p class="points">${CLASSES[joinCls].icon} ${L(CLASSES[joinCls].blurb)}</p>` : ''}<button class="btn go wide" data-act="join"${joinCls && joinDev != null ? '' : ' disabled'}>${tr('duo_go')}</button>`];
+    const tabs = cloud.ready ? `<div class="tabs">${[0, 1].map((i) => `<button class="tab${!!i === joinOwn ? ' on' : ''}" data-act="jtab:${i}">${tr(i ? 'gu_own' : 'gu_here')}</button>`).join('')}</div>` : '', own = joinOwn && cloud.ready;
+    const devs = dev.length ? `<h3 class="treeh">${tr('duo_dev')}</h3><div class="row wrap">${dev.map((d) => `<button class="btn${d.id === joinDev ? ' go' : ''}" data-act="jdev:${d.id}">${devName(d)}</button>`).join('')}</div><p class="hint">${tr('duo_rest', { d: first.length ? first.map(devName).join(', ') : '–' })}</p>` : `<p class="warn">🎮 ${tr('duo_nopad')}</p>`;
+    const classes = (lvl) => `<div class="cards mini">${CLASS_ORDER.map((c) => `<button class="ccard${joinCls === c ? ' on' : ''}" data-act="jcls:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b>${lvl && mates[c] ? `<small>${tr('level', { n: Math.max(P.level, mates[c].level) })}</small>` : ''}</button>`).join('')}</div>${joinCls ? `<p class="points">${CLASSES[joinCls].icon} ${L(CLASSES[joinCls].blurb)}</p>` : ''}`;
+    const go = (ok) => `<button class="btn go wide" data-act="join"${ok && joinDev != null ? '' : ' disabled'}>${tr('duo_go')}</button>`;
+    if (!own) return ['🎮 ' + tr('duo'), `${tabs}<p class="hint">${tr('duo_d')}</p>${devs}<h3 class="treeh">${tr('duo_cls')}</h3>${classes(true)}${go(joinCls)}`];
+    const note = guest.problem ? `<p class="warn">${tr({ same: 'gu_same', closed: 'cl_closed', newer: 'gu_newer' }[guest.problem] || 'cl_' + guest.problem)}</p>` : '', dis = guest.busy ? ' disabled' : '';
+    if (!guest.in) return ['🎮 ' + tr('duo'), `${tabs}<p class="hint">${tr('gu_d')}</p>${note}<button class="gbtn" data-act="glogin"${dis}>${G_LOGO}<span>${tr(guest.busy ? 'cl_busy' : 'cl_google')}</span></button><p class="hint">${tr('gu_mouse')} <a href="privacy.html" target="_blank" rel="noopener">${tr('privacy')}</a></p>`];
+    const list = guest.heroes().filter((x) => CLASSES[x.h.cls]);
+    const rows = list.map(({ h, here }, i) => { const same = h.id === P.id; return `<div class="save${joinHero === i ? ' on' : ''}" style="--rc:${CLASSES[h.cls].color}"><canvas width="112" height="112" data-hero="${h.cls}"></canvas><div><b>${heroLine(h)}</b><p>${played(h.time)}${h.last ? ' · ' + when(h.last) : ''}</p>${here ? `<small>${tr('gu_unsaved')}</small>` : same ? `<small>${tr('gu_busy')}</small>` : ''}</div><div class="sbtn"><button class="btn${joinHero === i ? ' go' : ''}" data-act="gpick:${i}"${same ? ' disabled' : ''}>${tr(joinHero === i ? 'gu_picked' : 'gu_pick')}</button></div></div>`; }).join('');
+    return ['🎮 ' + tr('duo'), `${tabs}<div class="setrow"><span>${tr('cl_as', { s: esc(guest.who) })}</span><button class="btn small" data-act="glogin"${dis}>${tr('gu_other')}</button></div>${note}<h3 class="treeh">${tr('duo_cls')}</h3><div class="slots">${rows}</div>${guest.room ? `<button class="btn wide${joinHero === 'new' ? ' go' : ''}" data-act="gpick:new">➕ ${tr('gu_new')}</button>${joinHero === 'new' ? classes(false) : ''}` : ''}${devs}<p class="hint">${tr('gu_rules')}</p>${go(joinHero === 'new' ? joinCls : joinHero != null)}`];
   },
   board(P) {
     const l = A.boardList(), got = claimed ? `<div class="page"><b>${claimed.icon} ${L(claimed.title)}</b><p>${L(claimed.done)}</p></div>` : '';
@@ -246,7 +253,8 @@ const PANELS = {
     let grid = P.inv.map((it) => itemCell(it, P)).join('');
     for (let i = P.inv.length; i < 24; i++) grid += '<span class="it none"></span>';
     const stats = `<div class="stats"><span>❤️ ${P.maxHp}</span><span>⚔️ ${Math.round(P.dmg)}</span><span>🛡️ ${P.s.armor}</span><span>🎯 ${Math.round(P.s.crit)}%</span><span>🪙 ${P.gold}</span></div>`;
-    return [tr('bag'), `${whoTabs()}<div class="eq">${eq}</div>${stats}<div class="grid">${grid}</div>${detail(P)}${P.inv.some((q) => q.rar === 0) ? `<button class="btn wide" data-act="sellcommon">${tr('sell_common')}</button>` : ''}`];
+    const adj = P.guest && P.adj ? `<p class="hint">${tr(P.adj > 0 ? 'gu_up' : 'gu_down')}</p>` : '';
+    return [tr('bag'), `${whoTabs()}<div class="eq">${eq}</div>${stats}${adj}<div class="grid">${grid}</div>${detail(P)}${P.inv.some((q) => q.rar === 0) ? `<button class="btn wide" data-act="sellcommon">${tr('sell_common')}</button>` : ''}`];
   },
   skills(P) {
     const c = CLASSES[P.cls];
@@ -282,7 +290,8 @@ const PANELS = {
     const M = A.getMate(), mine = M && A.devices().find((d) => d.id === A.mateDev());
     const duo = M ? `<div class="setrow"><span>${tr('p2')}: ${L(CLASSES[M.cls].name)}<small class="sub"> ${mine ? devName(mine) : ''}</small></span><span><button class="btn" data-act="swapdev">⇄ ${tr('swapdev')}</button> <button class="btn" data-act="leave">${tr('p2_leave')}</button></span></div>` : A.G.touch ? '' : `<div class="setrow"><span>🎮 ${tr('duo')}</span><button class="btn go" data-act="opjoin">${tr('p2_add')}</button></div>`;
     const cl = cloud.on ? `<div class="setrow"><span>☁️ ${tr('cl_name')}<small class="sub"> ${cloudLine()}</small></span><button class="btn${cloud.problem ? ' go' : ''}" data-act="cloud"${cloud.busy ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
-    return [tr('menu'), `${duo}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${tog('sound')}${tog('music')}${tog('shake')}
+    const gu = M && M.guest ? `<div class="setrow"><span>☁️ ${tr('p2')}: ${esc(guest.who)}<small class="sub"> ${guest.problem ? tr(guest.problem === 'newer' ? 'gu_newer' : 'cl_' + guest.problem) : guest.saved ? tr('cl_last', { t: when(guest.saved) }) : ''}</small></span><button class="btn${guest.problem ? ' go' : ''}" data-act="guest"${guest.problem === 'newer' ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
+    return [tr('menu'), `${duo}${gu}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${tog('sound')}${tog('music')}${tog('shake')}
       <div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-act="fs">⛶</button></div><button class="btn wide" data-act="title">${tr('totitle')}</button><p class="hint">${tr('credits')}</p>`];
   },
   home() { return ['🏠 ' + tr('home'), `<p>${tr('home_q')}</p><div class="row"><button class="btn go" data-act="home">${tr('yes')}</button><button class="btn" data-act="close">${tr('no')}</button></div>`]; },
@@ -324,7 +333,12 @@ function act1(a) {
     case 'opjoin': return ui.open('join');
     case 'jdev': joinDev = arg === 'kb' ? 'kb' : +arg; sfx('ui'); break;
     case 'jcls': joinCls = arg; sfx('ui'); break;
-    case 'join': if (joinCls && joinDev != null) { const c = joinCls, d = joinDev; ui.close(); A.join(c, d); } return;
+    case 'jtab': joinOwn = arg === '1'; joinHero = null; if (joinOwn) cloud.prepare().catch(() => {}); sfx('ui'); break;
+    case 'glogin': joinHero = null; guest.login(); return;
+    case 'gpick': joinHero = arg === 'new' ? 'new' : +arg; sfx('ui'); break;
+    case 'guest': A.save(); guest.renew().then((ok) => { if (ok) ui.toast('☁️ ' + tr('p2') + ': ' + tr('cl_done')); }); return;
+    case 'join': if (joinOwn && cloud.ready) { const x = joinHero === 'new' ? null : guest.heroes().filter((q) => CLASSES[q.h.cls])[joinHero], c = joinCls, d = joinDev; if (d == null || (!x && !(joinHero === 'new' && c))) return; ui.close(); A.joinGuest(x && x.h, c, d); return; }
+      if (joinCls && joinDev != null) { const c = joinCls, d = joinDev; ui.close(); A.join(c, d); } return;
     case 'swapdev': A.swapControls(); sfx('ui'); break;
     case 'leave': A.leave(); break;
     case 'cloud': A.save(); (cloud.live && cloud.synced ? cloud.push() : cloud.renew()).then((ok) => { if (ok) ui.toast('☁️ ' + tr('cl_done')); }).catch(() => {}); return;

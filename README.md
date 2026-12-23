@@ -142,7 +142,7 @@ runs the checks for texts, data and dungeon generation.
 | `src/audio.js` | sound effects and music |
 | `tools/bot.js` | a playtest bot that plays the story by itself (open the game with `?debug`) |
 | `tools/pathtest.js`, `tools/deathtest.js` | measure on real floors whether anybody gets stuck, and whether anybody still hunts the hero after a death (also with `?debug`) |
-- `tools/fakegoogle.js`: a pretend Google Drive for testing the backup without an account
+- `tools/fakegoogle.js`: a pretend Google Drive with several accounts, for testing the backup and the guest hero of player 2
 - `tools/duotest.js`: two players at once, the second one by a pretend controller (`tools/pads.js`): `await duoTest({ cls: 'rogue', floors: [1, 9, 20] })`
 | `tools/gallery.js` | a dressing room: every hero with every piece of equipment side by side (also with `?debug`) |
 
