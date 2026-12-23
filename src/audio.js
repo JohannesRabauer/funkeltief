@@ -52,7 +52,10 @@ export function sfx(name) {
     case 'ui': noise(0.03, 3000, 0.1, 'highpass'); tone(240, 0.05, 'square', 0.05, 0.7); break;
     case 'no': tone(110, 0.12, 'square', 0.09, 0.8); break;
     case 'chest': noise(0.2, 300, 0.2, 'lowpass', 3); tone(330, 0.12, 'triangle', 0.16, 1, 0.1); tone(495, 0.3, 'triangle', 0.16, 1, 0.2); break;
-    case 'level': [220, 277, 330, 440].forEach((f, i) => { tone(f, 0.5, 'sawtooth', 0.09, 1, i * 0.09); tone(f * 2, 0.5, 'triangle', 0.12, 1, i * 0.09); }); noise(0.6, 5000, 0.06, 'highpass', 1, 0.3); break;
+    case 'level': // a deep hit, a roar of fire rising, then a held power chord with a bright ring on top
+      tone(70, 0.9, 'sine', 0.5, 0.45); noise(0.35, 300, 0.4, 'lowpass', 0.3); noise(1.1, 250, 0.22, 'bandpass', 14, 0.05);
+      [110, 165, 220, 277, 330].forEach((f, i) => { tone(f, 1.5, 'sawtooth', 0.07, 1, 0.22 + i * 0.05); tone(f * 2, 1.5, 'triangle', 0.1, 1, 0.22 + i * 0.05); });
+      tone(880, 1.2, 'sine', 0.14, 1, 0.5); tone(1320, 1.4, 'sine', 0.1, 1, 0.62); tone(1760, 1.6, 'sine', 0.07, 1, 0.74); noise(0.9, 6000, 0.07, 'highpass', 1, 0.5); break;
     case 'boss': tone(55, 1.2, 'sawtooth', 0.3, 0.7); tone(58, 1.2, 'sawtooth', 0.25, 0.7); noise(1, 200, 0.3, 'lowpass', 0.5); break;
     case 'win': [220, 330, 440, 554, 660].forEach((f, i) => { tone(f, 0.7, 'triangle', 0.18, 1, i * 0.14); tone(f / 2, 0.7, 'sawtooth', 0.06, 1, i * 0.14); }); break;
     case 'sleep': tone(110, 1.4, 'sawtooth', 0.24, 0.4); tone(82, 1.6, 'sine', 0.3, 0.5, 0.1); noise(1.2, 400, 0.25, 'lowpass', 0.2); break; // death

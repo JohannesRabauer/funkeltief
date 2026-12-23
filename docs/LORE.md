@@ -78,7 +78,7 @@ Unter der Feste geht es weiter hinab in den **Abgrund**, und niemand weiß, wie 
 | Glut | die Kraft für Fähigkeiten |
 | Heiltrank | heilt die Hälfte des Lebens, bei Krimm zu kaufen |
 | Trotz ×n | Bonus nach jedem Tod auf einer Ebene: mehr Schaden, weniger erlittener Schaden |
-| Verlorene Seiten | fünfzehn Fundstücke, eines je Ebene: Aushänge, Schichtbücher, Wolframs Wachbuch |
+| Verlorene Seiten | fünfundzwanzig Fundstücke, eines je Ebene: Aushänge, Schichtbücher, Wolframs Wachbuch |
 | Schrein der Wacht | kurzer Segen: Schaden, Tempo oder Heilung |
 
 ---
@@ -155,5 +155,5 @@ Below the keep the way leads further down into the **Abyss**, and nobody knows h
 | Ember | the resource that powers skills |
 | Healing potion | heals half your health, sold by Krimm |
 | Defiance ×n | bonus after each death on a floor: more damage dealt, less damage taken |
-| Lost pages | fifteen collectibles, one per floor: notices, shift logs, Wolfram's watch book |
+| Lost pages | twenty-five collectibles, one per floor: notices, shift logs, Wolfram's watch book |
 | Shrine of the Watch | a short blessing: damage, speed or healing |

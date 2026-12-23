@@ -1,5 +1,5 @@
 // Funkeltief – procedural dungeon generation (pure, testable in Node).
-import { ACTS, actOfFloor, isBossFloor, CAMPAIGN_FLOORS } from './data.js';
+import { ACTS, actOfFloor, isBossFloor, CAMPAIGN_FLOORS, FLOORS_PER_ACT, tierOf } from './data.js';
 
 export function rng32(seed) {
   let a = seed >>> 0;
@@ -17,14 +17,14 @@ export function generate(floor, seed) {
   const rnd = rng32(seed);
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   const boss = isBossFloor(floor);
-  const W = boss ? 40 : 46, H = W;
+  const W = boss ? 42 : 52, H = W;
   const tiles = new Uint8Array(W * H);
   const rooms = [];
   const overlaps = (r) => rooms.some((o) => r.x < o.x + o.w + 2 && o.x < r.x + r.w + 2 && r.y < o.y + o.h + 2 && o.y < r.y + r.h + 2);
   const add = (r) => { r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; rooms.push(r); for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) tiles[y * W + x] = 1; };
 
   if (boss) add({ x: ri(3, W - 17), y: ri(3, H - 17), w: 13, h: 13, arena: true });
-  const want = boss ? 5 : 8 + Math.min(3, Math.floor(floor / 4));
+  const want = boss ? 6 : 10 + Math.min(3, Math.floor(tierOf(floor) / 4));
   for (let i = 0; i < 400 && rooms.length < want; i++) {
     const w = ri(5, 9), h = ri(5, 9);
     const r = { x: ri(2, W - w - 3), y: ri(2, H - h - 3), w, h };
@@ -87,8 +87,9 @@ export function generate(floor, seed) {
 
   // populate
   const act = ACTS[actOfFloor(floor)];
-  const fInAct = (floor - 1) % 3;
-  const roster = fInAct === 0 && floor <= CAMPAIGN_FLOORS ? act.mobs.slice(0, 3) : act.mobs;
+  const fInAct = (floor - 1) % FLOORS_PER_ACT;
+  // each floor of an act brings one more kind of creature
+  const roster = floor <= CAMPAIGN_FLOORS ? act.mobs.slice(0, 3 + fInAct) : act.mobs;
   const spawns = [], props = [];
   const used = new Set();
   const spot = (r, margin = 1) => {
@@ -102,7 +103,7 @@ export function generate(floor, seed) {
   used.add(Math.floor(exitRoom.cy) * W + Math.floor(exitRoom.cx));
   const normal = rooms.filter((r) => !r.start && !r.arena);
   for (const r of normal) {
-    const n = Math.round((r.w * r.h) / 11) + ri(0, 2) + Math.min(3, Math.floor(floor / 5));
+    const n = Math.round((r.w * r.h) / 11) + ri(0, 2) + Math.min(3, Math.floor(tierOf(floor) / 5));
     const main = roster[ri(0, roster.length - 1)];
     for (let i = 0; i < n; i++) {
       const type = rnd() < 0.6 ? main : roster[ri(0, roster.length - 1)];
@@ -113,6 +114,8 @@ export function generate(floor, seed) {
     const pots = ri(1, 3);
     for (let i = 0; i < pots; i++) spawns.push({ ...spot(r, 0), type: 'pot' });
   }
+  // the middle floor of every act is held by a champion
+  if (!boss && fInAct === 2 && normal.length) { const big = normal.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)); spawns.push({ ...spot(big), type: roster[roster.length - 1], elite: true, champ: true }); }
   if (normal.length) {
     const pr = normal[ri(0, normal.length - 1)];
     props.push({ ...spot(pr), kind: 'page' });

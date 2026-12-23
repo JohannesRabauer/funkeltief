@@ -34,7 +34,7 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 
 ### Was steckt drin?
 
-- Fünf Akte mit je drei Ebenen und einem Endgegner: Fäulniskeller, Sporengrotte, Scherbenminen, Versunkenes Archiv, Wachtfeste
+- Fünf Akte mit je fünf Ebenen, einem Anführer in der Mitte und einem Endgegner: Fäulniskeller, Sporengrotte, Scherbenminen, Versunkenes Archiv, Wachtfeste
 - Besiegte Flammenträger finden als Überlebende ins Dorf zurück
 - Jede Ebene wird neu ausgewürfelt: Räume, Gänge, Gegner, Truhen, Urnen
 - Beute in vier Seltenheiten mit zufälligen Eigenschaften, Rucksack mit Vergleich; angelegte Ausrüstung ist an der Figur zu sehen
@@ -69,7 +69,7 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 
 ### What is inside?
 
-- Five acts of three floors each, every act ending in a boss: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
+- Five acts of five floors each, with a champion halfway and a boss at the end: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
 - Defeated flame bearers make it back to the village as survivors
 - Every floor is generated anew: rooms, tunnels, enemies, chests, urns
 - Loot in four rarities with random properties, and a backpack that compares items; equipped gear shows on your character

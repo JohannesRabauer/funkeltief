@@ -68,7 +68,7 @@ window.botRun = (seconds) => { for (let t = 0; t < seconds; t += 1 / 15) { botTi
 window.botCampaign = (cls, maxMinutes = 90) => {
   document.querySelector('[data-t=new]').click(); document.querySelector('[data-t="pick:' + cls + '"]').click(); document.querySelector('[data-t=start]').click();
   document.getElementById('storySkip').click(); FT.enterFloor(1);
-  for (let i = 0; i < maxMinutes; i++) { botRun(60); if (!FT.G.floor) { if (FT.P.acts >= 5) break; FT.enterFloor(FT.P.acts * 3 + 1); } }
+  for (let i = 0; i < maxMinutes; i++) { botRun(60); if (!FT.G.floor) { if (FT.P.acts >= 5) break; FT.enterFloor(FT.P.acts * 5 + 1); } }
   return { cls, acts: FT.P.acts, level: FT.P.level, minutes: Math.round(FT.G.t / 60), kills: FT.P.kills, pages: FT.P.pages.length, log };
 };
 // one-line summary of a whole campaign: lowest health per floor, and per boss "seconds/lowest health"

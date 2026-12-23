@@ -2,33 +2,36 @@
 // Pure data and formulas, no DOM access, so Node can test it.
 
 export const INK = '#1c2444';
-export const FLOORS_PER_ACT = 3;
-export const CAMPAIGN_FLOORS = 15;
+export const FLOORS_PER_ACT = 5;
+export const CAMPAIGN_FLOORS = 25;
+/** How strong a floor is. The campaign has more floors than it has steps of strength, so two floors share roughly one step. */
+export const TIER_STEP = 0.76;
+export const tierOf = (f) => 1 + (Math.max(1, f) - 1) * TIER_STEP;
 
 export const ACTS = [
   { id: 'cellar', name: { de: 'Fäulniskeller', en: 'Rot Cellars' },
     pal: { bg: '#17121f', f1: '#c9a37a', f2: '#bd9770', deco: '#a88360', wt: '#8a6850', wl: '#6b4e3b', wr: '#553d2e' },
-    mobs: ['dust', 'rat', 'bat', 'spider'], boss: 'ratqueen', light: '#ffd84d' },
+    mobs: ['dust', 'rat', 'bat', 'spider', 'ghoul'], boss: 'ratqueen', light: '#ffd84d' },
   { id: 'grotto', name: { de: 'Sporengrotte', en: 'Spore Grotto' },
     pal: { bg: '#0d1c1c', f1: '#6fb59a', f2: '#64a98f', deco: '#4f937b', wt: '#3f7d74', wl: '#2f615b', wr: '#254d49' },
-    mobs: ['hopshroom', 'puffer', 'slime', 'beetle'], boss: 'knollo', light: '#7ee58a' },
+    mobs: ['hopshroom', 'leech', 'puffer', 'slime', 'beetle', 'worm'], boss: 'knollo', light: '#7ee58a' },
   { id: 'mines', name: { de: 'Scherbenminen', en: 'Shard Mines' },
     pal: { bg: '#10122b', f1: '#8f9bd6', f2: '#8490cb', deco: '#b9c3f5', wt: '#5d66a8', wl: '#454c85', wr: '#363c6b' },
-    mobs: ['gemling', 'shard', 'crab', 'bat'], boss: 'crab', light: '#ff6b6b' },
+    mobs: ['gemling', 'shard', 'crab', 'bat', 'miner', 'mimic'], boss: 'crab', light: '#ff6b6b' },
   { id: 'library', name: { de: 'Versunkenes Archiv', en: 'Sunken Archive' },
     pal: { bg: '#1a1024', f1: '#b58fc2', f2: '#aa84b8', deco: '#8f6a9e', wt: '#7b4f6b', wl: '#5e3a52', wr: '#4a2d41' },
-    mobs: ['book', 'inky', 'ghost', 'dust'], boss: 'kleckso', light: '#5bc8ff' },
+    mobs: ['book', 'inky', 'ghost', 'dust', 'scribe'], boss: 'kleckso', light: '#5bc8ff' },
   { id: 'castle', name: { de: 'Wachtfeste', en: 'Watch Keep' },
     pal: { bg: '#0b0d26', f1: '#7d83c9', f2: '#7379bf', deco: '#f5e08a', wt: '#4b4f96', wl: '#383b75', wr: '#2b2e5e' },
-    mobs: ['sheep', 'nightimp', 'cloud', 'pillowknight'], boss: 'king', light: '#b78cff' },
+    mobs: ['sheep', 'nightimp', 'cloud', 'pillowknight', 'hound', 'eye'], boss: 'king', light: '#b78cff' },
 ];
 export const TOWN_PAL = { bg: '#12243a', f1: '#8fd47a', f2: '#86cc72', deco: '#f7e36b', wt: '#4fa35c', wl: '#3a8548', wr: '#2e6b3a' };
 
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;
-export const hpScale = (f) => Math.pow(1.15, f - 1);
-export const dmgScale = (f) => Math.pow(1.12, f - 1);
-export const xpScale = (f) => Math.pow(1.12, f - 1);
+export const hpScale = (f) => Math.pow(1.15, tierOf(f) - 1);
+export const dmgScale = (f) => Math.pow(1.12, tierOf(f) - 1);
+export const xpScale = (f) => Math.pow(1.12, tierOf(f) - 1);
 export const xpNeed = (lvl) => Math.round(30 * Math.pow(lvl, 1.7));
 export const rankMult = (rank) => 1 + 0.2 * (rank - 1);
 export const MAX_RANK = 5;
@@ -55,6 +58,14 @@ export const ENEMIES = {
   nightimp: { name: { de: 'Nachtmahr', en: 'Nightmare Imp' }, shape: 'imp', color: '#8d5ad6', r: 0.3, hp: 24, dmg: 5, speed: 3.7, ai: 'chase', xp: 7 },
   cloud: { name: { de: 'Sturmgeist', en: 'Storm Wraith' }, shape: 'cloud', color: '#8f96b8', r: 0.4, hp: 30, dmg: 8, speed: 1.9, ai: 'cast', fly: 1, xp: 10 },
   pillowknight: { name: { de: 'Hohler Wächter', en: 'Hollow Guard' }, shape: 'pillow', color: '#ffb3c8', r: 0.4, hp: 42, dmg: 7, speed: 2.3, ai: 'charge', xp: 10 },
+  ghoul: { name: { de: 'Gruftfresser', en: 'Crypt Ghoul' }, shape: 'ghoul', color: '#8fa07c', r: 0.38, hp: 34, dmg: 7, speed: 2.5, ai: 'chase', xp: 9 },
+  leech: { name: { de: 'Blutegel', en: 'Blood Leech' }, shape: 'leech', color: '#a04858', r: 0.28, hp: 14, dmg: 4, speed: 3.9, ai: 'chase', xp: 5 },
+  worm: { name: { de: 'Sporenwurm', en: 'Spore Worm' }, shape: 'worm', color: '#c8a070', r: 0.4, hp: 40, dmg: 7, speed: 1.3, ai: 'shoot', pcol: '#b8ff5a', xp: 10 },
+  miner: { name: { de: 'Glitzernder Hauer', en: 'Glittering Miner' }, shape: 'miner', color: '#9ad8ff', r: 0.38, hp: 44, dmg: 8, speed: 2.2, ai: 'charge', xp: 10 },
+  mimic: { name: { de: 'Truhenbeißer', en: 'Chest Biter' }, shape: 'mimic', color: '#8a5a34', r: 0.38, hp: 50, dmg: 9, speed: 2.9, ai: 'chase', xp: 12 },
+  scribe: { name: { de: 'Ertrunkener Schreiber', en: 'Drowned Scribe' }, shape: 'scribe', color: '#5a6a9a', r: 0.36, hp: 32, dmg: 8, speed: 1.9, ai: 'cast', xp: 10 },
+  hound: { name: { de: 'Schattenhund', en: 'Shadow Hound' }, shape: 'hound', color: '#b78cff', r: 0.38, hp: 36, dmg: 7, speed: 3.8, ai: 'chase', xp: 10 },
+  eye: { name: { de: 'Wachauge', en: 'Watching Eye' }, shape: 'eye', color: '#e0a83e', r: 0.34, hp: 26, dmg: 8, speed: 1.8, ai: 'shoot', pcol: '#ffd84d', fly: 1, xp: 10 },
   pot: { name: { de: 'Urne', en: 'Urn' }, shape: 'pot', color: '#c98a52', r: 0.3, hp: 1, dmg: 0, speed: 0, ai: 'none', xp: 0, prop: 1 },
 };
 

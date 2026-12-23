@@ -1,6 +1,6 @@
 // Funkeltief – game loop, combat, AI, input and rendering.
 import {
-  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK,
+  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult,
   rollItem, itemName, itemPrice, potionPrice, bagPrice,
 } from './data.js';
@@ -13,7 +13,7 @@ import { ui, initUI } from './ui.js';
 
 const KEY = 'funkeltief-save-v1';
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought'];
+const HERO_KEYS = ['cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -42,7 +42,7 @@ export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage may be unavailable */ }
 }
 function newHero(cls) {
-  return { cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, drought: 0 };
+  return { cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 2, drought: 0 };
 }
 function runtime(h) {
   Object.assign(h, { x: 0, y: 0, r: 0.3, hp: 1, res: 0, face: 1, dirx: 1, diry: 0, cds: [0, 0, 0, 0], basicCd: 0, atk: 0, buffs: [], dash: null, potCd: 0, moving: false, hurtT: 0, dead: false, moveTo: null, s: {} });
@@ -70,6 +70,12 @@ export function newGame(cls) {
 }
 export function continueGame() {
   const d = loadRaw();
+  if (!d.hero.sv) { // saves from the 15-floor campaign: move floors and pages to where they are now
+    const f = d.hero.maxFloor || 0, a = Math.floor((f - 1) / 3);
+    d.hero.maxFloor = f < 1 ? 0 : f > 15 ? f + 10 : a * 5 + ((f - 1) % 3 === 2 ? 5 : ((f - 1) % 3) + 1);
+    d.hero.pages = (d.hero.pages || []).map((i) => (i >= 12 ? 20 + (i - 12) * 2 : Math.floor(i / 3) * 5 + (i % 3 === 2 ? 4 : i % 3)));
+    d.hero.sv = 2;
+  }
   P = runtime(Object.assign(newHero('knight'), d.hero));
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
@@ -122,7 +128,7 @@ export function enterFloor(f) {
   const a = actOfFloor(f), act = ACTS[a];
   const map = generate(f, (Math.random() * 2 ** 31) | 0);
   loadMap(map, act.pal);
-  for (const s of map.spawns) G.enemies.push(mkEnemy(s.type, s.x, s.y, s.elite));
+  for (const s of map.spawns) G.enemies.push(mkEnemy(s.type, s.x, s.y, s.elite, s.champ));
   G.props = G.props.filter((p) => p.kind !== 'page' || (f <= CAMPAIGN_FLOORS && !P.pages.includes(f - 1)));
   if (map.exit) G.props.push({ kind: 'stairs', x: map.exit.x, y: map.exit.y });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); G.enemies.push(G.boss); }
@@ -195,23 +201,33 @@ function B(k) { let v = 0; for (const b of P.buffs) if (b[k]) v += b[k]; return 
 export function curForm() { for (const b of P.buffs) if (b.form) return b.form; return null; }
 function addBuff(id, dur, data) { P.buffs = P.buffs.filter((b) => b.id !== id); P.buffs.push({ id, t: dur, dur, ...data }); }
 function heal(n) { if (P.dead) return; P.hp = Math.min(P.maxHp, P.hp + n); }
+/** The level-up moment: time stops for a beat, a pillar of fire rises through the hero and a shockwave throws everything back. */
+function levelUpFx() {
+  sfx('level'); P.lvlT = 1.8; G.freeze = Math.max(G.freeze, 0.14); shake(0.45);
+  flash(P.x, P.y, 400, '#ffd070', 1.1);
+  ring(P.x, P.y, 1.6, '#ffffff', 0.35); ring(P.x, P.y, 3.4, '#ffc040', 0.6); ring(P.x, P.y, 5.2, '#ff7a2a', 0.9);
+  for (let i = 0; i < 34; i++) { const a = rnd() * TAU, r = rnd() * 0.9; G.fx.push({ k: 'p', x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, z: rnd() * 20, vx: 0, vy: 0, vz: 60 + rnd() * 110, t: 0, dur: 0.8 + rnd() * 0.8, color: i % 3 ? '#ffd060' : '#fff4c0', star: i % 4 === 0, size: 2 + rnd() * 3, float: 1, glow: 1 }); }
+  burst(P.x, P.y, '#ffb030', 20);
+  for (const e of G.enemies) { if (e.dead || e.def.prop) continue; const d = dist(e, P); if (d < 4.2) { const k = ((4.4 - d) * 3) / Math.max(0.3, d); if (!e.boss) { e.kx = (e.x - P.x) * k; e.ky = (e.y - P.y) * k; e.stunT = Math.max(e.stunT, 1.2); } e.flash = 0.2; } }
+  if (G.touch && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([30, 40, 80]);
+  ui.banner(tr('lvlup', { n: P.level }), tr('lvlup_sub'));
+}
 function gainXp(n) {
   P.xp += Math.round(n);
   while (P.xp >= xpNeed(P.level)) {
     P.xp -= xpNeed(P.level); P.level++; P.points++;
     CLASSES[P.cls].skills.forEach((s, i) => { if (!P.ranks[i] && P.level >= s.unlock) { P.ranks[i] = 1; ui.toast('✨ ' + tr('newskill', { s: L(s.name) })); } });
     recalc(); P.hp = P.maxHp; P.res = P.maxRes;
-    sfx('level'); burst(P.x, P.y, '#ffe14d', 18); ring(P.x, P.y, 2.5, '#ffe14d', 0.6); flash(P.x, P.y, 320, '#ffe9a0', 0.6);
-    text(P.x, P.y, tr('lvlup', { n: P.level }), '#ffe14d', true);
+    levelUpFx();
     ui.dirty = true;
   }
 }
 
 // ------------------------------------------------------------------ enemies
-function mkEnemy(type, x, y, elite) {
+function mkEnemy(type, x, y, elite, champ) {
   const d = ENEMIES[type], f = Math.max(1, G.floor);
-  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f)) * (elite ? 3.5 : 1));
-  return { type, def: d, x, y, r: d.r * (elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * dmgScale(f) * (elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
+  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f)) * (champ ? 10 : elite ? 3.5 : 1));
+  return { type, def: d, champ: !!champ, x, y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 function mkBoss(type, x, y) {
   const d = BOSSES[type], f = G.floor;
@@ -364,19 +380,20 @@ function kill(e) {
   sfx('poof');
   if (e.def.prop) { if (rnd() < 0.5) dropGold(e.x, e.y, 1); else if (rnd() < 0.12) drop('heart', e.x, e.y); return; }
   P.kills++;
-  const xp = (e.boss ? e.def.xp : e.def.xp * (e.elite ? 4 : 1)) * xpScale(G.floor);
+  const xp = (e.boss ? e.def.xp : e.def.xp * (e.champ ? 14 : e.elite ? 4 : 1)) * xpScale(G.floor);
   if (e.def.split) for (let i = 0; i < 2; i++) { const k = mkEnemy(e.def.split, e.x + (rnd() - 0.5) * 0.6, e.y + (rnd() - 0.5) * 0.6); k.awake = true; if (canStand(k.x, k.y, 0.25)) G.enemies.push(k); }
   if (!e.noLoot) loot(e);
   gainXp(e.noLoot ? xp * 0.4 : xp);
   if (e.boss) bossDown(e);
 }
-function dropGold(x, y, mult) { drop('gold', x, y, { val: Math.max(1, Math.round((1.5 + rnd() * 3) * (1 + G.floor * 0.2) * mult * (1 + P.s.gold / 100))) }); }
+function dropGold(x, y, mult) { drop('gold', x, y, { val: Math.max(1, Math.round((1.5 + rnd() * 3) * (1 + tierOf(G.floor) * 0.2) * mult * (1 + P.s.gold / 100))) }); }
 function dropItem(x, y, opts) {
-  const it = rollItem(rnd, Math.max(1, G.floor), P.cls, opts);
+  const it = rollItem(rnd, Math.round(tierOf(G.floor)), P.cls, opts);
   drop('item', x, y, { item: it, color: RARITY[it.rar].color });
 }
 function loot(e) {
   if (e.boss) { for (let i = 0; i < 3; i++) dropItem(e.x, e.y, { minRar: i ? 1 : 2, luck: 0.4 }); for (let i = 0; i < 6; i++) dropGold(e.x, e.y, 2.5); drop('potion', e.x, e.y); return; }
+  if (e.champ) { dropItem(e.x, e.y, { minRar: 2, luck: 0.5 }); dropItem(e.x, e.y, { minRar: 1, luck: 0.3 }); for (let i = 0; i < 4; i++) dropGold(e.x, e.y, 3); drop('potion', e.x, e.y); return; }
   if (e.elite) { dropItem(e.x, e.y, { minRar: 1, luck: 0.3 }); dropGold(e.x, e.y, 3); return; }
   P.drought++;
   if (rnd() < 0.07 || P.drought > 22) { dropItem(e.x, e.y); P.drought = 0; }
@@ -530,7 +547,7 @@ function updatePlayer(dt) {
   P.res = Math.min(P.maxRes, P.res + 9 * dt);
   if (!P.dead) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (0.008 + B('regen') / 100) * dt);
   for (let i = 0; i < 4; i++) P.cds[i] = Math.max(0, P.cds[i] - dt);
-  P.basicCd -= dt; P.potCd -= dt; P.hurtT -= dt; P.atk = Math.max(0, P.atk - dt * 5);
+  P.basicCd -= dt; P.potCd -= dt; P.hurtT -= dt; if (P.lvlT > 0) P.lvlT -= dt; P.atk = Math.max(0, P.atk - dt * 5);
   P.moving = false;
   if (P.dead) return;
   const wpn = P.equip.weapon;
@@ -918,7 +935,18 @@ function drawPlayer(c, px, py) {
   if (B('invuln') || P.dead) c.globalAlpha = 0.45;
   if (P.hurtT > 0) c.translate(Math.sin(G.rt * 90) * 2, 0);
   if (P.dead) { c.rotate(Math.PI / 2 * 0.9); c.translate(-14, 4); }
+  const lv = P.lvlT > 0 ? P.lvlT / 1.8 : 0;
+  if (lv > 0) { // pillar of fire behind the hero
+    const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
+    const w = 26 * Math.min(1, lv * 2.2) * (1 + Math.sin(G.rt * 40) * 0.08), g = c.createLinearGradient(-w, 0, w, 0);
+    g.addColorStop(0, 'rgba(255,150,40,0)'); g.addColorStop(0.5, 'rgba(255,225,150,' + (0.75 * Math.min(1, lv * 1.6)).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,150,40,0)');
+    c.fillStyle = g; c.fillRect(-w, -620, w * 2, 626);
+    S.ell(c, 0, 0, 34 * (1.6 - lv), 16 * (1.6 - lv), 'rgba(255,190,80,' + (0.45 * lv).toFixed(3) + ')', null);
+    c.globalCompositeOperation = op;
+    const sc = 1 + Math.sin(Math.min(1, (1 - lv) * 3) * Math.PI) * 0.28; c.scale(sc, sc);
+  }
   S.drawHero(c, P.cls, { t: G.t, moving: P.moving, face: P.face, atk: P.atk > 0 ? 1 - P.atk : 0, form, gear: P.equip });
+  if (lv > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, lv * 1.5) * 0.4; S.glow(c, 0, -22, 40, '#ffc850', 0.8); c.globalAlpha = 1; c.globalCompositeOperation = op; }
   c.restore();
 }
 function hpBar(c, y, k, w, col) { c.fillStyle = INK; c.fillRect(-w / 2 - 1.5, y - 1.5, w + 3, 7); c.fillStyle = '#3a2540'; c.fillRect(-w / 2, y, w, 4); c.fillStyle = col; c.fillRect(-w / 2, y, w * clamp(k, 0, 1), 4); }
@@ -938,7 +966,8 @@ function drawEnemy(c, e) {
   if (e.state === 'cwind') { c.font = '800 20px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText('!', 0, top - 4); c.fillStyle = '#ff5a6e'; c.fillText('!', 0, top - 4); }
   if (e.stunT > 0) for (let i = 0; i < 3; i++) { const a = G.t * 6 + i * 2.1; S.drawStar(c, Math.cos(a) * 12, top + 4 + Math.sin(a) * 4, 4, '#ffe14d', INK, 4); }
   if (e.slowT > 0) S.ell(c, 0, 0, e.r * 34, e.r * 15, null, '#9be0ff', 2);
-  if (!e.boss && !d.prop && e.hp < e.maxHp) hpBar(c, top, e.hp / e.maxHp, e.elite ? 40 : 28, e.elite ? '#ffd84d' : '#ff6b7a');
+  if (!e.boss && !d.prop && e.hp < e.maxHp) hpBar(c, top, e.hp / e.maxHp, e.champ ? 56 : e.elite ? 40 : 28, e.elite ? '#ffd84d' : '#ff6b7a');
+  if (e.champ && e.awake) { c.font = '700 12px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; const nm = '☠ ' + L(d.name); c.strokeText(nm, 0, top - 6); c.fillStyle = '#ffb84d'; c.fillText(nm, 0, top - 6); }
 }
 function drawMinion(c, m) {
   if (m.type === 'shadow') { c.globalAlpha = 0.6; S.drawHero(c, 'ninja', { t: m.t, moving: true, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); c.globalAlpha = 1; }
@@ -968,7 +997,7 @@ export function buyBag(slot) {
   if (P.inv.length >= INV_MAX) return ui.toast('🎒 ' + tr('bagfull'));
   if (P.gold < price) { sfx('no'); return ui.toast(tr('nogold')); }
   P.gold -= price;
-  const it = rollItem(rnd, Math.max(1, P.maxFloor), P.cls, { slot, luck: 0.6 });
+  const it = rollItem(rnd, Math.round(tierOf(P.maxFloor)), P.cls, { slot, luck: 0.6 });
   P.inv.push(it); sfx('chest'); save();
   return it;
 }

@@ -17,7 +17,7 @@ STORY.INTRO.forEach((p, i) => both(p, 'intro ' + i));
 STORY.ENDING.forEach((p, i) => both(p, 'ending ' + i));
 STORY.OMA.forEach((lines, i) => lines.forEach((ln, j) => { both(ln, `oma ${i}/${j}`); ok(STORY.NPCS[ln.who], 'speaker ' + ln.who); }));
 ok(STORY.OMA.length === ACTS.length + 1, 'one granny talk per story stage');
-ok(STORY.PAGES.length === 15, '15 dream pages');
+ok(STORY.PAGES.length === 25, '25 lost pages');
 STORY.PAGES.forEach((p, i) => { both(p, 'page ' + i); both(p.t, 'page title ' + i); });
 STORY.WORLD.forEach((p, i) => { both(p, 'world ' + i); both(p.t, 'world title ' + i); });
 ok(STORY.LIGHTS.length === ACTS.length, 'one dreamlight per act');

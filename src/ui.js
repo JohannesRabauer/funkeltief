@@ -1,5 +1,5 @@
 // Funkeltief – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, SLOT_ICON, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
+import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, SLOT_ICON, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait } from './sprites.js';
@@ -80,7 +80,7 @@ function hud(G, P) {
   set($('bossbar'), 'hidden', !boss);
   if (boss) { set($('bossName'), 'text', L(boss.def.name)); set($('bossFill'), 'width', pct(boss.hp / boss.maxHp)); }
   if (frameN % 12 === 0) {
-    set($('placeName'), 'text', !G.floor ? tr('town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(ACTS[Math.floor((G.floor - 1) / 3) % 5].name)) + ' · ' + tr('floor', { n: G.floor }));
+    set($('placeName'), 'text', !G.floor ? tr('town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(ACTS[Math.floor((G.floor - 1) / FPA) % 5].name)) + ' · ' + tr('floor', { n: G.floor }));
     set($('quest'), 'text', '⭐ ' + A.questText());
     const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🔥', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
     set($('buffs'), 'html', P.buffs.map((b) => `<span>${icons[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join(''));
@@ -181,11 +181,11 @@ const PANELS = {
   },
   well(P) {
     let h = '';
-    const cur = P.acts * 3;
+    const cur = P.acts * FPA;
     if (P.acts < 5 && P.maxFloor > cur + 1) h += `<button class="btn go wide" data-act="floor:${P.maxFloor}">▶ ${tr('well_continue', { n: P.maxFloor })}</button>`;
     ACTS.forEach((a, i) => {
       const open = P.acts >= i;
-      h += `<button class="btn wide act${open ? '' : ' dim'}" ${open ? `data-act="floor:${i * 3 + 1}"` : 'disabled'} style="--rc:${a.light}"><b>${tr('act', { n: i + 1 })}: ${L(a.name)}</b><small>${open ? tr('floor', { n: i * 3 + 1 }) + (P.acts > i ? ' ⭐' : '') : '🔒 ' + tr('well_locked')}</small></button>`;
+      h += `<button class="btn wide act${open ? '' : ' dim'}" ${open ? `data-act="floor:${i * FPA + 1}"` : 'disabled'} style="--rc:${a.light}"><b>${tr('act', { n: i + 1 })}: ${L(a.name)}</b><small>${open ? tr('floor', { n: i * FPA + 1 }) + (P.acts > i ? ' ⭐' : '') : '🔒 ' + tr('well_locked')}</small></button>`;
     });
     if (P.acts >= 5) h += `<button class="btn go wide" data-act="floor:${Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor)}">🕳️ ${tr('depths')} · ${tr('floor', { n: Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor) })}</button>`;
     return ['🕳️ ' + tr('well'), h];

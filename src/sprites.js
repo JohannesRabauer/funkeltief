@@ -69,15 +69,28 @@ export function bolt(c, x1, y1, x2, y2, col, seed = 0, lw = 2) {
 function eyesG(c, x, y, gap, col = '#ffcf3a', s = 2) {
   for (const d of [-1, 1]) {
     const ex = x + d * gap;
-    P(c, [ex - s * 1.3, y - s * 0.5 * d, ex + s * 1.3, y + s * 0.5 * d, ex + s * 0.9, y + s, ex - s * 0.9, y + s], col, INK, 1);
+    P(c, [ex - s * 1.3, y + s * 0.6 * d, ex + s * 1.3, y - s * 0.6 * d, ex + s * 0.9, y + s, ex - s * 0.9, y + s], col, INK, 1);
     E(c, ex + 0.3, y + s * 0.25, s * 0.3, s * 0.5, INK, null);
   }
   glow(c, x, y, s * 5, col, 0.35);
 }
 /** Plain human eyes for heroes and villagers. */
-function eyesH(c, x, y, gap, s = 1.5) {
-  E(c, x - gap, y, s, s * 1.2, INK, null); E(c, x + gap, y, s, s * 1.2, INK, null);
-  P(c, [x - gap - 2.6, y - 3.4, x - gap + 2, y - 2.6], null, INK, 1.4, false); P(c, [x + gap - 2, y - 2.6, x + gap + 2.6, y - 3.4], null, INK, 1.4, false);
+function eyesH(c, x, y, gap, s = 1.5, calm = false) {
+  if (calm) { E(c, x - gap, y, s, s * 1.2, INK, null); E(c, x + gap, y, s, s * 1.2, INK, null); P(c, [x - gap - 2.4, y - 3.2, x - gap + 2, y - 3.2], null, INK, 1.2, false); P(c, [x + gap - 2, y - 3.2, x + gap + 2.4, y - 3.2], null, INK, 1.2, false); return; }
+  // fierce: narrowed eyes under heavy brows that slant down towards the nose
+  E(c, x - gap, y + 1, s * 1.1, s * 0.95, INK, null); E(c, x + gap, y + 1, s * 1.1, s * 0.95, INK, null);
+  P(c, [x - gap - 3.2, y - 3, x - gap + 2.8, y + 0.2], null, INK, 2.3, false); P(c, [x + gap - 2.8, y + 0.2, x + gap + 3.2, y - 3], null, INK, 2.3, false);
+}
+/** What makes each hero's face their own: scars, paint, beard. Drawn over the skin, under the hair. */
+function faceMark(c, cls, C) {
+  switch (cls) {
+    case 'necro': P(c, [-1.5, -31.5, 0.2, -28], null, 'rgba(70,20,90,0.7)', 1.2, false); P(c, [7.5, -31.5, 5.8, -28], null, 'rgba(70,20,90,0.7)', 1.2, false); P(c, [1.2, -29.2, 5.6, -30.2], null, '#3a1a3a', 1.4, false); break;
+    case 'knight': E(c, 3, -29, 5.5, 2.6, 'rgba(70,45,30,0.35)', null); P(c, [5.4, -41, 8, -31.5], null, '#b0564a', 1.2, false); P(c, [1.2, -29.2, 5.4, -29.2], null, INK, 1.5, false); break;
+    case 'monk': P(c, [-2.5, -31, 8.5, -31, 7, -25.5, 3, -23, -1, -25.5], C.hair); P(c, [1, -29.6, 5, -29.6], null, '#e8d8c8', 1.1, false); break;
+    case 'sorc': glow(c, 3, -34, 9, '#8cc8ff', 0.6); P(c, [1.4, -29.6, 5.4, -29.6], null, INK, 1.4, false); break;
+    case 'shifter': P(c, [-2.5, -32.6, 1, -30.6], null, '#a8302a', 1.5, false); P(c, [-2.5, -30.4, 0.4, -28.8], null, '#a8302a', 1.5, false); P(c, [5.6, -30.6, 8.6, -32.6], null, '#a8302a', 1.5, false); teeth(c, 3.2, -30.2, 2.4, 3); break;
+    case 'rogue': P(c, [-1.6, -31.5, 1.4, -29.4], null, '#b0564a', 1.1, false); P(c, [1.6, -29.3, 3.6, -29.3, 5.6, -30.6], null, INK, 1.3, false); break;
+  }
 }
 function teeth(c, x, y, w, n = 4, col = '#efe6d2') { const pts = [x - w, y]; for (let i = 0; i < n; i++) { const a = x - w + (2 * w * (i + 0.5)) / n, b = x - w + (2 * w * (i + 1)) / n; pts.push(a, y + 3, b, y); } P(c, pts, col, INK, 1); }
 export function shadow(c, r) { E(c, 0, 0, r, r * 0.45, 'rgba(0,0,0,0.42)', null); }
@@ -227,7 +240,7 @@ export function drawHero(c, cls, o) {
   if (Ch) { const cg = itemGlow(Ch) || '#c8a050'; P(c, [-4, -27, 0, -20, 4, -27], null, '#8a7a5a', 1, false); E(c, 0, -20, 2.2, 2.4, cg, INK, 1); if (Ch.rar) glow(c, 0, -20, 7, cg, 0.55); }
   // head
   E(c, 0, -35, 9.5, 9, C.skin);
-  if (C.style !== 'mask') { eyesH(c, 3, -35, 3.6); P(c, [1.5, -30, 5, -30], null, INK, 1.2, false); }
+  if (C.style !== 'mask') { faceMark(c, cls, C); eyesH(c, 3, -35, 3.6); }
   const hg = Hh ? itemGlow(Hh) : null;
   if (Hh) { if (C.style === 'mask') hair(c, C); HAT[Hh.base % 4](c, C, hg); if (Hh.rar === 3) glow(c, 0, -42, 12, hg, 0.45); }
   else hair(c, C);
@@ -433,6 +446,82 @@ const SHAPES = {
     P(c, [17, 0, 17, -40 + b], null, INK, 4, false); P(c, [17, 0, 17, -40 + b], null, '#4a4f5e', 1.8, false);
     RR(c, 13, -52 + b, 8, 12, 2, '#2a2c36'); flame(c, 17, -42 + b, 0.7, '#b78cff', t); glow(c, 17, -46 + b, 14, '#b78cff', 0.5);
   },
+  // crypt ghoul: a hunched corpse with long claws
+  ghoul(c, col, t) {
+    const d = shade(col, 0.6), w = Math.sin(t * 6) * 2;
+    RR(c, -6 + w * 0.6, -9, 5, 9, 2, shade(d, 0.7)); RR(c, 2 - w * 0.6, -9, 5, 9, 2, shade(d, 0.7));
+    P(c, [-9, -9, -11, -22, -3, -29, 6, -27, 9, -18, 7, -9], d);
+    for (let i = 0; i < 3; i++) P(c, [-6 + i * 4, -14 - i, -1 + i * 3, -15 - i], null, 'rgba(0,0,0,0.35)', 1, false);
+    P(c, [5, -24, 14, -17 + w, 15, -9 + w], null, INK, 4.5, false); P(c, [5, -24, 14, -17 + w, 15, -9 + w], null, d, 2.2, false);
+    for (let i = -1; i <= 1; i++) P(c, [15 + i * 1.5, -9 + w, 15 + i * 2.5, -4 + w], null, BONE, 1.3, false);
+    E(c, 8, -30, 7, 6.5, shade(col, 0.85)); eyesG(c, 10, -31, 2.8, '#c8ff5a', 1.5); teeth(c, 10.5, -27, 3.5, 3);
+    P(c, [-2, -20, -4, -13], null, 'rgba(110,10,16,0.8)', 1.5, false);
+  },
+  // spore worm: a ringed maw rising out of a hole
+  worm(c, col, t) {
+    const d = shade(col, 0.6), s = Math.sin(t * 3) * 3;
+    E(c, 0, -1, 13, 5, '#14100c');
+    for (let i = 0; i < 5; i++) E(c, Math.sin(t * 2 + i * 0.7) * 2.5 + i * 1.2, -4 - i * 6, 9 - i * 0.7, 5, i % 2 ? d : shade(d, 0.78));
+    const hx = 6 + s * 0.6, hy = -33;
+    E(c, hx, hy, 8.5, 7.5, d); E(c, hx + 2, hy, 5, 4.5, '#3a0c14');
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + t; P(c, [hx + 2 + Math.cos(a) * 5, hy + Math.sin(a) * 4.5, hx + 2 + Math.cos(a + 0.25) * 1.5, hy + Math.sin(a + 0.25) * 1.5, hx + 2 + Math.cos(a + 0.5) * 5, hy + Math.sin(a + 0.5) * 4.5], BONE, INK, 0.8); }
+    eyesG(c, hx - 2, hy - 6.5, 2.5, '#ffb03a', 1.2);
+  },
+  // leech: a fat, fast bloodsucker
+  leech(c, col, t) {
+    const d = shade(col, 0.55), w = Math.sin(t * 12);
+    for (let i = 0; i < 5; i++) E(c, -12 + i * 5.5, -5 - Math.abs(Math.sin(t * 12 + i * 0.9)) * 3, 5.5 - Math.abs(i - 2.5) * 0.6, 5, i % 2 ? d : shade(d, 0.8));
+    E(c, 14, -7 - w, 5, 5, shade(d, 0.9)); E(c, 16.5, -6.5 - w, 2.6, 2.8, '#5a0c14'); teeth(c, 16.5, -8.5 - w, 2.4, 3);
+    eyesG(c, 12.5, -10.5 - w, 1.8, '#ff3a2a', 1.1);
+  },
+  // glittering miner: a pitman half turned to crystal, still swinging his pick
+  miner(c, col, t) {
+    const d = '#4a4652', w = Math.sin(t * 5) * 2;
+    RR(c, -6 + w * 0.5, -9, 5, 9, 2, '#2e2a34'); RR(c, 1 - w * 0.5, -9, 5, 9, 2, '#2e2a34');
+    P(c, [-8, -9, -9, -24, 8, -24, 8, -9], d);
+    P(c, [-9, -24, -14, -32, -8, -28, -10, -38, -3, -27], col, INK, 1.3); P(c, [4, -10, 9, -16, 10, -9], col, INK, 1.2);
+    E(c, 1, -30, 7, 6.5, '#8a8f9a'); P(c, [-6, -33, -4, -38, 6, -38, 8, -33], '#6a5a2a'); E(c, 5, -36, 2.2, 2.2, '#ffe89a', INK, 1); glow(c, 5, -36, 9, '#ffe89a', 0.5);
+    eyesG(c, 2.5, -30, 2.8, col, 1.4);
+    c.save(); c.translate(9, -20); c.rotate(Math.sin(t * 3) * 0.25); P(c, [0, 6, 0, -16], null, INK, 4, false); P(c, [0, 6, 0, -16], null, WOOD, 1.8, false); P(c, [-9, -12, 0, -18, 9, -12], null, INK, 4.5, false); P(c, [-9, -12, 0, -18, 9, -12], null, '#9aa0b0', 2.2, false); c.restore();
+    glow(c, -9, -30, 12, col, 0.3);
+  },
+  // mimic: a chest with teeth and a tongue
+  mimic(c, col, t) {
+    const o = 3 + Math.abs(Math.sin(t * 5)) * 5, d = shade(col, 0.55);
+    RR(c, -12, -13, 24, 13, 2, d); P(c, [-12, -8, 12, -8], null, shade(d, 0.6), 1.4, false); RR(c, -2, -9, 4, 5, 1, '#c8a050', INK, 1);
+    E(c, 0, -13, 10, 3.5, '#3a0c14'); teeth(c, 0, -14.5, 10, 6); P(c, [0, -12, 5, -7 + Math.sin(t * 7) * 2, 9, -8], null, INK, 4, false); P(c, [0, -12, 5, -7 + Math.sin(t * 7) * 2, 9, -8], null, '#c0304a', 2, false);
+    c.save(); c.translate(0, -13 - o); P(c, [-12, 0, -12, -6, -8, -10, 8, -10, 12, -6, 12, 0], d); P(c, [-12, -5, 12, -5], null, '#c8a050', 1.3, false);
+    const up = [-11, 0]; for (let i = 0; i < 6; i++) up.push(-11 + (22 * (i + 0.5)) / 6, 3.2, -11 + (22 * (i + 1)) / 6, 0); P(c, up, BONE, INK, 1);
+    eyesG(c, 0, -5, 4.5, '#ffb03a', 1.6); c.restore();
+  },
+  // drowned scribe: a hooded clerk dripping ink
+  scribe(c, col, t) {
+    const d = shade(col, 0.5), b = Math.sin(t * 2.5);
+    P(c, [-10, 0, -8, -22 + b, -3, -28 + b, 5, -28 + b, 10, -20 + b, 12, 0, 7, -3, 3, 0, -2, -3, -6, 0], d);
+    for (let i = 0; i < 3; i++) { const y = (t * 14 + i * 9) % 18; E(c, -7 + i * 7, -8 + y * 0.5, 1.2, 2, '#0c0c14', null); }
+    P(c, [-7, -26 + b, -8, -36 + b, 0, -42 + b, 8, -36 + b, 7, -26 + b, 0, -23 + b], shade(col, 0.35));
+    E(c, 1, -32 + b, 5, 5, '#0a0a12', null); eyesG(c, 1.5, -33 + b, 2.6, '#9be8ff', 1.4);
+    P(c, [9, -20 + b, 16, -26 + b], null, INK, 3.5, false); P(c, [9, -20 + b, 16, -26 + b], null, d, 1.6, false); P(c, [16, -26 + b, 20, -38 + b, 17, -27 + b], '#e8e0d0', INK, 1);
+  },
+  // shadow hound: all spine and teeth
+  hound(c, col, t) {
+    const d = shade(col, 0.32), w = Math.sin(t * 10) * 3;
+    for (const [x, o] of [[-10, w], [-4, -w], [6, -w], [11, w]]) { P(c, [x, -10, x + o * 0.6, 0], null, INK, 5, false); P(c, [x, -10, x + o * 0.6, 0], null, d, 2.6, false); }
+    P(c, [-14, -10, -13, -20, -4, -24, 8, -23, 13, -14, 10, -8, -8, -7], d);
+    for (let i = 0; i < 4; i++) P(c, [-10 + i * 5, -21 - (i % 2), -8 + i * 5, -28, -5 + i * 5, -22], shade(d, 0.6), INK, 1);
+    P(c, [-13, -17, -22, -22 + Math.sin(t * 5) * 2, -19, -14], d);
+    P(c, [7, -20, 9, -29, 15, -31, 24, -24, 25, -17, 14, -13], d); P(c, [10, -29, 11, -36, 14, -30], d); P(c, [15, -30, 18, -36, 19, -28], d);
+    teeth(c, 20, -17.5, 4.5, 4); eyesG(c, 16, -25, 2.8, col, 1.5); glow(c, 20, -18, 9, col, 0.35);
+  },
+  // watching eye: a lidless eye on a stalk of shadow
+  eye(c, col, t) {
+    const b = Math.sin(t * 3) * 2, lx = Math.sin(t * 1.3) * 2.5;
+    for (let i = 0; i < 4; i++) { const a = Math.sin(t * 2 + i) * 3; P(c, [-6 + i * 4, -12 + b, -8 + i * 5 + a, -2 + b, -5 + i * 4, -10 + b], shade(col, 0.3)); }
+    E(c, 0, -22 + b, 12, 11, shade(col, 0.35)); E(c, 0, -22 + b, 9, 7.5, '#e8e0d0');
+    for (let i = 0; i < 4; i++) P(c, [-8 + i * 1.5, -21 + b + (i % 2) * 2, -3 + lx, -22 + b], null, 'rgba(160,20,30,0.6)', 0.8, false);
+    E(c, lx, -22 + b, 4.5, 4.8, col); E(c, lx, -22 + b, 1.4, 4, INK, null); glow(c, lx, -22 + b, 14, col, 0.5);
+    P(c, [-10, -27 + b, 0, -33 + b, 10, -27 + b], null, INK, 2.5, false);
+  },
   skelly(c, col, t) {
     const w = Math.sin(t * 12) * 2;
     P(c, [-4, -8, -5 + w, 0], null, INK, 4, false); P(c, [4, -8, 5 - w, 0], null, INK, 4, false);
@@ -449,7 +538,7 @@ const SHAPES = {
     P(c, [-11, -1, -10, -20, -5, -25, 5, -25, 10, -20, 11, -1], '#3a3044'); P(c, [-8, -22, 0, -14, 8, -22], '#5a4a52');
     P(c, [-10, -27, -11, -36, -5, -42, 5, -42, 11, -36, 10, -27, 6, -30, 0, -40, -6, -30], '#2a2230');
     E(c, 0, -30, 8, 8, '#d8c0ac'); P(c, [-7, -35, 0, -38, 7, -35], null, '#c8c8d2', 2.4, false);
-    eyesH(c, 1.5, -30, 3.4, 1.3); P(c, [-1, -25.5, 4, -25.5], null, INK, 1.2, false); P(c, [-5, -27, -3, -26], null, 'rgba(0,0,0,0.3)', 1, false);
+    eyesH(c, 1.5, -30, 3.4, 1.3, true); P(c, [-1, -25.5, 4, -25.5], null, INK, 1.2, false); P(c, [-5, -27, -3, -26], null, 'rgba(0,0,0,0.3)', 1, false);
     P(c, [14, -4, 14, -40], null, INK, 4, false); P(c, [14, -4, 14, -40], null, WOOD, 1.8, false);
     RR(c, 10.5, -50, 7, 10, 2, 'rgba(255,220,120,0.35)'); flame(c, 14, -42, 0.6, '#ffb040', t); glow(c, 14, -46, 15, '#ffb040', 0.55);
   },
