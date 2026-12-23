@@ -110,6 +110,21 @@ for (const id in Q.FOLLOWERS) { const f = Q.FOLLOWERS[id]; both(f.name, id); bot
 const tr = reach(town, town.start.x, town.start.y);
 for (const p of town.props) if (p.kind === 'npc') ok(tr(p.x, p.y), 'npc reachable in town: ' + p.id);
 for (const b of T.BUILDS) { ok(tr(b.x, b.y), 'building stands on free ground: ' + b.id); ok(!town.props.some((p) => Math.hypot(p.x - b.x, p.y - b.y) < 0.9), 'building blocks nobody: ' + b.id); }
+{ // every land has its own gate
+  const { WAYS } = await import('../src/data.js');
+  ok(WAYS.length === ACTS.length, 'one way out per act');
+  WAYS.forEach((g, i) => {
+    both(g.name, 'way ' + i); both(g.to, 'way to ' + i);
+    for (const acts of [0, 1, 2, 3, 4, 5]) {
+      const m = townMap(g.town, acts), r = reach(m, m.start.x, m.start.y), p = m.props.find((q) => q.kind === 'way' && q.way === i), at = Math.floor(g.y) * m.w + Math.floor(g.x);
+      ok(p && p.locked === acts < i && p.goal === (acts === i), 'gate state ' + i + '/' + acts);
+      ok((m.tiles[at] === 1) === !p.locked, 'a locked gate is shut ' + i + '/' + acts);
+      if (!p.locked) ok(r(g.x, g.y), 'gate reachable ' + i + '/' + acts);
+      ok(!m.props.some((q) => q !== p && Math.hypot(q.x - g.x, q.y - g.y) < 2), 'nobody blocks gate ' + i);
+      ok(m.road.size > 8, 'a path leads to the gates');
+    }
+  });
+}
 ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind === 'lantern'), 'town has a well and a lantern');
 
 { // two copies of the saved games, on this device and in Google Drive

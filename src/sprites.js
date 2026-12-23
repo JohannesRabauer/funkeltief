@@ -756,6 +756,7 @@ export function drawProp(c, p, t, G) {
       E(c, 0, -10, 9 + Math.sin(t * 3) * 2, 5 + Math.sin(t * 3), 'rgba(140,90,255,0.55)', null); glow(c, 0, -12, 26, '#8a5aff', 0.4);
       P(c, [-20, -10, -20, -40], null, INK, 4.5, false); P(c, [20, -10, 20, -40], null, INK, 4.5, false); P(c, [-20, -10, -20, -40], null, WOOD, 2, false); P(c, [20, -10, 20, -40], null, WOOD, 2, false); P(c, [-26, -38, 0, -54, 26, -38], '#3a2a26');
       break;
+    case 'way': drawWay(c, p, t); break;
     case 'stall':
       RR(c, -20, -18, 40, 18, 2, '#4a3424'); P(c, [-18, -18, -18, -42], null, INK, 3, false); P(c, [18, -18, 18, -42], null, INK, 3, false);
       for (let i = 0; i < 4; i++) P(c, [-24 + i * 12, -40, -12 + i * 12, -40, -14 + i * 12, -52, -22 + i * 12, -52], i % 2 ? '#5a5248' : '#5a2426');
@@ -768,7 +769,7 @@ export function drawProp(c, p, t, G) {
       break;
     case 'cart': case 'wagon':
       shadow(c, 22); P(c, [-22, -10, 20, -10, 24, -24, -24, -24], '#5a4030'); P(c, [-22, -17, 22, -17], null, '#3a2a20', 1.5, false); P(c, [20, -14, 36, -8], null, INK, 3.5, false); P(c, [20, -14, 36, -8], null, WOOD, 1.6, false);
-      E(c, -12, -6, 8, 8, '#3a2a20', INK, 2); E(c, -12, -6, 2, 2, '#8a7a60', null); E(c, 12, -6, 8, 8, '#3a2a20', INK, 2); E(c, 12, -6, 2, 2, '#8a7a60', null); RR(c, -14, -34, 12, 10, 2, '#7a6a4a'); RR(c, 2, -32, 10, 8, 2, '#6a5a3e');
+      E(c, -12, -6, 8, 8, '#3a2a20', INK, 2); E(c, -12, -6, 2, 2, '#8a7a60', null); E(c, 12, -6, 8, 8, '#3a2a20', INK, 2); E(c, 12, -6, 2, 2, '#8a7a60', null); RR(c, -14, -34, 12, 10, 2, '#7a6a4a'); RR(c, 2, -32, 10, 8, 2, '#6a5a3e'); if (p.goal) goalMark(c, -48, t);
       break;
     case 'rock': shadow(c, 16); P(c, [-16, 0, -12, -18, -2, -28, 10, -22, 16, -8, 13, 2], '#5a5a62'); P(c, [-2, -28, 1, -10, 13, 2], null, '#3c3c44', 1.2, false); break;
     case 'brazier':
@@ -805,6 +806,54 @@ export function drawProp(c, p, t, G) {
       shadow(c, 9); glow(c, 0, -12, 22, '#ffd070', 0.5 + Math.sin(t * 4) * 0.15); RR(c, -7, -16 + Math.sin(t * 2) * 2, 14, 12, 2, '#b98a3a'); P(c, [-7, -10 + Math.sin(t * 2) * 2, 7, -10 + Math.sin(t * 2) * 2], null, INK, 1.2, false); E(c, 0, -10 + Math.sin(t * 2) * 2, 2, 2, '#ffe9a0', INK, 1);
       break;
   }
+}
+
+/** A trodden tile between a gate and the middle of the village. */
+export function drawRoad(c, x, y, h, stone) {
+  c.globalAlpha = stone ? 0.5 : 0.62; P(c, [x, y, x + 32, y + 16, x, y + 32, x - 32, y + 16], stone ? '#3c3a3e' : '#5a4530', null);
+  c.globalAlpha = 0.5; for (let i = 0; i < 3; i++) E(c, x - 15 + ((h >> (i * 4)) % 30), y + 10 + ((h >> (i * 5 + 2)) % 13), 3.2 - i * 0.6, 1.6, stone ? '#77747a' : '#8a7050', null);
+  c.globalAlpha = 1;
+}
+/** The way out into one of the five lands. The gap is two tiles wide and runs along p.ax. */
+function drawWay(c, p, t) {
+  const s = p.ax === 'x' ? 1 : -1, A = [-30 * s, -15], B = [30 * s, 15], both = (f) => { f(A[0], A[1], -s); f(B[0], B[1], s); };
+  const post = (x, y, h, w = 6) => { E(c, x, y, w + 4, 4, 'rgba(0,0,0,0.35)', null); P(c, [x, y, x, y - h], null, INK, w + 3, false); P(c, [x, y, x, y - h], null, WOOD, w, false); };
+  const beam = (y0, w, col) => { P(c, [A[0], A[1] - y0, B[0], B[1] - y0], null, INK, w + 3, false); P(c, [A[0], A[1] - y0, B[0], B[1] - y0], null, col, w, false); };
+  const lamp = (x, y) => { P(c, [x, y - 8, x, y], null, INK, 1.6, false); RR(c, x - 4, y, 8, 10, 2, '#ffb84a'); glow(c, x, y + 5, 20 + Math.sin(t * 5 + x) * 2, '#ffb040', 0.5); };
+  switch (p.way) {
+    case 0: // the field gate: a hay-hung beam, both wings standing open
+      both((x, y) => post(x, y, 58)); beam(56, 5, WOOD);
+      both((x, y, k) => { for (const h of [10, 22, 34]) P(c, [x, y - h, x + k * 26, y - h + 4], null, INK, 5, false); for (const h of [10, 22, 34]) P(c, [x, y - h, x + k * 26, y - h + 4], null, '#7a5a3c', 2.6, false); });
+      for (let i = -2; i <= 2; i++) { const x = i * 10 * s, y = i * 5 - 54; P(c, [x - 3, y, x + 3, y, x + 5 + Math.sin(t + i), y + 13, x - 5 + Math.sin(t + i), y + 13], '#c9a24a', INK, 1.4); P(c, [x - 3, y + 4, x + 3, y + 4], null, '#7a3a2a', 1.6, false); }
+      lamp(0, -44); break;
+    case 1: // the forest path: two dead trees that have grown together overhead
+      both((x, y, k) => { E(c, x, y, 13, 5, 'rgba(0,0,0,0.35)', null); P(c, [x - 8, y + 2, x - 4, y - 34, x - k * 10, y - 66, x - k * 20, y - 70 - k * 4, x - k * 5, y - 50, x + 5, y - 30, x + 8, y + 2], '#3a2c26'); P(c, [x + k * 3, y - 34, x + k * 18, y - 50], null, INK, 5, false); P(c, [x + k * 3, y - 34, x + k * 18, y - 50], null, '#3a2c26', 2.6, false); });
+      both((x, y, k) => { for (const [dx, dy, r] of [[k * 11, 2, 6], [-k * 9, 5, 4.4], [k * 5, -26, 4]]) { P(c, [x + dx, y + dy, x + dx, y + dy - r * 1.4], null, '#d8c8b0', r * 0.6, false); E(c, x + dx, y + dy - r * 1.5, r, r * 0.7, '#a85ab0', INK, 1.4); glow(c, x + dx, y + dy - r * 1.5, r * 3, '#d07ad0', 0.35 + Math.sin(t * 2 + dx) * 0.1); } });
+      break;
+    case 2: // the mine road: heavy props, rails and a pit lamp
+      for (const k of [-9, 9]) P(c, [k - 24 * s * -1, k * 0.5 * -s - 12, k + 24 * s * -1, k * 0.5 * -s + 12], null, '#8a8e9a', 2, false);
+      both((x, y) => post(x, y, 62, 9)); beam(62, 9, '#5a4030');
+      both((x, y, k) => { P(c, [x, y - 40, x - k * 14, y - 60 - k * 7], null, INK, 7, false); P(c, [x, y - 40, x - k * 14, y - 60 - k * 7], null, WOOD, 4, false); });
+      P(c, [-7, -60, 9, -76], null, INK, 4, false); P(c, [7, -60, -9, -76], null, INK, 4, false); P(c, [-7, -60, 9, -76], null, WOOD, 2, false); P(c, [7, -60, -9, -76], null, WOOD, 2, false); P(c, [3, -78, 9, -76, 14, -69], null, '#aab0bc', 3, false); P(c, [-3, -78, -9, -76, -14, -69], null, '#aab0bc', 3, false);
+      lamp(0, -48); break;
+    case 3: // the landing stage: planks over black water
+      E(c, 0, 0, 50, 25, '#16283a', INK, 2); E(c, Math.sin(t) * 6, 4, 26, 5, 'rgba(140,190,220,0.22)', null);
+      for (let i = -3; i <= 3; i++) P(c, [i * 7 * s - 20 * s * -1, i * 3.5 - 10, i * 7 * s + 20 * s * -1, i * 3.5 + 10], null, INK, 9, false); for (let i = -3; i <= 3; i++) P(c, [i * 7 * s - 20 * s * -1, i * 3.5 - 10, i * 7 * s + 20 * s * -1, i * 3.5 + 10], null, i % 2 ? '#6a5238' : '#5c4630', 6, false);
+      both((x, y) => { post(x, y, 34, 7); for (const h of [14, 18, 22]) P(c, [x - 5, y - h, x + 5, y - h + 1], null, '#c8b48a', 2, false); });
+      both((x, y, k) => { P(c, [x, y - 28, x + k * 11, y - 15, x + k * 22, y - 16], null, INK, 3.4, false); P(c, [x, y - 28, x + k * 11, y - 15, x + k * 22, y - 16], null, '#c8b48a', 1.6, false); });
+      P(c, [A[0], A[1] - 34, A[0], A[1] - 62, A[0] + 12 * s, A[1] - 60], null, INK, 4, false); lamp(A[0] + 12 * s, A[1] - 54); break;
+    default: // the pass road: snow-capped cairns with a torn banner
+      both((x, y, k) => { E(c, x, y, 17, 7, 'rgba(0,0,0,0.35)', null); P(c, [x - 16, y + 3, x - 13, y - 14, x + 13, y - 14, x + 16, y + 3], '#6a7078'); P(c, [x - 12, y - 14, x - 9, y - 32, x + 9, y - 32, x + 12, y - 14], '#7c828a'); P(c, [x - 8, y - 32, x - 5, y - 47, x + 6, y - 46, x + 8, y - 32], '#6a7078'); P(c, [x - 7, y - 42, x - 5, y - 50, x + 1, y - 53, x + 7, y - 49, x + 8, y - 41, x + 3, y - 44, x - 2, y - 40], '#eef4fa', INK, 1.4); P(c, [x - 14, y - 10, x - 12, y - 16, x + 12, y - 16, x + 14, y - 10, x + 5, y - 12, x - 4, y - 9], '#eef4fa', INK, 1.2);
+        const w = Math.sin(t * 2.4 + k) * 4; P(c, [x, y - 50, x, y - 84], null, INK, 4, false); P(c, [x, y - 84, x + 18, y - 80 + w * 0.4, x + 22 + w, y - 70, x + 15, y - 67, x, y - 66], '#3e5a86', INK, 1.6); });
+      for (let i = 0; i < 6; i++) { const k = (t * 0.25 + i / 6) % 1; E(c, Math.sin(i * 7 + t) * 34, -80 + k * 84, 1.5, 1.5, 'rgba(255,255,255,0.8)', null); }
+  }
+  if (p.locked) { for (const k of [0, 14]) { P(c, [A[0], A[1] - 8 - k, B[0], B[1] - 24 + k], null, INK, 9, false); P(c, [A[0], A[1] - 8 - k, B[0], B[1] - 24 + k], null, '#5a4030', 6, false); } }
+  else if (p.goal) goalMark(c, -98, t);
+}
+/** The arrow over the next step of the story. */
+function goalMark(c, y0, t) {
+  const y = y0 + Math.sin(t * 4) * 4;
+  P(c, [-9, y - 9, 0, y, 9, y - 9], null, INK, 7, false); P(c, [-9, y - 9, 0, y, 9, y - 9], null, '#ffe14d', 3.6, false); glow(c, 0, y - 4, 20, '#ffe14d', 0.4);
 }
 
 export function drawPickup(c, p, t) {

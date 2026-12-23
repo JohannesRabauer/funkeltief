@@ -36,7 +36,7 @@ Auf dem Weg hinab zog ihm das Dunkel vier davon aus den Händen. Jede fiel in ei
 
 ### Das Funkeltief
 
-Fünf Tiefen liegen unter dem Brunnen. Die Gänge verschieben sich, sobald keiner hinsieht.
+Fünf Tiefen liegen unter dem Land. Die Gänge verschieben sich, sobald keiner hinsieht. Jede Tiefe hat ihren eigenen Zugang: Von Laternenau führen das Feldtor (Faulfelder, Fäulniskeller), der Waldweg (Pilzwald, Sporengrotte) und der Landungssteg (Ertrunkenes Ufer, Versunkenes Archiv) hinaus, von Graustein die Minenstraße (Scherbenhang, Scherbenminen) und der Passweg (Frostpass, Wachtfeste). Der Brunnen in der Dorfmitte geht senkrecht bis in den Abgrund. Benutzbar ist er erst am Ende, wenn Wolfram verrät, wo die Sprossen sind.
 
 1. **Fäulniskeller** – die Vorratskeller des Dorfs. Aasratten, Blutfledermäuse, Gruftspinnen und Irrglut: Funken der Herdflamme, die durch die Luft treiben und suchen, was brennt. Die Herdflamme fiel in ein Rattennest. Die **Aasmutter** hat seitdem tausend Junge, Worte und einen Hunger, der nicht aufhört.
 2. **Sporengrotte** – Pilzwirte, Fäulnisspucker, Säureschlick, Panzerkäfer. Der Gärtner **Knoll** stieg hinab, um herauszufinden, warum oben nichts mehr wuchs. Die Saatflamme ließ alles wachsen, auch auf ihm.
@@ -121,7 +121,7 @@ On the way down the Dark pulled four of them out of his hands. Each fell into a 
 
 ### The Glimmerdeep
 
-Five depths lie beneath the well. The tunnels shift as soon as nobody is looking.
+Five depths lie beneath the land. The tunnels shift as soon as nobody is looking. Each depth has its own way in: from Lanternbrook the field gate (Blighted Fields, Rot Cellars), the forest path (Fungal Woods, Spore Grotto) and the landing stage (Drowned Shore, Sunken Archive); from Greystone the mine road (Shard Slopes, Shard Mines) and the pass road (Frost Pass, Watch Keep). The well in the middle of the village drops straight down to the Abyss. It is no use until the end, when Wolfram tells you where the rungs are.
 
 1. **Rot Cellars** – the village's storage cellars. Carrion rats, blood bats, crypt spiders and ember wisps: sparks of the Hearth Flame that drift through the air looking for things to burn. The Hearth Flame fell into a rat's nest. Since then the **Carrion Mother** has had a thousand young, words, and a hunger that does not stop.
 2. **Spore Grotto** – fungal husks, rot spitters, acid ooze, ironshell beetles. **Knoll** the gardener climbed down to find out why nothing would grow up top. The Seed Flame made everything grow, on him as well.

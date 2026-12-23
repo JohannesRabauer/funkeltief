@@ -35,7 +35,7 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 ### Was steckt drin?
 
 - Fünf Akte mit je neun Ebenen: erst zwei unter freiem Himmel (Faulfelder, Pilzwald, Scherbenhang, Ertrunkenes Ufer, Frostpass), dann sieben in der Tiefe, mit zwei Anführern und einem Endgegner: Fäulniskeller, Sporengrotte, Scherbenminen, Versunkenes Archiv, Wachtfeste
-- Zwei Dörfer: Laternenau und ab dem dritten Akt Graustein
+- Zwei Dörfer: Laternenau und ab dem dritten Akt Graustein, mit einem eigenen Weg hinaus in jedes der fünf Gebiete
 - Bis zu drei Gefährten aus sechs, darunter ein Hund
 - 22 Nebenaufträge, zehn Vermisste zum Befreien und endlose Kopfgelder
 - Minispiele: Schlösser knacken, angeln, würfeln
@@ -84,7 +84,7 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 ### What’s in it?
 
 - Five acts of nine floors each: two under the open sky first (Blighted Fields, Fungal Woods, Shard Slopes, Drowned Shore, Frost Pass), then seven in the deep, with two champions and a boss: Rot Cellars, Spore Grotto, Shard Mines, Sunken Archive, Watch Keep
-- Two villages: Lanternbrook and, from the third act, Greystone
+- Two villages: Lanternbrook and, from the third act, Greystone, with a separate way out to each of the five lands
 - Up to three companions out of six, one of them a dog
 - 22 side quests, ten missing people to free and endless bounties
 - Mini-games: lock picking, fishing, dice

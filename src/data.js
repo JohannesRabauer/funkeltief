@@ -44,6 +44,14 @@ export const WILDS = [
   { name: { de: 'Ertrunkenes Ufer', en: 'Drowned Shore' }, nature: 'pillar', sky: ['14,24,46', 0.32, 'rain'], pal: { bg: '#0a0e16', f1: '#7f8fa0', f2: '#768698', deco: '#4a6a8a', wt: '#4a5a6a', wl: '#3c4a5a', wr: '#303c4a' } },
   { name: { de: 'Frostpass', en: 'Frost Pass' }, nature: 'pine', sky: ['40,60,90', 0.1, 'snow'], pal: { bg: '#10141c', f1: '#d8e2ea', f2: '#ccd8e2', deco: '#9ab8d0', wt: '#8a9aa8', wl: '#6a7a88', wr: '#566472' } },
 ];
+/** How each land is reached: which village, where its gate stands, and along which axis the gap in the fence runs. */
+export const WAYS = [
+  { town: 0, x: 0.9, y: 10, ax: 'y', icon: '🌾', name: { de: 'Feldtor', en: 'Field Gate' }, to: { de: 'Zum Feldtor', en: 'To the field gate' } },
+  { town: 0, x: 14, y: 0.9, ax: 'x', icon: '🍄', name: { de: 'Waldweg', en: 'Forest Path' }, to: { de: 'Zum Waldweg', en: 'To the forest path' } },
+  { town: 1, x: 0.9, y: 10, ax: 'y', icon: '⛏️', name: { de: 'Minenstraße', en: 'Mine Road' }, to: { de: 'Zur Minenstraße', en: 'To the mine road' } },
+  { town: 0, x: 23.1, y: 10, ax: 'y', icon: '⚓', name: { de: 'Landungssteg', en: 'Landing Stage' }, to: { de: 'Zum Landungssteg', en: 'To the landing stage' } },
+  { town: 1, x: 14, y: 0.9, ax: 'x', icon: '🏔️', name: { de: 'Passweg', en: 'Pass Road' }, to: { de: 'Zum Passweg', en: 'To the pass road' } },
+];
 export const zoneName = (f) => (isWild(f) ? WILDS[actOfFloor(f)] : ACTS[actOfFloor(f)]).name;
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;

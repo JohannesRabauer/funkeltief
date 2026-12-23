@@ -1,5 +1,5 @@
 // Funkeltief – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, zoneName, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
+import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait, itemIcon } from './sprites.js';
@@ -177,7 +177,8 @@ function minimap(G, P, M) {
   }
   const dot = (x, y, col, s) => { c.fillStyle = col; c.fillRect(x - s / 2, y - s / 2, s, s); };
   for (const p of G.props) if (G.explored[Math.floor(p.y) * m.w + Math.floor(p.x)]) {
-    if (p.kind === 'stairs' || p.kind === 'well' || p.kind === 'portal') dot(p.x, p.y, '#ffe14d', 3);
+    if (p.kind === 'stairs' || (p.kind === 'well' && P.acts >= 5) || p.kind === 'portal' || (p.kind === 'way' && p.goal)) dot(p.x, p.y, '#ffe14d', 3);
+    else if (p.kind === 'way') dot(p.x, p.y, p.locked ? '#7a6a5a' : '#d8a860', 2.4);
     else if (p.kind === 'light') dot(p.x, p.y, '#ffffff', 3);
     else if (p.kind === 'npc') dot(p.x, p.y, '#7ee58a', 2);
     else if (p.kind === 'chest' && !p.open) dot(p.x, p.y, '#ff9a3d', 2);
@@ -304,16 +305,10 @@ const PANELS = {
       <div class="shoprow"><div><b>🧪 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
       <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr(P.town ? 'buy_bag_d1' : 'buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
   },
-  well(P) {
-    let h = '';
-    const cur = P.acts * FPA;
-    if (P.acts < 5 && P.maxFloor > cur + 1) h += `<button class="btn go wide" data-act="floor:${P.maxFloor}">▶ ${tr('well_continue', { n: P.maxFloor })}</button>`;
-    ACTS.forEach((a, i) => {
-      const open = P.acts >= i;
-      h += `<button class="btn wide act${open ? '' : ' dim'}" ${open ? `data-act="floor:${i * FPA + 1}"` : 'disabled'} style="--rc:${a.light}"><b>${tr('act', { n: i + 1 })}: ${L(a.name)}</b><small>${open ? tr('floor', { n: i * FPA + 1 }) + (P.acts > i ? ' ⭐' : '') : '🔒 ' + tr('well_locked')}</small></button>`;
-    });
-    if (P.acts >= 5) h += `<button class="btn go wide" data-act="floor:${Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor)}">🕳️ ${tr('depths')} · ${tr('floor', { n: Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor) })}</button>`;
-    return ['🕳️ ' + tr('well'), h];
+  way(P) {
+    const i = A.G.way, a = ACTS[i], first = i * FPA + 1;
+    return [WAYS[i].icon + ' ' + L(WAYS[i].name), `<button class="btn go wide" data-act="floor:${P.maxFloor}">▶ ${tr('well_continue', { n: P.maxFloor })}</button>
+      <button class="btn wide act" data-act="floor:${first}" style="--rc:${a.light}"><b>${L(zoneName(first))}</b><small>${tr('way_again', { n: first })}</small></button>`];
   },
 };
 function render() {

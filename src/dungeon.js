@@ -1,6 +1,6 @@
 // Funkeltief – procedural dungeon generation (pure, testable in Node).
 import { HOMES } from './quests.js';
-import { ACTS, WILDS, isWild, actOfFloor, isBossFloor, CAMPAIGN_FLOORS, FLOORS_PER_ACT, tierOf } from './data.js';
+import { ACTS, WAYS, WILDS, isWild, actOfFloor, isBossFloor, CAMPAIGN_FLOORS, FLOORS_PER_ACT, tierOf } from './data.js';
 
 export function rng32(seed) {
   let a = seed >>> 0;
@@ -183,13 +183,13 @@ export function generate(floor, seed) {
 const TOWN1 = [
   '########################',
   '#......................#',
-  '#.T..........T.......T.#',
+  '#.T....T.............T.#',
   '#...HH....HH.....HH....#',
   '#...HH....HH.....HH....#',
   '#......................#',
   '#......................#',
   '#......................#',
-  '#.T.........L........T.#',
+  '#.T.........L..........#',
   '#.....B..........S.....#',
   '#......................#',
   '#......................#',
@@ -224,7 +224,25 @@ const TOWN2 = [
   '#......................#',
   '########################',
 ];
-export function townMap(which = 0) {
+/** Opens the fence for every way out of this village and lays a trodden path from there to the middle. */
+function openWays(map, acts) {
+  const { w, h, tiles } = map; map.road = new Set();
+  WAYS.forEach((g, act) => {
+    if (g.town !== map.which) return;
+    const locked = acts < act, cx = Math.floor(g.x), cy = Math.floor(g.y);
+    const gap = g.ax === 'y' ? [cy * w + cx, (cy - 1) * w + cx] : [cy * w + cx, cy * w + cx - 1];
+    for (const i of gap) { tiles[i] = locked ? 2 : 1; map.road.add(i); }
+    map.props.push({ kind: 'way', way: act, ax: g.ax, x: g.x, y: g.y, locked, goal: acts === act });
+    // shortest walk to the middle, turning as rarely as possible
+    const inward = g.ax === 'y' ? (g.x < w / 2 ? 1 : -1) : w, goal = Math.floor(map.start.y) * w + Math.floor(map.start.x), from = gap[0] + inward;
+    const D = new Int32Array(w * h).fill(-1), q = [goal]; D[goal] = 0;
+    for (let k = 0; k < q.length; k++) for (const s of [1, -1, w, -w]) { const n = q[k] + s; if (tiles[n] === 1 && D[n] < 0) { D[n] = D[q[k]] + 1; q.push(n); } }
+    let c = from, dir = inward;
+    while (D[c] > 0) { map.road.add(c); if (D[c + dir] !== D[c] - 1) dir = [1, -1, w, -w].find((s) => D[c + s] === D[c] - 1); c += dir; }
+  });
+  return map;
+}
+export function townMap(which = 0, acts = 5) {
   const people = HOMES.map(([x, y], i) => ({ kind: 'npc', id: 'v' + i, x, y, saved: i })).filter((p) => (p.saved < 5 ? 0 : 1) === which);
   const TOWN = which ? TOWN2 : TOWN1;
   const H = TOWN.length, W = TOWN[0].length;
@@ -247,7 +265,7 @@ export function townMap(which = 0) {
   if (which) {
     props.push({ kind: 'npc', id: 'mara', x: 19.5, y: 8.6 }, { kind: 'npc', id: 'wirt', x: 10.5, y: 14.6 }, { kind: 'npc', id: 'brakka', x: 6.5, y: 10.5 });
     props.push(...people);
-    return { w: W, h: H, tiles, rooms: [], floor: 0, town: true, which, spawns: [], props, start: { x: 12.5, y: 9.5 }, exit: null, boss: null };
+    return openWays({ w: W, h: H, tiles, rooms: [], floor: 0, town: true, which, spawns: [], props, start: { x: 12.5, y: 9.5 }, exit: null, boss: null }, acts);
   }
   props.push(...people);
   props.push({ kind: 'pond', x: 20.5, y: 6.5 }); tiles[6 * W + 20] = 2;
@@ -259,5 +277,5 @@ export function townMap(which = 0) {
   props.push({ kind: 'npc', id: 'crab', x: 15.5, y: 14.5, act: 2 });
   props.push({ kind: 'npc', id: 'kleckso', x: 15.5, y: 6.5, act: 3 });
   props.push({ kind: 'npc', id: 'king', x: 12.5, y: 5.5, act: 4 });
-  return { w: W, h: H, tiles, rooms: [], floor: 0, town: true, which: 0, spawns: [], props, start: { x: 12.5, y: 11.5 }, exit: null, boss: null };
+  return openWays({ w: W, h: H, tiles, rooms: [], floor: 0, town: true, which: 0, spawns: [], props, start: { x: 12.5, y: 11.5 }, exit: null, boss: null }, acts);
 }

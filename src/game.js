@@ -1,6 +1,6 @@
 // Funkeltief – game loop, combat, AI, input and rendering.
 import {
-  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
+  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult,
   rollItem, itemName, itemPrice, potionPrice, bagPrice,
 } from './data.js';
@@ -262,12 +262,16 @@ function loadMap(map, pal) {
 }
 export function enterTown(first) {
   if (P !== lead) return as(lead, () => enterTown(first));
+  const back = G.floor && G.floor <= CAMPAIGN_FLOORS ? WAYS[actOfFloor(G.floor)] : null;
   G.floor = 0; G.lights = P.acts;
   if (P.acts < 2) P.town = 0;
-  const tm = townMap(P.town || 0); tm.town = true;
+  const tm = townMap(P.town || 0, P.acts); tm.town = true;
+  // whoever comes home walks in through the gate they left by
+  if (back && back.town === (P.town || 0)) tm.start = back.ax === 'x' ? { x: back.x, y: 3.2 } : { x: back.x < 12 ? 3 : tm.w - 3, y: back.y };
   loadMap(tm, P.town ? TOWN2_PAL : TOWN_PAL);
   G.explored.fill(1);
   G.props = G.props.filter((p) => (p.act == null || P.acts > p.act) && (p.saved == null || P.saved.includes(p.saved)));
+  for (const p of G.props) if (p.kind === 'cart') p.goal = P.acts < 5 && WAYS[P.acts].town !== (P.town || 0);
   spawnHens(); if (!P.town) placeBuilds();
   for (const h of heroes()) { h.hp = h.maxHp; h.res = h.maxRes; } spawnCompany();
   setMusicKey(0);
@@ -1197,7 +1201,7 @@ function pickup(p, dt) {
       else if (!p.warned || G.t - p.warned > 3) { p.warned = G.t; ui.toast('🎒 ' + tr('bagfull')); }
     }
 }
-const USABLE = (p) => p.kind === 'npc' || p.kind === 'well' || p.kind === 'stairs' || p.kind === 'portal' || p.kind === 'cart' || p.kind === 'board' || p.kind === 'pond' || (p.kind === 'camp' && !p.used) || (p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave);
+const USABLE = (p) => p.kind === 'npc' || p.kind === 'well' || p.kind === 'way' || p.kind === 'stairs' || p.kind === 'portal' || p.kind === 'cart' || p.kind === 'board' || p.kind === 'pond' || (p.kind === 'camp' && !p.used) || (p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave);
 function updateProps(dt) {
   for (const p of G.props) as(nearHero(p), () => touchProp(p, dt));
   if (G.props.some((p) => p.gone)) G.props = G.props.filter((p) => !p.gone);
@@ -1228,7 +1232,7 @@ function touchProp(p, dt) {
       p.gone = true; P.acts = Math.max(P.acts, p.act + 1); G.lights = P.acts; sfx('win'); burst(p.x, p.y, p.color, 30); shake(0.4); flash(p.x, p.y, 500, p.color, 1);
       ui.toast('🔥 ' + tr('gotlight', { s: L(STORY.LIGHTS[p.act]) }));
       save();
-      if (p.act === 4) G.sched.push({ own: P, t: 1.5, fn: () => ui.story(TALES.ending(P), () => enterTown()) });
+      if (p.act === 4) G.sched.push({ own: P, t: 1.5, fn: () => ui.story(TALES.ending(P), () => { lead.town = 0; enterTown(); }) });
       else G.props.push({ kind: 'portal', x: p.x, y: p.y });
     }
 }
@@ -1248,6 +1252,12 @@ export function build(id) {
   P.gold -= b.cost; P.built.push(id); for (const h of heroes()) as(h, recalc); if (!P.town) placeBuilds(); sfx('win'); ui.dirty = true; save(); return b;
 }
 function placeBuilds() { for (const b of TALES.BUILDS) if (P.built.includes(b.id) && !G.props.some((p) => p.id === b.id)) G.props.push({ kind: 'built', id: b.id, x: b.x, y: b.y }); }
+/** Out through one of the gates. Asks only if there is a floor to continue on. */
+function takeWay(p) {
+  if (p.locked) return ui.toast('🔒 ' + tr('way_locked', { s: L(STORY.LIGHTS[p.way - 1]) }));
+  const first = p.way * FLOORS_PER_ACT + 1;
+  if (P.maxFloor > first && actOfFloor(P.maxFloor) === p.way && P.acts === p.way) { G.way = p.way; ui.open('way'); } else enterFloor(first);
+}
 export function interact() {
   const p = P.near;
   if (!p || G.paused || P.dead) return;
@@ -1255,7 +1265,8 @@ export function interact() {
   const tale = p.kind === 'npc' && taleOf(p.id);
   if (tale) { P.flags['t_' + tale.id] = 1; ui.dialog(tale.lines, () => { sfx('item'); burst(p.x, p.y, '#ffd890', 12); gainXp(6 * xpScale(Math.max(1, P.maxFloor))); save(); }); return; }
   if (p.kind === 'camp') return rest(p);
-  if (p.kind === 'well') ui.open('well');
+  if (p.kind === 'well') { if (P.acts < 5) ui.toast('🕳️ ' + tr('well_deep')); else enterFloor(Math.max(CAMPAIGN_FLOORS + 1, P.maxFloor)); }
+  else if (p.kind === 'way') takeWay(p);
   else if (p.kind === 'stairs') enterFloor(G.floor + 1);
   else if (p.kind === 'portal') enterTown();
   else if (p.kind === 'cart') { if (P.acts < 2) ui.toast('🛒 ' + tr('cart_closed')); else { P.town = P.town ? 0 : 1; sfx('stairs'); enterTown(); } }
@@ -1273,7 +1284,8 @@ export function interact() {
 }
 export function promptText() {
   const p = G.near; if (!p) return '';
-  if (p.kind === 'well') return '🕳️ ' + tr('p_well');
+  if (p.kind === 'well') return '🕳️ ' + tr(P.acts < 5 ? 'p_well0' : 'p_well');
+  if (p.kind === 'way') return (p.locked ? '🔒' : WAYS[p.way].icon) + ' ' + L(WAYS[p.way].name) + ': ' + L(WILDS[p.way].name);
   if (p.kind === 'stairs') return '⬇️ ' + tr('p_stairs');
   if (p.kind === 'portal') return '🏠 ' + tr('p_portal');
   if (p.kind === 'cart') return '🛒 ' + tr(P.town ? 'p_cart0' : 'p_cart1');
@@ -1289,8 +1301,9 @@ export function promptText() {
 export function questText() {
   if (!G.floor) {
     const st = Math.min(P.acts, 5);
-    if (!P.flags['oma' + st]) return tr('q_oma');
-    return st >= 5 ? tr('q_endless') : tr('q_well', { s: L(ACTS[st].name) });
+    if (!P.flags['oma' + st]) return tr(P.town ? 'q_oma1' : 'q_oma');
+    if (st >= 5) return tr('q_endless');
+    return WAYS[st].town === (P.town || 0) ? L(WAYS[st].to) + ': ' + L(ACTS[st].name) : tr(P.town ? 'q_ride0' : 'q_ride1');
   }
   if (G.props.some((p) => p.kind === 'light')) return tr('q_light');
   if (G.boss && !G.boss.dead) return tr('q_boss', { s: L(G.boss.def.short) });
@@ -1370,7 +1383,7 @@ function draw(dt) {
     if (!G.explored[i]) continue;
     const sx = (x - y) * 32, sy = (x + y) * 16;
     if (Math.abs(sx - G.cam.x) > hw || Math.abs(sy - G.cam.y) > hh) continue;
-    if (m.tiles[i]) { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1); }
+    if (m.tiles[i]) { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1); if (m.road && m.road.has(i)) S.drawRoad(c, sx, sy, h, P.town); }
     else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy, low: G.edge[i] === 2, torch: G.torch[i] });
   }
   // ground decals
@@ -1476,6 +1489,7 @@ function gatherLights() {
       case 'lantern': L_(x, y - 64, 170 + G.lights * 75, '#ffd890', 0.45 + G.lights * 0.11, 0.4 + G.lights * 0.08); break;
       case 'house': L_(x - 38, y - 28, 150, '#ffb040', 0.75, 0.9); break;
       case 'well': L_(x, y - 12, 130, '#8a5aff', 0.7, 1.2); break;
+      case 'way': L_(x, y - 34, p.goal ? 210 : 130, p.way === 4 ? '#a8d0ff' : '#ffb060', p.locked ? 0.3 : 0.8, 1); break;
       case 'stall': L_(x, y - 24, 120, '#ffb060', 0.6, 0.6); break;
       case 'npc': if (p.id === 'oma') L_(x + 14, y - 48, 150, '#ffb040', 0.85, 1); else if (p.id === 'krims') L_(x, y - 37, 90, '#ffd84d', 0.6, 0.8); else if (p.id === 'king') L_(x + 22, y - 60, 110, '#b78cff', 0.6, 1); break;
     }
