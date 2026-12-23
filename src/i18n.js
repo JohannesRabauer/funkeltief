@@ -47,6 +47,7 @@ export const UI = {
   p_well: ['In den Brunnen', 'Into the well'],
   p_stairs: ['Hinabsteigen', 'Go down'],
   p_portal: ['Nach Laternenau', 'To Lanternbrook'],
+  cocoa: ['Kakao-Mut ×{n}: Du haust fester zu und hältst mehr aus!', 'Cocoa courage ×{n}: you hit harder and take less!'],
   asleep: ['Du bist kurz eingenickt …', 'You nodded off for a moment …'],
   asleep_sub: ['Kein Problem! Ein Schluck Kakao, und weiter geht’s.', 'No problem! A sip of cocoa, and on you go.'],
   wake: ['Aufwachen', 'Wake up'],

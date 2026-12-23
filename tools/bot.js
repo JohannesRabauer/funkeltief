@@ -2,6 +2,8 @@
 //   await import('/tools/bot.js'); botLive()   // or botRun(120) to fast-forward two minutes
 // It walks to enemies, fights, loots, equips better gear, spends points and takes the stairs.
 const FT = window.FT;
+// same weights as the game's own "power" number
+const W8 = { dmg: 1, hp: 0.3, armor: 0.6, crit: 1.5, haste: 1.2, move: 0.8, cdr: 1, gold: 0.2, leech: 3 };
 const log = (window.botLog = []);
 function nextStep(G, P, tx, ty) {
   const m = G.map, W = m.w, start = Math.floor(P.y) * W + Math.floor(P.x), goal = Math.floor(ty) * W + Math.floor(tx);
@@ -16,7 +18,7 @@ function nextStep(G, P, tx, ty) {
   const n = prev[start];
   return [(n % W) + 0.5, Math.floor(n / W) + 0.5];
 }
-let lastFloor = -1, minHp = 1, bossT = 0, bossMin = 1;
+let lastFloor = -1, minHp = 1, bossT = 0, bossMin = 1, goal = null;
 function botTick() {
   const G = FT.G, P = FT.P, k = FT.keys;
   if (!P) return;
@@ -32,17 +34,24 @@ function botTick() {
   if (G.floor !== lastFloor) { lastFloor = G.floor; log.push(`floor ${G.floor} at ${Math.round(G.t)}s, level ${P.level}, hp ${P.maxHp}, dmg ${Math.round(P.dmg)}, gold ${P.gold}, potions ${P.potions}, lowest health before: ${Math.round(minHp * 100)}%`); minHp = 1; }
   G.touch = true;
   // gear and skills
-  for (const it of [...P.inv]) { const cur = P.equip[it.slot]; const pw = (x) => Object.values(x.aff).reduce((a, b) => a + b, 0); if (!cur || pw(it) > pw(cur)) { document.getElementById('bBag').click(); document.querySelector(`[data-act="sel:${it.id}"]`).click(); document.querySelector('[data-act=equip]').click(); document.getElementById('modalClose').click(); return; } }
+  for (const it of [...P.inv]) { const cur = P.equip[it.slot]; const pw = (x) => Object.entries(x.aff).reduce((a, [k, v]) => a + v * (W8[k] || 1), 0); if (!cur || pw(it) > pw(cur)) { document.getElementById('bBag').click(); document.querySelector(`[data-act="sel:${it.id}"]`).click(); document.querySelector('[data-act=equip]').click(); document.getElementById('modalClose').click(); return; } }
   if (P.inv.length > 18) { document.getElementById('bBag').click(); const b = document.querySelector('[data-act=sellcommon]'); if (b) b.click(); const first = document.querySelector('.grid [data-act^=sel]'); if (first) { first.click(); const s = document.querySelector('[data-act=sell]'); if (s) s.click(); } document.getElementById('modalClose').click(); return; }
   if (P.points > 0) { document.getElementById('bSkills').click(); const b = document.querySelector('[data-act^=rank]'); if (b) b.click(); document.getElementById('modalClose').click(); if (!b) P.points = 0; return; }
   if (P.hp < P.maxHp * 0.4) document.getElementById('bPot').dispatchEvent(new PointerEvent('pointerdown'));
-  let best = null, bd = 1e9;
-  for (const e of G.enemies) { if (e.dead || e.def.prop) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < bd) { bd = d; best = e; } }
-  let tx, ty, fight = false;
-  const want = G.pickups.find((p) => p.kind !== 'heart' && p.kind !== 'potion' && !p.warned) || G.props.find((p) => (p.kind === 'chest' && !p.open) || p.kind === 'page' || p.kind === 'light' || (p.kind === 'shrine' && !p.used));
-  if (best && (best.awake || bd < 5)) { tx = best.x; ty = best.y; fight = true; }
-  else if (want) { tx = want.x; ty = want.y; }
-  else if (best) { tx = best.x; ty = best.y; fight = true; }
+  // pick a target and stick with it until it is gone, so two targets can never pull the bot back and forth
+  const alive = (e) => e && !e.dead && G.enemies.includes(e);
+  let near = null, nd = 1e9;
+  for (const e of G.enemies) { if (e.dead || e.def.prop) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < nd) { nd = d; near = e; } }
+  if (near && near.awake && nd < 6) goal = { e: near };
+  const stale = !goal || goal.floor !== G.floor || (goal.e ? !alive(goal.e) : goal.p ? !(G.pickups.includes(goal.p) && !goal.p.warned) : goal.o ? (goal.o.open || goal.o.used || !G.props.includes(goal.o)) : true) || G.t - goal.t > 40;
+  if (stale) {
+    const p = G.pickups.find((p) => p.kind !== 'heart' && p.kind !== 'potion' && !p.warned);
+    const o = G.props.find((p) => (p.kind === 'chest' && !p.open) || p.kind === 'page' || p.kind === 'light' || (p.kind === 'shrine' && !p.used));
+    goal = near && (near.awake || nd < 5) ? { e: near } : p ? { p } : o ? { o } : near ? { e: near } : null;
+    if (goal) { goal.floor = G.floor; goal.t = G.t; }
+  } else if (goal.floor == null) { goal.floor = G.floor; goal.t = G.t; }
+  let tx, ty, fight = false, best = goal && goal.e, bd = best ? Math.hypot(best.x - P.x, best.y - P.y) : 1e9;
+  if (goal) { const g = goal.e || goal.p || goal.o; tx = g.x; ty = g.y; fight = !!goal.e; }
   else { const s = G.props.find((p) => p.kind === 'stairs') || G.props.find((p) => p.kind === 'portal'); if (!s) return; tx = s.x; ty = s.y; if (G.near === s) { document.getElementById('prompt').dispatchEvent(new PointerEvent('pointerdown')); return; } }
   const ranged = false;
   const step = (fight && bd < 1.3) || ranged ? null : nextStep(G, P, tx, ty);
@@ -61,4 +70,11 @@ window.botCampaign = (cls, maxMinutes = 90) => {
   document.getElementById('storySkip').click(); FT.enterFloor(1);
   for (let i = 0; i < maxMinutes; i++) { botRun(60); if (!FT.G.floor) { if (FT.P.acts >= 5) break; FT.enterFloor(FT.P.acts * 3 + 1); } }
   return { cls, acts: FT.P.acts, level: FT.P.level, minutes: Math.round(FT.G.t / 60), kills: FT.P.kills, pages: FT.P.pages.length, log };
+};
+// one-line summary of a whole campaign: lowest health per floor, and per boss "seconds/lowest health"
+window.botReport = (cls, maxMinutes = 60) => {
+  const r = botCampaign(cls, maxMinutes), P = FT.P;
+  const lows = r.log.filter((l) => l.includes('before:')).map((l) => l.match(/before: (\d+)/)[1]);
+  const bosses = r.log.filter((l) => l.includes('boss on')).map((l) => l.match(/took (\d+)s, lowest health (\d+)%/).slice(1, 3).join('s/') + '%');
+  return JSON.stringify({ cls, acts: r.acts, level: r.level, minutes: r.minutes, pages: r.pages, naps: r.log.filter((l) => l.includes('asleep')).length, floorLows: lows.join(','), bosses: bosses.join(' '), gold: P.gold, potions: P.potions, hp: P.maxHp });
 };

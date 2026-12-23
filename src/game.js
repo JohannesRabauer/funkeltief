@@ -92,7 +92,7 @@ function loadMap(map, pal) {
   G.enemies = []; G.shots = []; G.minions = []; G.pickups = []; G.zones = []; G.warns = []; G.fx = []; G.texts = []; G.sched = [];
   G.props = map.props.map((p) => ({ ...p }));
   G.boss = null; G.near = null;
-  P.x = map.start.x; P.y = map.start.y; P.dash = null; P.moveTo = null; P.dead = false; P.buffs = P.buffs.filter((b) => !b.form);
+  P.x = map.start.x; P.y = map.start.y; P.dash = null; P.moveTo = null; P.dead = false; P.cocoa = 0; P.buffs = P.buffs.filter((b) => !b.form);
   const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy;
   mouse.l = mouse.r = false; input.atk = false;
   flow(); reveal();
@@ -190,12 +190,12 @@ function gainXp(n) {
 function mkEnemy(type, x, y, elite) {
   const d = ENEMIES[type], f = Math.max(1, G.floor);
   const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f)) * (elite ? 3.5 : 1));
-  return { type, def: d, x, y, r: d.r * (elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 1.7 * dmgScale(f) * (elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
+  return { type, def: d, x, y, r: d.r * (elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * dmgScale(f) * (elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 function mkBoss(type, x, y) {
   const d = BOSSES[type], f = G.floor;
   const hp = Math.round(d.hp * 3.6 * hpScale(f));
-  return { type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.6 * dmgScale(f), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
+  return { type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * dmgScale(f), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
 }
 function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face = s > 0 ? 1 : -1; }
 function steer(e, tx, ty, sp, dt) {
@@ -316,6 +316,7 @@ function hitEnemy(e, dmg, o = {}) {
   if (e.dead) return;
   let crit = false;
   if (!o.dot && !e.def.prop && rnd() * 100 < P.crit) { dmg *= 2; crit = true; }
+  dmg *= 1 + 0.15 * (P.cocoa || 0);
   dmg = Math.max(1, Math.round(dmg * (0.9 + rnd() * 0.2)));
   e.hp -= dmg; e.flash = 1;
   if (!e.awake) wake(e);
@@ -379,6 +380,7 @@ function bossDown(e) {
 export function hurtPlayer(dmg) {
   if (P.dead || !G.floor || B('invuln') || (P.dash && P.dash.inv)) return;
   dmg *= 100 / (100 + P.s.armor);
+  dmg *= 1 - 0.1 * (P.cocoa || 0);
   for (const b of P.buffs) if (b.shield) dmg *= b.shield;
   dmg = Math.max(1, Math.round(dmg));
   P.hp -= dmg; P.hurtT = 0.25;
@@ -388,6 +390,8 @@ export function hurtPlayer(dmg) {
     ui.asleep(() => {
       P.dead = false; P.hp = P.maxHp; P.res = P.maxRes; P.x = G.map.start.x; P.y = G.map.start.y; P.buffs = []; P.dash = null;
       G.shots = []; G.warns = []; G.minions = [];
+      // cocoa courage: every nap on the same floor makes the hero a bit stronger, so nobody gets stuck
+      P.cocoa = Math.min(6, (P.cocoa || 0) + 1); ui.toast('☕ ' + tr('cocoa', { n: P.cocoa }));
       if (G.boss && !G.boss.dead) { G.boss.hp = G.boss.maxHp; G.boss.awake = false; G.boss.state = 'idle'; G.boss.x = G.map.boss.x; G.boss.y = G.map.boss.y; }
       for (const e of G.enemies) if (!e.boss && e.awake && dist(e, P) < 6) e.awake = false;
     });
@@ -863,7 +867,7 @@ export function boot() {
   const d = loadRaw();
   if (d.settings) Object.assign(G.settings, d.settings);
   audio.sound = G.settings.sound; audio.music = G.settings.music;
-  setLang(d.lang || ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en'));
+  setLang(d.lang || 'de'); // German unless the player picked English before
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);

@@ -21,7 +21,7 @@ export const ui = {
   loot(item) {
     const P = A.getP(), better = isBetter(item, P);
     const d = document.createElement('div'); d.style.color = RARITY[item.rar].color; d.textContent = (better ? '⬆ ' : '') + SLOT_ICON[item.slot] + ' ' + A.nameOf(item);
-    $('lootlog').appendChild(d); setTimeout(() => d.remove(), 4000);
+    const log = $('lootlog'); log.appendChild(d); while (log.children.length > 6) log.firstChild.remove(); setTimeout(() => d.remove(), 4000);
   },
   dialog(lines, cb) { dlg = { lines, i: 0, cb }; $('dialog').hidden = false; showLine(); },
   story(pages, cb) { st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
