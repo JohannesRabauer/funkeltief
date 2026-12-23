@@ -35,7 +35,7 @@ export const UPS = {
     [o('Kampfrausch', 'Battle Trance', 'Danach schlägst du eine Weile härter zu.', 'Afterwards you hit harder for a while.', { set: { buff: { regen: 4, dmg: 0.3 } } }),
       o('Atemtechnik', 'Breath Control', 'Viel schneller wieder bereit.', 'Ready again much sooner.', { mul: { cd: 0.6 } })],
     [o('Frostbeben', 'Frost Quake', 'Friert alles im Umkreis ein.', 'Freezes everything around you.', { set: { freeze: 2, color: '#9be0ff' } }),
-      o('Erdspalter', 'Earthsplitter', 'Größer, und wirft Gegner viel weiter.', 'Bigger, and throws enemies much further.', { add: { radius: 1, knock: 1.2 } })],
+      o('Erdspalter', 'Earthsplitter', 'Größer, und Gegner fliegen viel weiter.', 'Bigger, and throws enemies much further.', { add: { radius: 1, knock: 1.2 } })],
   ],
   sorc: [
     [o('Dreifachfeuer', 'Triple Fire', 'Drei Feuerbälle statt einem.', 'Three fireballs instead of one.', { set: { count: 3, spread: 0.38 }, mul: { mult: 0.65 } }),
@@ -45,7 +45,7 @@ export const UPS = {
     [o('Donnerknall', 'Thunderclap', 'Wo du verschwindest, schlägt ein Blitz ein.', 'Lightning strikes where you vanish.', { set: { originNova: { radius: 2.3, mult: 1.8, el: 'shock', color: '#ffe86a' } } }),
       o('Flimmern', 'Flicker', 'Halbe Kosten, viel schneller bereit.', 'Half the cost, ready much sooner.', { mul: { cd: 0.55, cost: 0.5 } })],
     [o('Dauerregen', 'Downpour', 'Größer und länger.', 'Bigger and longer.', { add: { dur: 2.2, radius: 0.6 } }),
-      o('Einschlag', 'Impact', 'Ein einziger, gewaltiger Brocken.', 'One single, enormous rock.', { set: { impact: 6 } })],
+      o('Einschlag', 'Impact', 'Statt vieler Sterne schlägt ein einziger, riesiger ein.', 'One single, enormous rock.', { set: { impact: 6 } })],
   ],
   shifter: [
     [o('Dickes Fell', 'Thick Hide', 'Die Gestalt hält viel länger.', 'The form lasts much longer.', { add: { dur: 7 } }),
@@ -59,7 +59,7 @@ export const UPS = {
   ],
   rogue: [
     [o('Bolzenhagel', 'Bolt Storm', 'Neun Bolzen statt fünf.', 'Nine bolts instead of five.', { set: { count: 9, spread: 1.0 } }),
-      o('Giftbolzen', 'Venom Bolts', 'Bolzen durchschlagen und vergiften.', 'Bolts pierce and poison.', { set: { el: 'poison', pierce: 2 } })],
+      o('Giftbolzen', 'Venom Bolts', 'Die Bolzen vergiften und durchschlagen Gegner.', 'Bolts pierce and poison.', { set: { el: 'poison', pierce: 2 } })],
     [o('Fußangeln', 'Caltrop Trail', 'Wo du losrollst, bleiben Krähenfüße liegen.', 'You leave caltrops where you start the roll.', { set: { trail: 1 } }),
       o('Flinke Füße', 'Quick Feet', 'Fast sofort wieder bereit.', 'Ready again almost at once.', { mul: { cd: 0.45 } })],
     [o('Brandsatz', 'Firebomb', 'Statt Krähenfüßen brennt der Boden.', 'The ground burns instead.', { set: { el: 'burn', vis: 'stars' }, mul: { mult: 1.5 } }),
@@ -69,13 +69,13 @@ export const UPS = {
   ],
   ninja: [
     [o('Sternenfächer', 'Star Fan', 'Fünf Sterne statt drei.', 'Five stars instead of three.', { set: { count: 5, spread: 0.6 } }),
-      o('Giftklingen', 'Venom Blades', 'Sterne vergiften und durchschlagen mehr.', 'Stars poison and pierce more.', { set: { el: 'poison' }, add: { pierce: 2 } })],
+      o('Giftklingen', 'Venom Blades', 'Die Sterne vergiften und durchschlagen mehr Gegner.', 'Stars poison and pierce more.', { set: { el: 'poison' }, add: { pierce: 2 } })],
     [o('Schattenstoß', 'Shadow Strike', 'Größerer, härterer Einschlag.', 'A bigger, harder strike.', { set: { novaAdd: { radius: 1, mult: 0.8 } } }),
-      o('Hinterhalt', 'Ambush', 'Nach dem Schritt triffst du eine Weile fast immer kritisch.', 'After the step you crit almost every time for a while.', { set: { buff: { crit: 60 }, dur: 3 } })],
+      o('Hinterhalt', 'Ambush', 'Nach dem Schritt landest du eine Weile fast nur Volltreffer.', 'After the step you crit almost every time for a while.', { set: { buff: { crit: 60 }, dur: 3 } })],
     [o('Giftwolke', 'Poison Cloud', 'Der Rauch bleibt liegen und vergiftet.', 'The smoke lingers and poisons.', { set: { cloud: 1 } }),
-      o('Dichter Rauch', 'Thick Smoke', 'Du bleibst länger unverwundbar, Gegner länger betäubt.', 'You stay untouchable for longer, enemies stay stunned for longer.', { add: { dur: 1.5, stun: 1 } })],
+      o('Dichter Rauch', 'Thick Smoke', 'Du bleibst länger unverwundbar, und Gegner bleiben länger betäubt.', 'You stay untouchable for longer, enemies stay stunned for longer.', { add: { dur: 1.5, stun: 1 } })],
     [o('Drei Schatten', 'Three Shadows', 'Drei Doppelgänger statt zwei.', 'Three doubles instead of two.', { set: { count: 3, max: 3 } }),
-      o('Zäher Schatten', 'Stubborn Shadow', 'Sie bleiben länger und treffen härter.', 'They stay longer and hit harder.', { set: { life: 18 }, mul: { mult: 1.4 } })],
+      o('Zäher Schatten', 'Stubborn Shadow', 'Die Doppelgänger bleiben länger und treffen härter.', 'They stay longer and hit harder.', { set: { life: 18 }, mul: { mult: 1.4 } })],
   ],
 };
 
@@ -83,7 +83,7 @@ export const UPS = {
 export const PASSIVES = {
   necro: [
     p('🦴', 'Totenwacht', 'Deathwatch', 'Deine Diener halten mehr aus und treffen härter.', 'Your minions take more and hit harder.', { minion: 0.1 }),
-    p('☠️', 'Kalte Hand', 'Cold Hand', 'Deine Angriffe verfluchen manchmal. Verfluchte nehmen mehr Schaden.', 'Your attacks sometimes curse. The cursed take more damage.', { el: ['curse', 0.07] }),
+    p('☠️', 'Kalte Hand', 'Cold Hand', 'Deine Angriffe verfluchen manchmal. Verfluchte erleiden mehr Schaden.', 'Your attacks sometimes curse. The cursed take more damage.', { el: ['curse', 0.07] }),
     p('🩸', 'Zehrung', 'Leeching', 'Jeder Tod in deiner Nähe heilt dich ein wenig.', 'Every death near you heals you a little.', { lifeOnKill: 0.008 }),
   ],
   knight: [

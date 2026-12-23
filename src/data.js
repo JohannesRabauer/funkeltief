@@ -129,7 +129,7 @@ export const CLASSES = {
   },
   knight: {
     name: { de: 'Eisenwächter', en: 'Iron Warden' }, icon: '🛡️', color: '#e05a4f',
-    blurb: { de: 'Klinge, Schild und kein Schritt zurück. Steht immer dort, wo es am schlimmsten ist.', en: 'Blade, shield and not one step back. Always stands where it is worst.' },
+    blurb: { de: 'Kämpft mit Klinge und Schild und geht keinen Schritt zurück. Steht meistens da, wo es am lautesten ist.', en: 'Blade, shield and not one step back. Always stands where it is worst.' },
     hp: 130, res: 80, dmg: 12, speed: 3.4,
     basic: { type: 'melee', rate: 0.42, range: 1.7, arc: 2.2 },
     skills: [
@@ -138,7 +138,7 @@ export const CLASSES = {
       sk({ id: 'rush', icon: '💨', unlock: 2, cost: 20, cd: 6, type: 'dash', dist: 5, mult: 1.6, knock: 1.5,
         name: { de: 'Sturmangriff', en: 'Shield Charge' }, desc: { de: 'Stürmt vor und rammt alles nieder, was im Weg steht.', en: 'Charges forward and rams down whatever stands in the way.' } }),
       sk({ id: 'lid', icon: '🛡️', unlock: 5, cost: 25, cd: 14, type: 'buff', dur: 5, buff: { shield: 0.3 },
-        name: { de: 'Schildwall', en: 'Shield Wall' }, desc: { de: 'Hebt den Schild: Für kurze Zeit nimmst du deutlich weniger Schaden.', en: 'Raises the shield: you take far less damage for a short time.' } }),
+        name: { de: 'Schildwall', en: 'Shield Wall' }, desc: { de: 'Hebt den Schild: Für kurze Zeit erleidest du deutlich weniger Schaden.', en: 'Raises the shield: you take far less damage for a short time.' } }),
       sk({ id: 'gong', icon: '🔔', unlock: 8, cost: 40, cd: 12, type: 'nova', radius: 3.4, mult: 3.2, stun: 2.2, big: 1, el: 'shock',
         name: { de: 'Donnerschlag', en: 'Thunderclap' }, desc: { de: 'Schmettert die Waffe auf den Schild. Der Schlag betäubt alles in der Nähe.', en: 'Slams weapon against shield. The blast stuns everything nearby.' } }),
     ],
@@ -163,7 +163,7 @@ export const CLASSES = {
   },
   sorc: {
     name: { de: 'Sturmmagierin', en: 'Storm Mage' }, icon: '✨', color: '#4aa8ff',
-    blurb: { de: 'Blitz, Feuer, Frost und fallende Sterne. Verheerend auf Abstand, zerbrechlich aus der Nähe.', en: 'Lightning, fire, frost and falling stars. Devastating at range, fragile up close.' },
+    blurb: { de: 'Wirft mit Blitz, Feuer, Frost und Sternen. Auf Abstand verheerend, aus der Nähe schnell umgepustet.', en: 'Lightning, fire, frost and falling stars. Devastating at range, fragile up close.' },
     hp: 75, res: 130, dmg: 10, speed: 3.5,
     basic: { type: 'shot', rate: 0.45, range: 8, speed: 11, vis: 'spark', color: '#9be0ff', el: 'shock', elc: 0.14 },
     skills: [
@@ -180,7 +180,7 @@ export const CLASSES = {
   },
   shifter: {
     name: { de: 'Gestaltwandler', en: 'Shapeshifter' }, icon: '🐼', color: '#58b368',
-    blurb: { de: 'Trägt zwei Tiere in sich: einen Panda, schwer wie ein Fels, und einen Fuchs, schnell wie ein Messer.', en: 'Carries two beasts inside him: a panda as heavy as a boulder and a fox as quick as a knife.' },
+    blurb: { de: 'Hat zwei Tiere in sich: einen Panda, den so schnell nichts umwirft, und einen Fuchs, den keiner einholt.', en: 'Carries two beasts inside him: a panda as heavy as a boulder and a fox as quick as a knife.' },
     hp: 100, res: 100, dmg: 9, speed: 3.6,
     basic: { type: 'shot', rate: 0.5, range: 7, speed: 10, vis: 'leaf', color: '#8fe07a' },
     forms: {
@@ -189,19 +189,19 @@ export const CLASSES = {
     },
     skills: [
       sk({ id: 'panda', icon: '🐼', unlock: 1, cost: 30, cd: 16, type: 'form', form: 'panda', dur: 14,
-        name: { de: 'Pandagestalt', en: 'Panda Form' }, desc: { de: 'Werde zu einem gewaltigen Panda: langsamer, aber kaum umzubringen, mit Prankenhieben, die Gegner zurückwerfen.', en: 'Become a massive panda: slower, but very hard to kill, with paw swipes that throw enemies back.' } }),
+        name: { de: 'Pandagestalt', en: 'Panda Form' }, desc: { de: 'Verwandelt dich in einen gewaltigen Panda: langsamer, aber kaum umzubringen, mit Prankenhieben, die Gegner zurückwerfen.', en: 'Become a massive panda: slower, but very hard to kill, with paw swipes that throw enemies back.' } }),
       sk({ id: 'vines', icon: '🌿', unlock: 2, cost: 25, cd: 8, type: 'zone', range: 6.5, radius: 2.3, dur: 4, mult: 0.7, slow: 1, vis: 'vines', el: 'poison',
         name: { de: 'Dornenranken', en: 'Thorn Vines' }, desc: { de: 'Dornige Ranken brechen aus dem Boden, halten Gegner fest und reißen an ihnen.', en: 'Thorny vines burst from the ground, hold enemies fast and tear at them.' } }),
       sk({ id: 'fox', icon: '🦊', unlock: 5, cost: 30, cd: 16, type: 'form', form: 'fox', dur: 12,
-        name: { de: 'Fuchsgestalt', en: 'Fox Form' }, desc: { de: 'Werde zum Fuchs: rasend schnell, mit Bissen, die oft Volltreffer sind.', en: 'Become a fox: blindingly fast, with bites that often land as critical hits.' } }),
+        name: { de: 'Fuchsgestalt', en: 'Fox Form' }, desc: { de: 'Verwandelt dich in einen Fuchs: rasend schnell, mit Bissen, die oft Volltreffer sind.', en: 'Become a fox: blindingly fast, with bites that often land as critical hits.' } }),
       sk({ id: 'flop', icon: '🤸', unlock: 8, cost: 35, cd: 9, type: 'blink', range: 5.5, nova: { radius: 2.6, mult: 2.8, stun: 1.2, knock: 1.2 },
-        name: { de: 'Wuchtsprung', en: 'Crushing Leap' }, desc: { de: 'Spring hoch und krache mit vollem Gewicht zwischen die Gegner. Der Aufprall betäubt sie.', en: 'Leap high and crash down among the enemies with your full weight. The impact stuns them.' } }),
+        name: { de: 'Wuchtsprung', en: 'Crushing Leap' }, desc: { de: 'Springt hoch und kracht mit vollem Gewicht zwischen die Gegner. Der Aufprall betäubt sie.', en: 'Leap high and crash down among the enemies with your full weight. The impact stuns them.' } }),
     ],
     weapons: [{ de: 'Dornenstab', g: 'm', en: 'Thorn Staff' }, { de: 'Knochentotem', g: 'n', en: 'Bone Totem' }],
   },
   rogue: {
     name: { de: 'Schurkin', en: 'Rogue' }, icon: '🎯', color: '#3fb8a0',
-    blurb: { de: 'Handarmbrust, Krähenfüße und ein loses Mundwerk. Trifft, was sie will, und ist weg, bevor es zurückschlägt.', en: 'Hand crossbow, caltrops and a sharp tongue. Hits what she likes and is gone before it hits back.' },
+    blurb: { de: 'Handarmbrust, Krähenfüße und ein loses Mundwerk. Schießt aus der Ferne und ist weg, bevor jemand zurückschlägt.', en: 'Hand crossbow, caltrops and a sharp tongue. Hits what she likes and is gone before it hits back.' },
     hp: 90, res: 100, dmg: 9, speed: 3.9,
     basic: { type: 'shot', rate: 0.32, range: 8, speed: 13, vis: 'pebble', color: '#d9d2c0' },
     skills: [
@@ -218,7 +218,7 @@ export const CLASSES = {
   },
   ninja: {
     name: { de: 'Schattenläufer', en: 'Shadowrunner' }, icon: '🥷', color: '#5a5f8a',
-    blurb: { de: 'Lautlos, schnell, tödlich. Geht durch Schatten, wo andere nur Wände sehen.', en: 'Silent, fast, deadly. Walks through shadow where others see only walls.' },
+    blurb: { de: 'Kommt aus dem Schatten, schlägt zu und ist wieder verschwunden, ehe jemand „Da!“ rufen kann.', en: 'Silent, fast, deadly. Walks through shadow where others see only walls.' },
     hp: 95, res: 100, dmg: 10, speed: 4.1,
     basic: { type: 'melee', rate: 0.3, range: 1.6, arc: 2.0 },
     skills: [

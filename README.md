@@ -2,7 +2,7 @@
 
 **▶ Spielen / Play: https://johannesrabauer.github.io/funkeltief/**
 
-🇩🇪 Unter der Laterne wartet das Dunkel: ein düsteres Action-Rollenspiel in schräger 2,5D-Ansicht, das im Browser läuft, am Handy genauso wie am PC. Für Jugendliche ab etwa 10 Jahren und für Erwachsene. Deutsch und Englisch, ohne Werbung, ohne Käufe, ohne Installation.
+🇩🇪 Unter der Laterne wartet das Dunkel: ein düsteres Action-Rollenspiel in schräger 2,5D-Ansicht. Es läuft im Browser, am Handy genauso wie am PC. Für Kinder ab etwa 10, für Jugendliche und für Erwachsene. Deutsch und Englisch, ohne Werbung, ohne Käufe, ohne Installation.
 
 🇬🇧 Beneath the lantern, the Dark is waiting: a grim action RPG in a slanted 2.5D view that runs in the browser, on a phone as well as on a PC. For teenagers from about 10 and for adults. German and English, no ads, no purchases, no install.
 
@@ -12,11 +12,11 @@
 
 ### Worum geht es?
 
-Unter dem Dorf Laternenau liegt das Funkeltief, und dort unten schläft etwas. Fünf Flammen in der Großen Laterne halten es im Schlaf. Vor einem Monat kam nachts etwas aus dem Brunnen und nahm die Flammen mit. Seitdem steigt das Dunkel: Das Korn verdirbt, Ungeziefer kriecht aus den Kellern, Leute verschwinden. Du gehörst zur Laternenwacht und steigst hinab, um die Flammen zurückzuholen.
+Unter dem Dorf Laternenau liegt das Funkeltief, und dort unten schläft etwas. Fünf Flammen in der Großen Laterne halten es im Schlaf. Vor einem Monat kam nachts etwas aus dem Brunnen und nahm die Flammen mit. Seitdem steigt das Dunkel herauf. Das Korn verdirbt, aus den Kellern kriecht Ungeziefer, und immer wieder verschwindet jemand. Du gehörst zur Laternenwacht und steigst hinab, um die Flammen zurückzuholen.
 
-Jede Flamme hat sich in jemanden hineingebrannt, den das Dorf kannte: in den Gärtner, in den Steiger, in den Archivar. Ganz unten steht der Nachtwächter, den man vor hundert Jahren vergessen hat. Wer hier fällt, ist gefallen. Dein Schwur auf die Laterne holt dich an den Anfang der Ebene zurück, und du kommst wütender wieder.
+Die Flammen haben sich in die hineingebrannt, die sie gefunden haben. Einige davon kennt das Dorf gut: den Gärtner, den Steiger, den Archivar. Ganz unten steht ein Nachtwächter, den man vor hundert Jahren vergessen hat. Wenn du stirbst, holt dich dein Schwur auf die Laterne an den Anfang der Ebene zurück, und du bist wütender als vorher.
 
-Der Ton liegt zwischen Torchlight und Diablo: düster und ernst, mit trockenem Humor, ohne Splatter.
+Vom Ton her liegt es zwischen Torchlight und Diablo: düster, aber mit trockenem Humor und ohne Splatter.
 
 Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der Chronik.
 
@@ -39,11 +39,11 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 - Bis zu drei Gefährten aus sechs, darunter ein Hund
 - 22 Nebenaufträge, zehn Vermisste zum Befreien und endlose Kopfgelder
 - Minispiele: Schlösser knacken, angeln, würfeln
-- Gemalte Zwischenszenen: Vorspann, jede Heimkehr einer Flamme und ein Ende, das davon abhängt, wen du gerettet hast
+- Gemalte Zwischenszenen: ein Vorspann, eine Szene für jede zurückgebrachte Flamme und ein Ende, das davon abhängt, wen du gerettet hast
 - Kleine Geschichten: Dorfbewohner mit einem Stern haben etwas zu erzählen, an Lagerfeuern reden die Gefährten
 - Dorfkasse: Mit deinem Gold baut Laternenau wieder auf, vom Blumenbeet bis zum Hühnerdenkmal
 - Drei Spielstände
-- Zu zweit am selben Bildschirm: zwei Controller, oder Controller und Tastatur; einsteigen und aussteigen jederzeit
+- Zu zweit am selben Bildschirm: zwei Controller, oder Controller und Tastatur; ein- und aussteigen geht jederzeit
 - Fähigkeitenbaum: jede Fähigkeit bis Rang 10, ab Rang 5 eine von zwei Meisterungen, dazu drei Wesenszüge pro Klasse
 - Wucht: Treffer mit Rückstoß, taumelnde Gegner, fliegende Leichen, Feuer, Gift, Frost, Fluch und Blitz
 - Besiegte Flammenträger finden als Überlebende ins Dorf zurück
