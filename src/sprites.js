@@ -318,14 +318,14 @@ function torsoPath(c) { c.beginPath(); c.moveTo(-8, -9); c.lineTo(-9.5, -21); c.
 function torso(c, fill) { torsoPath(c); c.fillStyle = fill; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); }
 function belt(c, g) { c.save(); torsoPath(c); c.clip(); P(c, [-10, -12.5, 10, -12.5], null, INK, 4, false); P(c, [-10, -12.5, 10, -12.5], null, '#4a382a', 2, false); c.restore(); RR(c, -2, -14.5, 4, 4, 1, g || '#c8a050', INK, 1); }
 
-/** o: {t, face, moving, atk, form, gear: {weapon, hat, armor, charm}} */
+/** o: {t, face, moving, atk, form, pal: colours of a hired hand, gear: {weapon, hat, armor, charm}} */
 export function drawHero(c, cls, o) {
   const t = o.t || 0, f = o.face || 1;
   const walk = o.moving ? Math.sin(t * 14) : 0;
   const bob = o.moving ? -Math.abs(walk) * 2 : Math.sin(t * 3) * 0.8;
   if (o.form === 'panda') return panda(c, o, walk, bob);
   if (o.form === 'fox') return fox(c, o, walk, bob);
-  const C = HERO[cls], gear = o.gear || {};
+  const C = o.pal ? { ...HERO[cls], ...o.pal } : HERO[cls], gear = o.gear || {};
   const W = gear.weapon, A = gear.armor, Hh = gear.hat, Ch = gear.charm;
   shadow(c, 13);
   c.save(); c.scale(f, 1);
@@ -352,7 +352,7 @@ export function drawHero(c, cls, o) {
   // head
   E(c, 0, -35, 9.5, 9, C.skin);
   const masked = C.style === 'mask';
-  if (!masked) { faceMark(c, cls, C); eyesH(c, 3, -35, 3.6, 1.5, o.calm); }
+  if (!masked) { if (C.plain) P(c, [1.2, -29.6, 3.2, -28.9, 5.4, -29.8], null, INK, 1.3, false); else faceMark(c, cls, C); eyesH(c, 3, -35, 3.6, 1.5, o.calm); }
   if (masked) { hair(c, C, !Hh); eyesH(c, 2.5, -35.5, 3.4, 1.3); }
   if (Hh) { if (hL !== 2 || !masked) HAT[hL](c, C, hg); else { band(c, -41.5, '#c8a050', 2, 8); P(c, [2.4, -44, 5, -40.4, 2.4, -37.4, -0.2, -40.4], hg || '#d8d0c0', INK, 1.1); } if (Hh.rar === 3) glow(c, 0, -46, 11, hg, 0.4); }
   else if (!masked) hair(c, C);
@@ -664,6 +664,17 @@ const SHAPES = {
     c.beginPath(); c.ellipse(0, -30, 10, 8, 0, Math.PI, TAU); c.closePath(); c.fillStyle = '#8a7a3a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
     E(c, 0, -37, 2.4, 2.4, '#ffe9a8'); glow(c, 0, -37, 10, '#ffd84d', 0.5);
   },
+  // his sister: paler fur, headscarf, reading glasses, and never without the ledger
+  mara(c, col, t) {
+    const d = shade(col, 0.72);
+    P(c, [-10, -2, -10, -14, -5, -20, 5, -20, 10, -14, 10, -2], '#2f5a6a'); P(c, [-5, -18, 5, -18, 7, -3, -7, -3], '#e8e0cc', INK, 1.4); P(c, [-3, -9, 3, -9], null, '#b8ae94', 1.2, false);
+    E(c, -11, -9, 4, 3, '#d8aca4');
+    E(c, 0, -26, 9.5, 8.5, d); P(c, [1, -25, 9, -23, 2, -20], '#d8aca4', INK, 1.3);
+    E(c, -3, -28, 1.3, 1.5, INK, null); E(c, 4, -28, 1.3, 1.5, INK, null); E(c, -3, -28, 3, 3, 'rgba(210,235,255,0.28)', '#e0c060', 1.2); E(c, 4, -28, 3, 3, 'rgba(210,235,255,0.28)', '#e0c060', 1.2); P(c, [-0.2, -28, 1.2, -28], null, '#e0c060', 1.2, false);
+    c.beginPath(); c.moveTo(-10, -28); c.quadraticCurveTo(-10, -39, 0, -39); c.quadraticCurveTo(10, -39, 10, -29); c.quadraticCurveTo(0, -35, -10, -28); c.closePath(); c.fillStyle = '#c24a4a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+    P(c, [-9, -29, -15, -31, -13, -26, -15, -22, -9, -26], '#c24a4a', INK, 1.3); for (const [x, y] of [[-5, -35], [0, -36.6], [5, -35]]) E(c, x, y, 0.9, 0.9, '#f4e8d0', null);
+    RR(c, 6, -17, 12, 14, 1, '#6a3a2a'); RR(c, 8, -15, 8.4, 10, 0.5, '#efe6d0', null); for (let i = 0; i < 3; i++) P(c, [9.4, -12.4 + i * 2.8, 15, -12.4 + i * 2.8], null, '#5a4a3a', 0.9, false); E(c, 8, -8, 3, 2.6, '#d8aca4');
+  },
 };
 /** Draws an enemy, boss or npc. o: {scale, face} */
 export function drawCreature(c, shape, col, t, o = {}) {
@@ -672,22 +683,132 @@ export function drawCreature(c, shape, col, t, o = {}) {
   (SHAPES[shape] || SHAPES.blob)(c, col, t);
   c.restore();
 }
+/**
+ * The people of both villages. s: size, w: girth, wear: tunic | shirt | dress | robe | coat, over: apron | vest | sash | shawl | scarf | plate,
+ * hair: short | mop | braids | bun | long | sides | none, face: beard | bush | tache | none, hat and prop as drawn below.
+ */
+const FOLK = {
+  v0: { s: 0.98, w: 1.24, skin: '#e6bfa2', wear: 'shirt', top: '#8a8272', legs: '#5a4c3c', over: 'apron', col: '#e6dfcf', hair: 'sides', hc: '#a8a098', face: 'tache', hat: 'flour', prop: 'sack' },
+  v1: { s: 0.86, w: 0.92, skin: '#ecc6a6', wear: 'dress', top: '#4a7a4a', over: 'apron', col: '#c9b48a', hair: 'braids', hc: '#c2572a', freckles: 1, prop: 'slate' },
+  v2: { s: 0.74, w: 0.92, skin: '#e8be98', wear: 'shirt', top: '#e2dccb', stripe: '#3a6a9a', legs: '#6a5438', hair: 'mop', hc: '#dcb45a', prop: 'paddle' },
+  v3: { s: 0.98, w: 0.98, skin: '#a8744e', wear: 'dress', top: '#7a5a96', over: 'sash', col: '#e0b050', hair: 'long', hc: '#2e2018', hat: 'straw', prop: 'lamp' },
+  v4: { s: 0.79, w: 0.88, skin: '#e8be98', wear: 'shirt', top: '#2c4a5e', legs: '#4a4238', over: 'scarf', col: '#c23a34', hair: 'short', hc: '#dcb45a', hat: 'cap', hatc: '#4a5a3a', prop: 'rod' },
+  v5: { s: 1.02, w: 1.14, skin: '#c99a78', wear: 'shirt', top: '#8a4a34', legs: '#3a3a44', over: 'vest', col: '#4a4a52', hair: 'sides', hc: '#1e1a1c', face: 'bush', hat: 'helmet', prop: 'pick', crystal: 1 },
+  v6: { s: 0.97, w: 0.9, skin: '#8a5a3e', wear: 'robe', top: '#2e3f78', over: 'shawl', col: '#d8c79a', hair: 'bun', hc: '#17141c', glasses: 1, prop: 'book' },
+  v7: { s: 1.0, w: 0.9, skin: '#dcb498', wear: 'coat', top: '#a8772a', legs: '#33405a', hair: 'sides', hc: '#c9c6c2', face: 'tache', hat: 'post', prop: 'letter' },
+  v8: { s: 1.04, w: 1.06, skin: '#d2a07c', wear: 'tunic', top: '#2f6a62', legs: '#3a3a44', over: 'belt', col: '#d8b04a', hair: 'short', hc: '#6a3f22', bandage: 1, prop: 'spear' },
+  v9: { s: 0.82, w: 1.06, skin: '#e4c8b6', wear: 'dress', top: '#5a4a5e', over: 'shawl', col: '#b04a62', hair: 'bun', hc: '#f0eef2', old: 1, prop: 'cane' },
+  wirt: { s: 1.05, w: 1.28, skin: '#e2ab8a', wear: 'shirt', top: '#8a2f38', legs: '#3a3030', over: 'apron', col: '#f0ebe0', hair: 'none', hc: '#7a3f1e', face: 'tache', prop: 'mug' },
+  brakka: { s: 1.08, w: 1.1, skin: '#7e523a', wear: 'tunic', top: '#7a3a2a', legs: '#2e3038', over: 'plate', col: '#8f97a6', hair: 'short', hc: '#d8d6da', scar: 1, prop: 'list' },
+};
+function drawFolk(c, id, t) {
+  const f = FOLK[id], w = f.w, b = Math.sin(t * 2.2 + id.length + f.s * 9) * 0.7, long = f.wear === 'dress' || f.wear === 'robe', dk = shade(f.top, 0.72), sw = Math.sin(t * 1.6) * 0.6;
+  shadow(c, 12 * f.s * w);
+  c.save(); c.scale(f.s, f.s);
+  // back hair
+  if (f.hair === 'long') P(c, [-9, -40 + b, -12, -28 + b, -11, -17 + b, 9, -17 + b, 11, -28 + b, 9, -40 + b], shade(f.hc, 0.85));
+  if (f.hair === 'braids') for (const k of [-1, 1]) { P(c, [k * 8.5, -34 + b, k * 12, -27 + b, k * 11 + sw, -17 + b], null, INK, 6.4, false); P(c, [k * 8.5, -34 + b, k * 12, -27 + b, k * 11 + sw, -17 + b], null, f.hc, 3.8, false); E(c, k * 11 + sw, -16 + b, 2, 2, '#e0b050', INK, 1); }
+  // legs, or a long skirt down to the shoes
+  E(c, -4.5 * w, -1.6, 4.6, 2.7, '#2c2018'); E(c, 4.5 * w, -1.6, 4.6, 2.7, '#2c2018');
+  if (!long) { RR(c, -7.2 * w, -11, 6 * w, 10, 2, f.legs); RR(c, 1.2 * w, -11, 6 * w, 10, 2, f.legs); }
+  c.translate(0, b);
+  arm(c, -7.6 * w, -22.5, -11.5 * w, -13.5, dk); E(c, -11.5 * w, -12.8, 2.8, 2.8, f.skin, INK, 1.7);
+  if (long) { P(c, [-8.5 * w, -25, -4, -28, 4, -28, 8.5 * w, -25, 8 * w, -16, 11.5 * w + sw, -3 - b, 0, -1 - b, -11.5 * w + sw, -3 - b, -8 * w, -16], f.top); P(c, [-3.5, -13, -4.5 + sw, -3 - b], null, dk, 1.3, false); P(c, [4, -13, 5.5 + sw, -3 - b], null, dk, 1.3, false); }
+  else { c.save(); c.scale(w, 1); torso(c, f.top); c.restore(); if (f.wear === 'coat') { P(c, [-8.2 * w, -13, 8.2 * w, -13, 10 * w, -5, 1.5, -6, 0, -10, -1.5, -6, -10 * w, -5], f.top); for (const y of [-23, -18.5, -14]) E(c, 1.8, y, 1.1, 1.1, '#f0d080', INK, 0.8); P(c, [-4.5, -28, 0, -22, 4.5, -28], null, dk, 2, false); } }
+  if (f.stripe) { c.save(); c.scale(w, 1); torsoPath(c); c.clip(); for (let y = -25; y < -8; y += 4.6) P(c, [-11, y, 11, y], null, f.stripe, 1.9, false); c.restore(); c.save(); c.scale(w, 1); torsoPath(c); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.restore(); }
+  switch (f.over) {
+    case 'apron': P(c, [-4.5 * w, -25, 4.5 * w, -25, 5 * w, -17, 7.4 * w, -16, 7 * w, -5, -7 * w, -5, -7.4 * w, -16, -5 * w, -17], f.col, INK, 1.4); P(c, [-3.6 * w, -11.5, 3.6 * w, -11.5], null, shade(f.col, 0.7), 1.2, false); break;
+    case 'vest': P(c, [-9 * w, -25, -4.5, -28, -2.4, -9, -8 * w, -9], f.col, INK, 1.4); P(c, [9 * w, -25, 4.5, -28, 2.4, -9, 8 * w, -9], f.col, INK, 1.4); break;
+    case 'sash': P(c, [-8 * w, -17, 8 * w, -17, 8 * w, -13.4, -8 * w, -13.4], f.col, INK, 1.2); P(c, [5, -14, 8, -14, 9 + sw, -5, 5.4 + sw, -6], f.col, INK, 1.1); break;
+    case 'belt': P(c, [-8.6 * w, -26, 8 * w, -13], null, INK, 4.4, false); P(c, [-8.6 * w, -26, 8 * w, -13], null, f.col, 2.2, false); E(c, 0, -19.5, 2.6, 2.6, '#ffe08a', INK, 1.1); break;
+    case 'plate': P(c, [-9 * w, -24, -4, -27.6, 4, -27.6, 9 * w, -24, 7.6 * w, -14, 0, -11, -7.6 * w, -14], f.col, INK, 1.6); P(c, [0, -26, 0, -12], null, shade(f.col, 0.65), 1.3, false); E(c, -9 * w, -24, 4, 3.4, f.col, INK, 1.5); E(c, 9 * w, -24, 4, 3.4, f.col, INK, 1.5); break;
+  }
+  // front arm and what it carries
+  const hx = 12 * w, hy = -14; folkProp(c, f, hx, hy, t); arm(c, 7.6 * w, -22.5, hx, hy, f.top); E(c, hx, hy + 0.6, 2.9, 2.9, f.skin, INK, 1.7);
+  if (f.crystal) for (const [x, y, r] of [[-11.5 * w, -19, 5], [-9 * w, -17, 3.6]]) { P(c, [x, y - r, x + r * 0.55, y, x, y + r * 0.6, x - r * 0.55, y], '#8fd4ff', INK, 1); glow(c, x, y, 7, '#8fd4ff', 0.3 + Math.sin(t * 3) * 0.12); }
+  if (f.over === 'shawl') { P(c, [-9.6 * w, -24, -5, -29, 5, -29, 9.6 * w, -24, 7 * w, -17, 0, -13, -7 * w, -17], f.col, INK, 1.5); P(c, [-5, -28, 0, -20, 5, -28], null, shade(f.col, 0.7), 1.3, false); }
+  if (f.over === 'scarf') { P(c, [-6, -28.5, 6, -28.5, 5.4, -24.6, -5.4, -24.6], f.col, INK, 1.3); P(c, [-5, -25, -1.6, -25, -3 + sw, -15, -6 + sw, -16], f.col, INK, 1.2); }
+  // head
+  E(c, 0, -35, 9.3, 8.9, f.skin);
+  if (f.old) { P(c, [-3.4, -31.6, -2, -30.4], null, 'rgba(60,20,10,0.4)', 1, false); P(c, [8.2, -31.6, 7, -30.4], null, 'rgba(60,20,10,0.4)', 1, false); }
+  if (f.freckles) for (const [x, y] of [[-2.4, -32], [-0.8, -31.4], [7, -32], [5.6, -31.4]]) E(c, x, y, 0.6, 0.6, '#b0603a', null);
+  eyesH(c, 2.6, -35, 3.5, 1.4, true);
+  if (f.glasses) { E(c, -0.9, -34.8, 3, 3, 'rgba(200,230,255,0.25)', '#d8b04a', 1.2); E(c, 6.1, -34.8, 3, 3, 'rgba(200,230,255,0.25)', '#d8b04a', 1.2); }
+  if (f.scar) P(c, [6.6, -40, 7.8, -31], null, '#4a2418', 1.3, false);
+  if (f.face === 'bush') Q(c, (k) => { k.moveTo(-7, -34); k.quadraticCurveTo(-6, -31, 2.6, -31.4); k.quadraticCurveTo(9, -31, 9.4, -34); k.quadraticCurveTo(9.6, -24, 2.4, -21); k.quadraticCurveTo(-6, -23, -7, -34); }, f.hc);
+  if (f.face === 'tache') P(c, [2.6, -31.8, 7.6, -30.6, 9.4, -28, 5, -28.8, 2.6, -29.6, 0.2, -28.8, -4.4, -28, -2.4, -30.6], f.hc, INK, 1);
+  else P(c, [1, -29.4, 3, -28.8, 5, -29.4], null, INK, 1.2, false);
+  const h = f.hc;
+  switch (f.hair) {
+    case 'short': Q(c, (k) => { crownOf(k); k.lineTo(6, -40.5); k.lineTo(-4, -40); k.lineTo(-7.4, -35); }, h); break;
+    case 'mop': P(c, [-10, -32, -12, -40, -8, -45, -3, -48, 1, -45.6, 5, -48.6, 8, -44.6, 11, -41, 9.6, -36, 6.6, -39.6, 3, -37.6, 0, -40, -4, -37.4, -7, -33], h); break;
+    case 'braids': case 'long': Q(c, (k) => { crownOf(k); k.quadraticCurveTo(7, -41, 1.5, -43); k.quadraticCurveTo(-5, -40, -8, -33); }, h); break;
+    case 'bun': E(c, -5.5, -45.5, 5, 4.6, h); Q(c, (k) => { crownOf(k); k.quadraticCurveTo(5, -42.4, -1, -41.8); k.quadraticCurveTo(-6, -39, -8, -34); }, h); break;
+    case 'sides': E(c, -8.6, -35.5, 2.8, 4, h, INK, 1.5); if (!f.hat) E(c, 9, -36, 1.8, 3, h, INK, 1.3); break;
+  }
+  if (f.bandage) { band(c, -40, '#ece4d4', 3.4, 9); E(c, 5, -39.8, 1.5, 1.2, '#b0303a', null); }
+  switch (f.hat) {
+    case 'flour': Q(c, (k) => { k.moveTo(-9.4, -40); k.bezierCurveTo(-15, -52, -4, -54, 0, -51.5); k.bezierCurveTo(6, -55, 15, -50, 9.4, -40); k.quadraticCurveTo(0, -37.6, -9.4, -40); }, '#efe9dc'); band(c, -40.4, '#cfc6b2', 2.6, 9.2); break;
+    case 'straw': E(c, 0, -41, 16, 5, '#d9b65e'); Q(c, (k) => { k.moveTo(-8, -42); k.quadraticCurveTo(-7, -51, 0, -51); k.quadraticCurveTo(7, -51, 8, -42); k.quadraticCurveTo(0, -39.6, -8, -42); }, '#e6c776'); band(c, -43, '#7a5a96', 2, 7.8); for (let i = 0; i < 5; i++) { const a = i * 1.257; E(c, 7 + Math.cos(a) * 2.2, -45 + Math.sin(a) * 2.2, 1.5, 1.5, '#ff9ab8', null); } E(c, 7, -45, 1.3, 1.3, '#ffe07a', null); break;
+    case 'cap': Q(c, (k) => { k.moveTo(-9.6, -39); k.quadraticCurveTo(-11, -49.5, 1, -49); k.quadraticCurveTo(11, -47, 9.6, -39.6); k.quadraticCurveTo(0, -41.8, -9.6, -39); }, f.hatc); P(c, [3, -41.4, 14.5, -39, 13, -37.2, 4, -38.6], shade(f.hatc, 0.75), INK, 1.3); break;
+    case 'helmet': Q(c, (k) => { k.moveTo(-10.6, -39); k.quadraticCurveTo(-10, -50.5, 0, -50.5); k.quadraticCurveTo(10, -50.5, 10.8, -39); k.closePath(); }, '#c9963a'); P(c, [-12.5, -39.4, 13.5, -39.4], null, INK, 4.2, false); P(c, [-12, -39.4, 13, -39.4], null, '#a87a2c', 2.2, false); E(c, 4, -45, 3, 3, '#fff0b0', INK, 1.3); glow(c, 4, -45, 15, '#ffe08a', 0.5); break;
+    case 'post': RR(c, -8.6, -49, 17.2, 8.4, 2, '#33405a'); band(c, -41.4, '#d8b04a', 2, 8.6); P(c, [1, -41, 13, -39.6, 11.6, -37.6, 2, -38.8], '#1c2436', INK, 1.3); E(c, 2.4, -45.4, 2, 2, '#ffe08a', INK, 1); break;
+  }
+  c.restore();
+}
+/** Whatever a villager will not put down, held at (x, y). */
+function folkProp(c, f, x, y, t) {
+  const stick = (y0, y1, col = WOOD, lw = 2.2) => { P(c, [x, y0, x, y1], null, INK, lw + 2.2, false); P(c, [x, y0, x, y1], null, col, lw, false); };
+  switch (f.prop) {
+    case 'sack': P(c, [x - 5, y + 11, x - 6, y - 2, x - 2, y - 7, x + 5, y - 7, x + 9, y - 2, x + 8, y + 11], '#c9b48c', INK, 1.7); P(c, [x - 2, y - 7, x - 4, y - 11, x + 7, y - 11, x + 5, y - 7], '#b59f76', INK, 1.4); P(c, [x - 1, y + 3, x + 4, y + 3], null, '#8a7450', 1.4, false); break;
+    case 'slate': RR(c, x - 3, y - 9, 13, 16, 1.5, '#26322e', '#8a6438', 2); for (let i = 0; i < 4; i++) P(c, [x + i * 1.9, y - 5, x + i * 1.9, y + 0.5], null, '#e8e4d8', 1, false); P(c, [x - 1, y, x + 7, y - 4.6], null, '#e8e4d8', 1, false); break;
+    case 'paddle': stick(y + 13, y - 24); P(c, [x - 3.4, y - 22, x + 3.4, y - 22, x + 4, y - 36, x, y - 40, x - 4, y - 36], '#9a7044', INK, 1.5); break;
+    case 'rod': P(c, [x - 2, y + 6, x + 12, y - 36], null, INK, 3.4, false); P(c, [x - 2, y + 6, x + 12, y - 36], null, '#a88452', 1.6, false); P(c, [x + 12, y - 36, x + 15 + Math.sin(t * 1.5) * 1.5, y - 12], null, 'rgba(230,240,255,0.7)', 0.8, false); P(c, [x + 13, y - 12, x + 19, y - 9, x + 13, y - 5, x + 15, y - 9], '#8ab0c8', INK, 1); break;
+    case 'lamp': P(c, [x, y, x, y + 4], null, INK, 1.6, false); RR(c, x - 4, y + 4, 8, 10, 2, '#ffc65a'); P(c, [x - 5, y + 4, x, y, x + 5, y + 4], '#3a3c48', INK, 1.2); glow(c, x, y + 9, 22 + Math.sin(t * 5) * 2, '#ffb040', 0.5); break;
+    case 'pick': stick(y + 13, y - 20, WOOD, 2.6); P(c, [x - 13, y - 13, x - 5, y - 21, x + 5, y - 21, x + 13, y - 13, x + 4, y - 17, x - 4, y - 17], '#9aa2b0', INK, 1.4); break;
+    case 'book': P(c, [x - 5, y - 6, x + 1, y - 4, x + 1, y + 6, x - 5, y + 4], '#efe6d0', INK, 1.3); P(c, [x + 1, y - 4, x + 9, y - 7, x + 9, y + 3, x + 1, y + 6], '#e0d4b6', INK, 1.3); for (let i = 0; i < 3; i++) P(c, [x + 3, y - 2 + i * 2.6, x + 7, y - 3.6 + i * 2.6], null, '#6a5a4a', 0.8, false); P(c, [x + 6, y - 6, x + 13, y - 20, x + 15, y - 14], '#f4f0ff', INK, 1); break;
+    case 'letter': RR(c, x - 3, y - 6, 14, 10, 1, '#efe6d0', INK, 1.4); P(c, [x - 3, y - 6, x + 4, y, x + 11, y - 6], null, INK, 1.1, false); E(c, x + 4, y, 1.9, 1.9, '#b0303a', INK, 0.8); break;
+    case 'spear': stick(y + 14, y - 32); P(c, [x, y - 46, x + 4, y - 35, x, y - 31, x - 4, y - 35], '#cdd4e0', INK, 1.4); P(c, [x, y - 30, x + 11 + Math.sin(t * 2) * 2, y - 27, x, y - 22], '#d8b04a', INK, 1.1); break;
+    case 'cane': P(c, [x, y + 14, x, y - 5, x + 3, y - 9, x + 7, y - 6], null, INK, 4.2, false); P(c, [x, y + 14, x, y - 5, x + 3, y - 9, x + 7, y - 6], null, '#7a4a2c', 2.2, false); break;
+    case 'mug': RR(c, x - 3, y - 8, 9, 11, 1.5, '#9a7044', INK, 1.5); P(c, [x + 6, y - 5, x + 10, y - 4, x + 10, y, x + 6, y + 1], null, INK, 1.8, false); for (const k of [-1.6, 1.6, 4.6]) E(c, x + k, y - 9, 2.4, 2, '#fff8e8', INK, 0.8); break;
+    case 'list': RR(c, x - 3, y - 11, 13, 17, 1, '#7a5636', INK, 1.5); RR(c, x - 1.4, y - 8.6, 9.8, 13, 0.5, '#efe6d0', null); for (let i = 0; i < 4; i++) P(c, [x + 0.4, y - 6 + i * 2.9, x + 6.6 - (i % 2) * 2, y - 6 + i * 2.9], null, i === 1 ? '#b0303a' : '#5a4a3a', 1, false); RR(c, x + 1, y - 13, 5, 3, 1, '#c8a050', INK, 1); break;
+  }
+}
+/** Hired hands share the build of a hero class, but never the colours. */
+const HIRED = {
+  runa: { cloth: '#7a4a6a', trim: '#f0c070', skin: '#9a6848', hair: '#1c161a', shoe: '#33241c' },
+  bertram: { cloth: '#3c5a34', trim: '#c9ced8', skin: '#e8c0a4', hair: '#c9c4bc', cape: '#5a6a34', shoe: '#2c2420' },
+  ilse: { cloth: '#e0d8c8', trim: '#c23a44', skin: '#e2b89c', hair: '#8a4a2a', band: '#c23a44', shoe: '#4a3a30', style: 'long', plain: 1 },
+  tovin: { plain: 1, cloth: '#8a4a22', trim: '#ffb84a', skin: '#7a4e36', hair: '#e07a2a', shoe: '#2a1c14' },
+  nessa: { cloth: '#8ab4cc', trim: '#ffffff', skin: '#d9e2ec', hair: '#eef6ff', shoe: '#3a4a5c' },
+};
+export const palOf = (id) => HIRED[id] || null;
 export const NPC_LOOK = {
   oma: ['oma', '#b78cff', 1.08], krims: ['krims', '#7a5a45', 1.0], ratqueen: ['rat', '#c9a08a', 1.3], knollo: ['shroom', '#d9534f', 1.35],
   crab: ['crab', '#ff6b5c', 1.3], kleckso: ['ghost', '#6a6ab0', 1.3], king: ['king', '#7f86b8', 1.35],
-  brakka: ['hero', 'knight', 1.05], wirt: ['hero', 'monk', 1.05], mara: ['krims', '#5a6a7a', 1.0],
+  brakka: ['folk'], wirt: ['folk'], mara: ['mara', '#8a8f9c', 1.0],
   runa: ['hero', 'rogue', 1], bertram: ['hero', 'knight', 1], keks: ['hound', '#a8743a', 1.0], ilse: ['hero', 'monk', 1], tovin: ['hero', 'shifter', 1], nessa: ['hero', 'sorc', 1],
-  v0: ['hero', 'rogue', 0.92], v1: ['oma', '#7a9a6a', 0.95], v2: ['hero', 'monk', 0.92], v3: ['krims', '#8a5a6a', 0.95], v4: ['hero', 'sorc', 0.92],
-  v5: ['oma', '#9a7a5a', 0.95], v6: ['hero', 'knight', 0.92], v7: ['krims', '#5a7a8a', 0.95], v8: ['hero', 'shifter', 0.92], v9: ['oma', '#6a7aa8', 0.95],
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ['v' + i, ['folk']])),
 };
 const BOSS_NPC = { ratqueen: 1, knollo: 1, crab: 1, kleckso: 1, king: 1 };
 export function drawNpc(c, id, t) {
   const L = NPC_LOOK[id], boss = !!BOSS_NPC[id];
-  if (L[0] === 'hero') { c.save(); c.scale(L[2], L[2]); drawHero(c, L[1], { t: t * 0.6, face: 1, calm: 1 }); c.restore(); return; }
+  if (L[0] === 'folk') return drawFolk(c, id, t);
+  if (L[0] === 'hero') { c.save(); c.scale(L[2], L[2]); drawHero(c, L[1], { t: t * 0.6, face: 1, calm: 1, pal: palOf(id) }); c.restore(); return; }
   shadow(c, 12 * L[2]);
   drawCreature(c, L[0], L[1], boss ? t * 0.35 : t, { scale: L[2] });
 }
 
+/** A window in a slanted wall, from x0 to x1. k is the slope of that wall, so frame, bars and sill all run along with it. */
+function houseWindow(c, x0, x1, k, lit) {
+  const quad = (a, b, top, bot) => [a, top + a * k, b, top + b * k, b, bot + b * k, a, bot + a * k], xm = (x0 + x1) / 2;
+  P(c, quad(x0 - 2, x1 + 2, -9, 7), '#3a2a20', INK, 1.4);
+  P(c, quad(x0, x1, -7, 5), lit ? '#ffb84a' : '#0c0a10', null);
+  if (lit) P(c, quad(x0, x1, -1, 5), '#ffd079', null);
+  P(c, [xm, -7 + xm * k, xm, 5 + xm * k], null, '#3a2a20', 1.6, false); P(c, [x0, -1 + x0 * k, x1, -1 + x1 * k], null, '#3a2a20', 1.6, false);
+  P(c, quad(x0 - 3.5, x1 + 3.5, 6, 8.5), '#5a4434', INK, 1.1);
+  if (lit) glow(c, xm, -1 + xm * k, x1 - x0, '#ffb040', 0.32);
+}
 /** Floats over somebody who has a story to tell. */
 export function drawTaleMark(c, t) { const y = -62 + Math.sin(t * 2.4) * 3; glow(c, 0, y, 16, '#ffd870', 0.55); star(c, 0, y, 8, '#ffe9a0', INK, 4, 0); }
 // ---------------------------------------------------------------- props
@@ -737,10 +858,10 @@ export function drawProp(c, p, t, G) {
     case 'house': {
       const roof = ['#4a2a28', '#2a3248', '#4a3a24', '#3a2c48', '#243c3a'][p.v % 5];
       P(c, [-64, 0, 0, 32, 0, -18, -64, -50], '#6a6052'); P(c, [0, 32, 64, 0, 64, -50, 0, -18], '#544c40');
-      for (const x of [-48, -32, -16]) P(c, [x, 8 + (x + 64) * 0.5 - 32 + 24, x, -42 + (x + 64) * 0.5 - 8], null, '#2c221c', 2.5, false);
+      for (const x of [-52, -14]) P(c, [x, 32 + x * 0.5, x, x * 0.5 - 18], null, '#2c221c', 2.5, false); P(c, [-33, 15.5, -33, -6.5], null, '#2c221c', 2.5, false);
       P(c, [-64, -22, 0, 10], null, '#2c221c', 2.5, false); P(c, [0, 10, 64, -22], null, '#2c221c', 2.5, false);
       P(c, [-70, -46, 0, -11, 0, -62, -34, -96], roof); P(c, [0, -11, 70, -46, 34, -96, 0, -62], shade(roof, 0.8)); P(c, [0, -62, 34, -96, -34, -96], shade(roof, 1.15));
-      P(c, [22, 21, 22, -6, 38, -14, 38, 13], '#2c221c'); RR(c, -46, -36, 16, 16, 2, '#ffb84a'); P(c, [-38, -36, -38, -20], null, INK, 1.5, false); P(c, [-46, -28, -30, -28], null, INK, 1.5, false); glow(c, -38, -28, 20, '#ffb040', 0.4);
+      P(c, [22, 21, 22, -6, 38, -14, 38, 13], '#2c221c'); houseWindow(c, -43, -23, 0.5, !p.dark); houseWindow(c, 45, 57, -0.5, !p.dark);
       break; }
     case 'lantern': {
       shadow(c, 18); RR(c, -5, -46, 10, 46, 2, '#3a3c48'); RR(c, -9, -6, 18, 6, 2, '#2a2c36');
@@ -903,7 +1024,7 @@ export function drawPortrait(canvas, who, cls, t = 0, gear = null) {
   if (who === 'hero') { c.scale(s * 1.08, s * 1.08); c.translate(-2.5, 0); drawHero(c, cls, { t, face: 1, gear }); }
   else if (who === 'lantern') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 0 }); }
   else if (who === 'lights') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 5 }); }
-  else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'hero') { c.scale(s * 1.2, s * 1.2); drawHero(c, L[1], { t, face: 1, calm: 1 }); } else { c.scale(s * 0.9, s * 0.9); drawCreature(c, L[0], L[1], t, { scale: L[2] * 0.9 }); } }
+  else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'folk') { c.scale(s * 1.15, s * 1.15); drawFolk(c, who, t); } else if (L[0] === 'hero') { c.scale(s * 1.2, s * 1.2); drawHero(c, L[1], { t, face: 1, calm: 1, pal: palOf(who) }); } else { c.scale(s * 0.9, s * 0.9); drawCreature(c, L[0], L[1], t, { scale: L[2] * 0.9 }); } }
   c.restore();
 }
 export { E as ell, star as drawStar, P as poly, glow };

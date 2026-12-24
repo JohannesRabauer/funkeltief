@@ -145,6 +145,8 @@ body.touch #actions em { display: none; }
   background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--rc, #888) 38%, #1a1420), #0f0b14 82%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc, #666) 75%, #000), inset 0 0 10px rgba(0, 0, 0, 0.6); transition: transform 0.06s; }
 button.it:hover { transform: translateY(-2px); filter: brightness(1.25); } button.it:active { transform: scale(0.94); }
 .it.none { background: #17121d; box-shadow: 0 0 0 1px #2e2637, inset 0 2px 6px rgba(0, 0, 0, 0.8); opacity: 0.6; filter: grayscale(1); }
+.it.tick { box-shadow: 0 0 0 2px #7ee58a, 0 0 12px rgba(126, 229, 138, 0.5); } .it .ok { position: absolute; left: -4px; top: -6px; font-size: 12px; font-style: normal; font-weight: 700; background: #2f9a4a; color: #fff; border: 1px solid var(--ink); border-radius: 4px; padding: 0 4px; }
+.chips { gap: 8px; } .warn { color: #ffb84a; font-weight: 700; margin: 8px 0 0; }
 .it.sel { box-shadow: 0 0 0 2px #fff4dc, 0 0 14px var(--rc); }
 .it .up { position: absolute; right: -4px; top: -6px; font-size: 11px; font-style: normal; background: #2f9a4a; color: #fff; border: 1px solid var(--ink); border-radius: 4px; padding: 0 3px; box-shadow: 0 0 8px #3fd06a; }
 .stats { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 12px; font-weight: 700; font-size: 14px; }

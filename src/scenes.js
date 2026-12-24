@@ -31,9 +31,8 @@ function embers(c, w, h, t, n = 24, col = '#ffb050') {
 function snow(c, w, h, t) { c.fillStyle = 'rgba(230,240,255,0.7)'; for (let i = 0; i < 70; i++) { const k = (t * (0.05 + h1(i) * 0.05) + h1(i + 7)) % 1, r = 0.8 + h1(i + 2) * 1.6; c.fillRect((h1(i + 3) * w + Math.sin(t * 0.5 + i) * 20 + w) % w, k * h, r, r); } }
 function house(c, x, y, s, v, lit, t, k = 0) {
   at(c, x, y, s, () => {
-    drawProp(c, { kind: 'house', v }, t);
-    if (!lit) P(c, [-46, -36, -30, -36, -30, -20, -46, -20], '#0c0a10', INK, 1.5);
-    else glow(c, -38, -28, 26 + Math.sin(t * 2.3 + k) * 2, '#ffb040', 0.35);
+    drawProp(c, { kind: 'house', v, dark: !lit }, t);
+    if (lit) glow(c, -33, -17, 26 + Math.sin(t * 2.3 + k) * 2, '#ffb040', 0.35);
   });
 }
 const lantern = (c, x, y, s, n, t) => at(c, x, y, s, () => drawProp(c, { kind: 'lantern' }, t, { lights: n }));

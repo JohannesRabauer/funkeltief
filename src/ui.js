@@ -15,6 +15,8 @@ import { cloud, guest } from './cloud.js';
 let A;
 const pic = (it, c = 'pic') => `<img class="${c}" src="${itemIcon(it)}" alt="">`, slotPic = (s, cls) => pic({ slot: s, base: 0, rar: 0, cls }, 'pic inl');
 const $ = (id) => document.getElementById(id);
+/** Things ticked for selling (null while the backpack is open the normal way), and whether we are asking "really?". */
+let bulk = null, bulkAsk = false;
 let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 'pages', shopGot = null, pickCls = null, titleView = 'main', pickSlot = 0, sureDel = -1, sceneT = 0, typed = 0;
 let who = false, joinCls = null, joinDev = null, joinOwn = false, joinHero = null; // whose bag is open, and what the second player has chosen
 let claimed = null, toastT = 0, frameN = 0, animT = 0;
@@ -38,7 +40,7 @@ export const ui = {
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
   asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name, second, dev) { who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name, second, dev) { who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
   escape() { if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu'); },
   advance() { if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
@@ -194,7 +196,16 @@ function minimap(G, P, M) {
 // ------------------------------------------------------------------ panels
 function itemCell(it, P, eq) {
   const up = !eq && isBetter(it, P) ? '<i class="up">⬆</i>' : '';
-  return `<button class="it${sel === it.id ? ' sel' : ''}" style="--rc:${RARITY[it.rar].color}" data-act="sel:${it.id}">${pic(it)}${up}</button>`;
+  if (bulk && !eq) { const on = bulk.has(it.id); return `<button class="it${on ? ' tick' : ''}" style="--rc:${RARITY[it.rar].color}" data-act="tick:${it.id}" aria-pressed="${on}">${pic(it)}${up}${on ? '<i class="ok">✓</i>' : ''}</button>`; }
+  return `<button class="it${sel === it.id ? ' sel' : ''}" style="--rc:${RARITY[it.rar].color}" data-act="${bulk ? 'none' : 'sel:' + it.id}">${pic(it)}${up}</button>`;
+}
+/** The groups that can be ticked with one press. */
+const bulkGroups = (P) => [['all', tr('sell_all'), P.inv], ['weak', tr('sell_weak'), P.inv.filter((q) => !isBetter(q, P))], ...RARITY.map((r, i) => ['r' + i, L(r.name), P.inv.filter((q) => q.rar === i), r.color])].filter((g) => g[2].length);
+function bulkBox(P) {
+  const ids = P.inv.filter((q) => bulk.has(q.id)), sum = ids.reduce((a, q) => a + itemPrice(q), 0), good = ids.filter((q) => isBetter(q, P)).length, n = ids.length;
+  if (bulkAsk && n) return `<div class="detail"><h3>${tr(n === 1 ? 'sell_sure1' : 'sell_sure', { n, g: sum })}</h3>${good ? `<p class="warn">⬆ ${tr(good === 1 ? 'sell_good1' : 'sell_good', { n: good })}</p>` : ''}<div class="row"><button class="btn go" data-act="bulkyes">${tr('sell_yes')}</button><button class="btn" data-act="bulkno">${tr('sell_no')}</button></div></div>`;
+  const chips = bulkGroups(P).map(([k, name, l, col]) => `<button class="btn small${l.every((q) => bulk.has(q.id)) ? ' go' : ''}"${col ? ` style="border-color:${col}"` : ''} data-act="group:${k}">${name} (${l.length})</button>`).join('');
+  return `<p class="hint">${tr('sell_pick')}</p><div class="row wrap chips">${chips}</div><div class="row"><button class="btn go" data-act="bulkask"${n ? '' : ' disabled'}>${tr('sell')}: ${n} · +${sum} 🪙</button><button class="btn" data-act="bulkoff">${tr('sell_back')}</button></div>`;
 }
 function findItem(P, id) { return P.inv.find((q) => q.id === id) || SLOTS.map((s) => P.equip[s]).find((q) => q && q.id === id); }
 function detail(P) {
@@ -255,7 +266,7 @@ const PANELS = {
     for (let i = P.inv.length; i < 24; i++) grid += '<span class="it none"></span>';
     const stats = `<div class="stats"><span>❤️ ${P.maxHp}</span><span>⚔️ ${Math.round(P.dmg)}</span><span>🛡️ ${P.s.armor}</span><span>🎯 ${Math.round(P.s.crit)}%</span><span>🪙 ${P.gold}</span></div>`;
     const adj = P.guest && P.adj ? `<p class="hint">${tr(P.adj > 0 ? 'gu_up' : 'gu_down')}</p>` : '';
-    return [tr('bag'), `${whoTabs()}<div class="eq">${eq}</div>${stats}${adj}<div class="grid">${grid}</div>${detail(P)}${P.inv.some((q) => q.rar === 0) ? `<button class="btn wide" data-act="sellcommon">${tr('sell_common')}</button>` : ''}`];
+    return [tr('bag'), `${whoTabs()}<div class="eq">${eq}</div>${stats}${adj}<div class="grid">${grid}</div>${bulk ? bulkBox(P) : detail(P) + (P.inv.length ? `<button class="btn wide" data-act="bulkon">🪙 ${tr('sell_many')}</button>` : '')}`];
   },
   skills(P) {
     const c = CLASSES[P.cls];
@@ -303,7 +314,7 @@ const PANELS = {
     const quip = tr((P.town ? 'mara' : 'krimm') + (Math.floor(P.kills / 7 + P.gold) % 7)), [q1, q2] = getLang() === 'de' ? '„“' : '“”';
     return [tr(P.town ? 'shop1' : 'shop'), `${whoTabs()}<p class="quip">${q1}${quip}${q2}</p><p class="points">🪙 <b>${P.gold}</b></p>
       <div class="shoprow"><div><b>🧪 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
-      <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr(P.town ? 'buy_bag_d1' : 'buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div><p class="hint">${tr('shop_sell')}</p>`];
+      <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr(P.town ? 'buy_bag_d1' : 'buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div>${P.inv.length ? `<button class="btn wide" data-act="opsell">🪙 ${tr('sell_many')}</button>` : ''}<p class="hint">${tr('shop_sell')}</p>`];
   },
   way(P) {
     const i = A.G.way, a = ACTS[i], first = i * FPA + 1;
@@ -324,7 +335,7 @@ function act1(a) {
   const [cmd, arg, arg2] = a.split(':');
   switch (cmd) {
     case 'close': return ui.close();
-    case 'who': who = arg === '1'; sel = null; sfx('ui'); break;
+    case 'who': who = arg === '1'; sel = null; if (bulk) bulk = new Set(); bulkAsk = false; sfx('ui'); break;
     case 'give': { const it = findItem(P, sel); if (it) { A.give(it); sel = null; } break; }
     case 'opjoin': return ui.open('join');
     case 'jdev': joinDev = arg === 'kb' ? 'kb' : +arg; sfx('ui'); break;
@@ -341,7 +352,15 @@ function act1(a) {
     case 'sel': sel = arg; sfx('ui'); break;
     case 'equip': { const it = findItem(P, sel); if (it) A.equip(it); break; }
     case 'sell': { const it = findItem(P, sel); if (it) { A.sell(it); sel = null; } break; }
-    case 'sellcommon': A.sellCommon(); sel = null; break;
+    case 'opsell': ui.open('bag', who); bulk = new Set(); break;
+    case 'bulkon': bulk = new Set(); sel = null; sfx('ui'); break;
+    case 'bulkoff': bulk = null; sfx('ui'); break;
+    case 'tick': if (!bulk.delete(arg)) bulk.add(arg); bulkAsk = false; sfx('ui'); break;
+    case 'group': { const g = bulkGroups(P).find((x) => x[0] === arg); if (g) { const on = g[2].every((q) => bulk.has(q.id)); for (const q of g[2]) if (on) bulk.delete(q.id); else bulk.add(q.id); } bulkAsk = false; sfx('ui'); break; }
+    case 'bulkask': bulkAsk = true; sfx('ui'); break;
+    case 'bulkno': bulkAsk = false; sfx('ui'); break;
+    case 'bulkyes': { const g = A.sellMany(bulk); bulk = null; bulkAsk = false; if (g) ui.toast('🪙 +' + g); break; }
+    case 'none': return;
     case 'rank': A.rankUp(+arg); break;
     case 'hire': A.hire(arg); break;
     case 'build': { const b = A.build(arg); if (b) ui.toast(b.icon + ' ' + L(b.done)); break; }

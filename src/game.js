@@ -248,7 +248,8 @@ function loadMap(map, pal) {
     if (h % 5) continue;
     if (map.tiles[i + map.w] === 1) G.torch[i] = -1; else if (map.tiles[i + 1] === 1) G.torch[i] = 1;
   }
-  G.enemies = []; G.shots = []; G.minions = []; G.pickups = []; G.zones = []; G.warns = []; G.fx = []; G.texts = []; G.sched = []; G.decals = []; G.flashes = []; G.corpses = []; G.streak = 0;
+  const along = G.minions.filter((m) => !m.ally && m.hp > 0 && m.life > 0 && heroes().includes(m.own));
+  G.enemies = []; G.shots = []; G.minions = along; G.pickups = []; G.zones = []; G.warns = []; G.fx = []; G.texts = []; G.sched = []; G.decals = []; G.flashes = []; G.corpses = []; G.streak = 0;
   G.props = map.props.map((p) => ({ ...p }));
   G.boss = null; G.near = null;
   for (const h of heroes()) {
@@ -256,6 +257,8 @@ function loadMap(map, pal) {
     h.x = map.start.x; h.y = map.start.y; h.dash = null; h.moveTo = null; h.near = null; h.cocoa = 0; h.buffs = h.buffs.filter((b) => !b.form);
   }
   if (mate) beside(mate, lead);
+  // whatever a hero has summoned follows through every gate and staircase, in a ring around its master
+  along.forEach((m, i) => { const a = i * 2.4 + 0.8, d = 0.9 + (i % 3) * 0.35; m.x = m.own.x + Math.cos(a) * d; m.y = m.own.y + Math.sin(a) * d; if (!canStand(m.x, m.y, m.r)) { m.x = m.own.x; m.y = m.own.y; } m.px = m.x; m.py = m.y; m.back = m.jam = 0; m.cd = 0.4; });
   const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy;
   mouse.l = mouse.r = false; input.atk = false;
   reveal();
@@ -1487,7 +1490,7 @@ function gatherLights() {
       case 'light': L_(x, y - 30, 260 + Math.sin(G.rt * 6) * 14, p.color, 1, 1.8); break;
       case 'chest': if (!p.open) L_(x, y - 10, 55, '#ffd84d', 0.35, 0.5); break;
       case 'lantern': L_(x, y - 64, 170 + G.lights * 75, '#ffd890', 0.45 + G.lights * 0.11, 0.4 + G.lights * 0.08); break;
-      case 'house': L_(x - 38, y - 28, 150, '#ffb040', 0.75, 0.9); break;
+      case 'house': L_(x - 33, y - 17, 150, '#ffb040', 0.75, 0.9); break;
       case 'well': L_(x, y - 12, 130, '#8a5aff', 0.7, 1.2); break;
       case 'way': L_(x, y - 34, p.goal ? 210 : 130, p.way === 4 ? '#a8d0ff' : '#ffb060', p.locked ? 0.3 : 0.8, 1); break;
       case 'stall': L_(x, y - 24, 120, '#ffb060', 0.6, 0.6); break;
@@ -1648,7 +1651,7 @@ function drawMinion(c, m) {
     const f = m.f, down = m.downT > 0;
     c.save(); if (down) { c.translate(0, -8); c.rotate(-Math.PI / 2 * m.face); c.translate(0, 14); c.globalAlpha = 0.75; }
     if (f.beast) { S.shadow(c, 10); if (m.atk > 0) c.translate(m.face * 5 * m.atk, 0); S.drawCreature(c, f.beast, f.tint, m.t, { scale: 0.8, face: m.face }); }
-    else { c.scale(0.94, 0.94); S.drawHero(c, f.look, { t: m.t, moving: !down && m.mv, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); }
+    else { c.scale(0.94, 0.94); S.drawHero(c, f.look, { pal: S.palOf(m.ally), t: m.t, moving: !down && m.mv, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); }
     c.restore();
     if (down) { c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffe14d'; c.fillText('💫 ' + Math.ceil(m.downT), 0, -26); return; }
     if (m.hp < m.maxHp * 0.98) hpBar(c, -56, m.hp / m.maxHp, 26, '#7ee58a');
@@ -1675,7 +1678,12 @@ export function equip(item) {
   sfx('item'); save();
 }
 export function sell(item) { const i = P.inv.indexOf(item); if (i < 0) return; P.inv.splice(i, 1); P.gold += itemPrice(item); sfx('gold'); save(); }
-export function sellCommon() { let n = 0; for (const it of P.inv.filter((q) => q.rar === 0)) { sell(it); n++; } return n; }
+/** Sells several things at once and returns the gold they brought. Only what is really in the backpack counts. */
+export function sellMany(ids) {
+  const out = P.inv.filter((q) => ids.has(q.id)); if (!out.length) return 0;
+  const sum = out.reduce((a, q) => a + itemPrice(q), 0);
+  P.inv = P.inv.filter((q) => !ids.has(q.id)); P.gold += sum; sfx('gold'); save(); return sum;
+}
 export function pick(i, n) { if (P.ranks[i] < PICK_RANK || P.picks[i] || !UPS[P.cls][i][n - 1]) return sfx('no'); P.picks[i] = n; sfx('level'); flash(P.x, P.y, 200, '#ffd070', 0.5); save(); }
 export function pasUp(j) { if (P.points <= 0 || P.pas[j] >= PASSIVE_MAX) return sfx('no'); P.points--; P.pas[j]++; const hp = P.hp / P.maxHp; recalc(); P.hp = Math.max(P.hp, Math.round(P.maxHp * hp)); sfx('level'); save(); }
 export const respecCost = () => 40 * P.level;
@@ -1758,7 +1766,7 @@ export function boot() {
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pick, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellCommon, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  initUI({ slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pick, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
   const mouseUsed = () => { document.body.classList.remove('pad'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {
