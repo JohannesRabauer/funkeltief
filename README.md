@@ -71,7 +71,7 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 
 The village of Lanternbrook sits on top of the Glimmerdeep, and there is something asleep down there. Five flames in the Great Lantern keep it that way. One night a month ago, something came out of the well and took the flames. The Dark has been rising ever since: the grain is spoiling, vermin are crawling out of the cellars and people are going missing. You belong to the Lantern Watch, and you go down to bring the flames back.
 
-Each flame has burned its way into someone the village knew: the gardener, the mine foreman, the archivist. At the very bottom stands the night watchman the village forgot a hundred years ago. Death is real here, but your oath on the lantern pulls you back to the start of the floor, and you come back angrier.
+Each flame has burned its way into whoever found it. The village knows some of them well: the gardener, the mine foreman, the archivist. At the very bottom stands the night watchman the village forgot a hundred years ago. Death is real here, but your oath on the lantern pulls you back to the start of the floor, and you come back angrier.
 
 The tone is somewhere between Torchlight and Diablo: grim and serious, with some dry humour and no gore.
 
