@@ -859,6 +859,12 @@ export function drawProp(c, p, t, G) {
       glow(c, 0, -2, 26 + Math.sin(t * 2) * 3, '#8a9aff', 0.25);
       { const y = -30 + Math.sin(t * 4) * 3; P(c, [-6, y - 6, 0, y, 6, y - 6], null, INK, 5, false); P(c, [-6, y - 6, 0, y, 6, y - 6], null, '#cfd6ff', 2.5, false); }
       break;
+    case 'up': // steps out of the floor, with daylight or torchlight falling down them
+      shadow(c, 20);
+      for (let i = 0; i < 4; i++) { const y = -i * 6, w = 24 - i * 3; P(c, [-w, y - i * 2, 0, y - i * 2 + w / 2, 0, y - i * 2 + w / 2 - 6, -w, y - i * 2 - 6], '#4a4652', INK, 1.2); P(c, [0, y - i * 2 + w / 2, w, y - i * 2, w, y - i * 2 - 6, 0, y - i * 2 + w / 2 - 6], '#3a3642', INK, 1.2); P(c, [-w, y - i * 2 - 6, 0, y - i * 2 + w / 2 - 6, w, y - i * 2 - 6, 0, y - i * 2 - w / 2 - 6], shade('#7a7482', 0.8 + i * 0.12), INK, 1.2); }
+      glow(c, 0, -34, 30 + Math.sin(t * 2) * 3, '#ffd9a0', 0.4);
+      { const y = -52 + Math.sin(t * 4) * 3; P(c, [-6, y, 0, y - 6, 6, y], null, INK, 5, false); P(c, [-6, y, 0, y - 6, 6, y], null, '#ffe2b0', 2.5, false); }
+      break;
     case 'portal': {
       E(c, 0, 0, 18, 8, null, '#3ac8ff', 2); glow(c, 0, -2, 22, '#3ac8ff', 0.5);
       c.save(); c.translate(0, -28);

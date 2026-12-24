@@ -11,7 +11,7 @@ function mateTick() {
   for (const b of pad.buttons) { b.pressed = false; b.value = 0; }
   if (m.dead || G.paused) { pad.axes = [0, 0, 0, 0]; return; }
   let e = null, bd = 6; for (const q of G.enemies) { if (q.dead || q.def.prop) continue; const d = Math.hypot(q.x - m.x, q.y - m.y); if (d < bd && q.awake) { bd = d; e = q; } }
-  const L = FT.P, t = e || (Math.hypot(L.x - m.x, L.y - m.y) > 2 ? L : null);
+  const L = FT.P, mine = !e && G.pickups.find((p) => p.own === m && !p.warned && Math.hypot(p.x - m.x, p.y - m.y) < 7), t = e || mine || (Math.hypot(L.x - m.x, L.y - m.y) > 2 ? L : null);
   if (t && (!e || bd > 1.2)) { const dx = t.x - m.x, dy = t.y - m.y, x = dx - dy, y = (dx + dy) / 2, l = Math.hypot(x, y) || 1; pad.axes = [x / l, y / l, 0, 0]; } else pad.axes = [0, 0, 0, 0];
   if (e) window.press(1, 7, true);
   if (n % 5 === 0 && e) window.press(1, [2, 3, 4, 5][(n / 5) % 4], true);

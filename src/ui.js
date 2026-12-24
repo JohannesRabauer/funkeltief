@@ -19,6 +19,8 @@ const $ = (id) => document.getElementById(id);
 let bulk = null, bulkAsk = false;
 let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 'pages', shopGot = null, pickCls = null, titleView = 'main', pickSlot = 0, sureDel = -1, sceneT = 0, typed = 0;
 let who = false, joinCls = null, joinDev = null, joinOwn = false, joinHero = null; // whose bag is open, and what the second player has chosen
+/** Two players: which of them opened what is on the screen (true = the second). Only their device runs it; null = everybody may, as with story scenes. */
+let opener = null, hand = null;
 let claimed = null, toastT = 0, frameN = 0, animT = 0;
 const cache = new Map();
 function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
@@ -32,18 +34,23 @@ export const ui = {
   loot(item, nr) {
     const P = A.getP(), better = isBetter(item, P);
     const d = document.createElement('div'); d.style.color = RARITY[item.rar].color; d.innerHTML = pic(item, 'pic inl'); d.append((better ? ' ⬆ ' : ' ') + A.nameOf(item) + (nr ? ' · ' + tr('p' + nr) : ''));
-    const log = $('lootlog'); log.appendChild(d); while (log.children.length > 6) log.firstChild.remove(); setTimeout(() => d.remove(), 4000);
+    const log = $(nr === 2 ? 'lootlog2' : 'lootlog'); log.appendChild(d); while (log.children.length > 6) log.firstChild.remove(); setTimeout(() => d.remove(), 4000);
   },
-  dialog(lines, cb) { dlg = { lines, i: 0, cb }; $('dialog').hidden = false; showLine(); },
-  story(pages, cb) { st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
+  /** Whose hand is on the thing that opens a dialogue or a mini-game right now (null: nobody's in particular). */
+  hand(second) { hand = second; },
+  own(second) { opener = second; },
+  allows: (second) => !A.getMate() || opener == null || opener === second || !A.hasDevice(opener),
+  busy() { ui.toast('✋ ' + tr('menu_busy', { p: tr(opener ? 'p2' : 'p1') })); sfx('no'); },
+  dialog(lines, cb) { dlg = { lines, i: 0, cb, hand, by: A.isMate() }; opener = hand; $('dialog').hidden = false; showLine(); },
+  story(pages, cb) { opener = null; st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
   /** Everything new comes up out of the dark. */
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
-  asleep(cb) { sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
+  asleep(cb) { opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name, second, dev) { who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name, second, dev) { opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
-  escape() { if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu'); },
-  advance() { if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
+  escape() { if (ui.blocking() && !ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu', A.kbSecond()); },
+  advance() { if (!ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
   showTitle() { mini.close(); titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
   hud, minimap,
   cloudChanged() { if (!$('title').hidden && ['main', 'cloud'].includes(titleView)) renderTitle(); if (panel === 'menu' || panel === 'join') render(); $('bMenu').classList.toggle('warn', (cloud.on && !!cloud.problem) || (guest.in && !!guest.problem)); },
@@ -56,6 +63,7 @@ export const ui = {
     if (st) { if (p.hit(BTN.A)) nextStory(); else if (p.hit(BTN.START)) { sfx('ui'); endStory(); } return; }
     if (Math.abs(p.ay) > 0.2) { const box = lay === $('modal') ? $('modalBody') : lay; for (const el of [box, box.parentElement]) el.scrollTop += p.ay * 14; }
     let on = lay.querySelector('.padsel') || remark(lay);
+    if (panel === 'bag' && lay === $('modal') && bagPad(p, on)) return;
     if (p.dir && on) { const to = neighbour(lay, on, p.dir); if (to) mark(lay, to, true); return; }
     if (p.hit(BTN.A) && on) { on.click(); const l2 = layer(); if (l2 === lay) remark(lay); return; }
     if ((p.hit(BTN.LB) || p.hit(BTN.RB)) && lay === $('modal')) { const tabs = [...lay.querySelectorAll('.tab')], i = tabs.findIndex((t) => t.classList.contains('on')); if (tabs.length) tabs[(i + (p.hit(BTN.RB) ? 1 : tabs.length - 1)) % tabs.length].click(); return; }
@@ -67,11 +75,31 @@ let padKey = null, padIdx = 0;
 const layer = () => (mini.active() ? $('minigame') : sleeping ? $('sleep') : dlg ? $('dialog') : st ? $('story') : panel ? $('modal') : !$('title').hidden ? $('title') : null);
 const choices = (lay) => [...lay.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null || (b.id === 'modalClose' && !b.disabled));
 const keyOf = (b) => b.dataset.act || b.dataset.t || b.id;
-function mark(lay, b, snd) { lay.querySelectorAll('.padsel').forEach((x) => x.classList.remove('padsel')); b.classList.add('padsel'); padKey = keyOf(b); padIdx = choices(lay).indexOf(b); b.scrollIntoView({ block: 'nearest' }); if (snd) sfx('ui'); return b; }
+function mark(lay, b, snd) { lay.querySelectorAll('.padsel').forEach((x) => x.classList.remove('padsel')); b.classList.add('padsel'); padKey = keyOf(b); padIdx = choices(lay).indexOf(b); b.scrollIntoView({ block: 'nearest' }); if (snd) sfx('ui'); if (panel === 'bag' && lay === $('modal')) look(b); return b; }
+const itemOf = (b) => (b && b.classList.contains('it') && (b.dataset.act || '').startsWith('sel:') ? b.dataset.act.slice(4) : null);
+/** Backpack by controller: whatever the light is on is explained at once, without a press. */
+function look(b) {
+  const id = itemOf(b); if (bulk || !id || id === sel) return; sel = id;
+  $('modalBody').querySelectorAll('.it.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); const side = $('bagSide'); if (side) side.innerHTML = A.as(who, () => bagSide(A.getP()));
+}
+/** One button each for the things people do in a backpack. Returns true if the press was used up. */
+function bagPad(p, on) {
+  const has = (a) => $('modalBody').querySelector(`[data-act="${a}"]:not([disabled])`);
+  if (bulk) {
+    if (p.hit(BTN.X)) { const b = has('bulkyes') || has('bulkask'); if (b) b.click(); return true; }
+    if (p.hit(BTN.B)) { act(bulkAsk ? 'bulkno' : 'bulkoff'); remark($('modal')); return true; }
+    return false;
+  }
+  const id = itemOf(on); if (!id) return false;
+  const what = p.hit(BTN.A) ? 'equip' : p.hit(BTN.X) ? 'sell' : p.hit(BTN.Y) ? 'give' : ''; if (!what) return false;
+  sel = id; const inBag = A.as(who, () => A.getP().inv.some((q) => q.id === id)); if (!inBag || (what === 'give' && !A.getMate())) { sfx('no'); return true; }
+  const at = [...$('modalBody').querySelectorAll('.grid button.it')].indexOf(on); act(what);
+  const left = $('modalBody').querySelectorAll('.grid button.it'); if (left.length) mark($('modal'), left[Math.max(0, Math.min(at, left.length - 1))]); else remark($('modal')); return true; // the light stays where it was, on whatever moved up
+}
 /** After a menu was drawn anew, light the same button again, or the one that took its place. */
 function remark(lay) {
   const l = choices(lay); if (!l.length) return null;
-  const b = l.find((x) => keyOf(x) === padKey) || (lay.dataset.pk === String(panel || titleView) && l[Math.min(padIdx, l.length - 1)]) || l.find((x) => x.classList.contains('it')) || l.find((x) => x.classList.contains('go') && !/^(lang|toggle)/.test(keyOf(x))) || l.find((x) => x.id !== 'modalClose' && !x.classList.contains('tab') && !/^lang/.test(keyOf(x))) || l[0];
+  const b = l.find((x) => keyOf(x) === padKey) || (lay.dataset.pk === String(panel || titleView) && l[Math.min(padIdx, l.length - 1)]) || l.find((x) => x.classList.contains('it') && x.closest('.grid')) || l.find((x) => x.classList.contains('it')) || l.find((x) => x.classList.contains('go') && !/^(lang|toggle)/.test(keyOf(x))) || l.find((x) => x.id !== 'modalClose' && !x.classList.contains('tab') && !/^lang/.test(keyOf(x))) || l[0];
   lay.dataset.pk = String(panel || titleView); return mark(lay, b);
 }
 function neighbour(lay, on, dir) {
@@ -100,7 +128,7 @@ function showLine() {
   $('dialog').dataset.who = ln.who;
   $('dialog').classList.toggle('hero', ln.who === 'hero');
 }
-function nextLine() { sfx('ui'); if (++dlg.i >= dlg.lines.length) { const cb = dlg.cb; dlg = null; $('dialog').hidden = true; if (cb) cb(); } else showLine(); }
+function nextLine() { sfx('ui'); if (++dlg.i >= dlg.lines.length) { const d = dlg; dlg = null; $('dialog').hidden = true; if (d.cb) { hand = d.hand; try { A.as(d.by, d.cb); } finally { hand = null; } } } else showLine(); }
 function showStory() {
   const p = st.pages[st.i], prev = st.pages[st.i - 1];
   if (!prev || prev.scene !== p.scene) { sceneT = 0; $('storyArt').classList.remove('in'); void $('storyArt').offsetWidth; $('storyArt').classList.add('in'); }
@@ -115,8 +143,9 @@ function endStory() { const cb = st.cb; st = null; $('story').hidden = true; if 
 function nextStory() { const len = L(st.pages[st.i]).length; if (typed < len) { typed = len; return typeOn(); } sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
 
 // ------------------------------------------------------------------ hud
+const BUFF_ICON = { shrine: '🔥', rest: '🏕️', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
 function hud(G, P, M) {
-  frameN++; hud2(G, M);
+  frameN++; plate(0, G, M && P); plate(1, G, M);
   set($('hpFill'), 'height', pct(P.hp / P.maxHp)); set($('resFill'), 'height', pct(P.res / P.maxRes));
   const low = P.hp < P.maxHp * 0.35 ? 'orb hp low' : 'orb hp'; if (cache.get('orbc') !== low) { cache.set('orbc', low); $('orbHp').className = low; } set($('xpFill'), 'width', pct(P.xp / xpNeed(P.level)));
   set($('hpText'), 'text', String(Math.ceil(P.hp)));
@@ -140,7 +169,7 @@ function hud(G, P, M) {
   if (frameN % 12 === 0) {
     set($('placeName'), 'text', !G.floor ? tr(P.town ? 'town1' : 'town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(zoneName(G.floor))) + ' · ' + tr('floor', { n: G.floor }));
     set($('quest'), 'text', '⭐ ' + A.questText());
-    const icons = { form: A.curForm() === 'fox' ? '🦊' : '🐼', shrine: '🔥', rest: '🏕️', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
+    const icons = { ...BUFF_ICON, form: A.curForm() === 'fox' ? '🦊' : '🐼' };
     set($('buffs'), 'html', P.buffs.map((b) => `<span>${icons[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join(''));
     set($('bHome'), 'hidden', !G.floor);
   }
@@ -154,20 +183,40 @@ function hud(G, P, M) {
     btns.forEach((b, i) => { b.lastElementChild.textContent = pads ? BTN_NAME[i] : i + 1; b.children[0].textContent = c.skills[i].icon; b.title = L(c.skills[i].name); });
   }
 }
-/** The second player's own small panel. */
-function hud2(G, M) {
-  set($('hud2'), 'hidden', !M); if (!M) return;
-  const box = $('hud2'), c = CLASSES[M.cls], sk = box.querySelectorAll('.sk2');
-  set($('hp2'), 'width', pct(M.hp / M.maxHp)); set($('res2'), 'width', pct(M.res / M.maxRes)); set($('xp2'), 'width', pct(M.xp / xpNeed(M.level)));
-  const cl = M.dead ? 'down' : M.hp < M.maxHp * 0.35 ? 'low' : ''; if (cache.get('h2c') !== cl) { cache.set('h2c', cl); box.className = cl; }
-  for (let i = 0; i < 4; i++) {
-    const s = A.as(true, () => A.eff(i)), r = M.ranks[i]; set(sk[i].children[1], 'height', r ? pct(M.cds[i] / (s.cd * (1 - M.s.cdr / 100))) : '0%');
-    const k = 'sk2' + (!r ? ' locked' : M.res < s.cost ? ' poor' : ''); if (cache.get('s2' + i) !== k) { cache.set('s2' + i, k); sk[i].className = k; }
+// ------------------------------------------------------------------ two players: one plate each, the same size, left and right
+const plates = [];
+function buildPlates(hold) {
+  for (const n of [0, 1]) {
+    const box = document.createElement('div'); box.className = 'plate p' + (n + 1); box.hidden = true;
+    box.innerHTML = `<div class="pbuffs"></div><div class="pname"><b></b><span></span><span class="pgold"></span></div><div class="bar xp"><i></i></div><div class="prow"><canvas width="112" height="112"></canvas><div class="porb hp"><i></i><b></b><span></span></div>${[0, 1, 2, 3].map((i) => `<button type="button" class="ps" data-i="${i}"><span></span><i></i><em></em></button>`).join('')}<button type="button" class="ps pot"><span>🧪</span><b></b><em></em></button><button type="button" class="ps roll"><span>👟</span><em></em></button><div class="porb res"><i></i><b></b></div></div>`;
+    $('hud').append(box); const q = (s) => box.querySelector(s), mineOnly = (fn) => () => { if (A.kbSecond() === !!n) A.as(!!n, fn); };
+    const p = { box, buffs: q('.pbuffs'), name: q('.pname b'), lvl: q('.pname span'), gold: q('.pgold'), xp: q('.xp i'), face: q('canvas'), orb: q('.porb.hp'), hp: q('.porb.hp i'), hpT: q('.porb.hp span'), res: q('.porb.res i'), sk: [...box.querySelectorAll('.ps[data-i]')], pot: q('.pot'), roll: q('.roll'), was: new Map() };
+    p.sk.forEach((b, i) => hold(b, mineOnly(() => A.castNow(i)))); hold(p.pot, mineOnly(() => A.potionNow())); hold(p.roll, mineOnly(() => A.dodgeNow()));
+    plates.push(p);
   }
+}
+function plate(n, G, h) {
+  const p = plates[n], put = (k, el, prop, v) => { if (p.was.get(k) === v) return; p.was.set(k, v); if (prop === 'height' || prop === 'width' || prop === 'transform') el.style[prop] = v; else el[prop] = v; };
+  put('hid', p.box, 'hidden', !h); if (!h) return;
+  const c = CLASSES[h.cls], second = !!n;
+  put('scale', p.box, 'transform', 'scale(' + Math.min(1.15, innerWidth / 1190).toFixed(3) + ')');
+  put('cls', p.box, 'className', 'plate p' + (n + 1) + (h.dead ? ' down' : ''));
+  put('orb', p.orb, 'className', 'porb hp' + (!h.dead && h.hp < h.maxHp * 0.35 ? ' low' : ''));
+  put('hp', p.hp, 'height', pct(h.hp / h.maxHp)); put('hpT', p.hpT, 'textContent', String(Math.ceil(h.hp))); put('res', p.res, 'height', pct(h.res / h.maxRes)); put('xp', p.xp, 'width', pct(h.xp / xpNeed(h.level)));
+  for (let i = 0; i < 4; i++) A.as(second, () => {
+    const s = A.eff(i), r = h.ranks[i], b = p.sk[i];
+    put('cd' + i, b.children[1], 'height', r ? pct(h.cds[i] / (s.cd * (1 - h.s.cdr / 100))) : '0%');
+    put('sc' + i, b, 'className', 'ps' + (!r ? ' locked' : h.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : ''));
+    const horde = s.horde && r ? A.hordeCount() + '/' + A.hordeMax() : ''; if (p.was.get('n' + i) !== horde) { p.was.set('n' + i, horde); b.dataset.n = horde; }
+  });
+  put('potn', p.pot.children[1], 'textContent', String(h.potions)); put('roll', p.roll, 'className', 'ps roll' + (h.dodgeCd > 0 ? ' wait' : ''));
+  if (frameN % 12 === 0) { const f = A.as(second, () => A.curForm()); put('buffs', p.buffs, 'innerHTML', h.buffs.filter((b) => b.id !== 'up').map((b) => `<span>${b.id === 'form' ? (f === 'fox' ? '🦊' : '🐼') : BUFF_ICON[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join('')); }
   if (frameN % 20 && !ui.dirty) return;
-  $('lvl2').textContent = tr('p2') + ' · ' + tr('level', { n: M.level }) + (M.points ? ' ✨' : ''); $('pot2').textContent = '🧪 ' + M.potions + (M.guest ? ' · 🪙 ' + M.gold : '');
-  drawPortrait($('face2'), 'hero', M.cls, 0, M.equip);
-  sk.forEach((b, i) => { b.children[0].textContent = c.skills[i].icon; b.children[2].textContent = A.mateDev() === 'kb' ? i + 1 : BTN_NAME[i]; });
+  const pad = h.aim === 'pad', better = h.inv.some((it) => isBetter(it, h)), pts = h.points > 0 || h.ranks.some((r, i) => r >= PICK_RANK && !h.picks[i]);
+  put('name', p.name, 'textContent', tr('p' + (n + 1)) + ' · ' + L(c.name)); put('lvl', p.lvl, 'textContent', tr('level', { n: h.level }) + (pts ? ' ✨' : '') + (better ? ' 🎒' : '')); put('gold', p.gold, 'textContent', '🪙 ' + h.gold);
+  p.sk.forEach((b, i) => { put('ic' + i, b.children[0], 'textContent', c.skills[i].icon); put('key' + i, b.children[2], 'textContent', pad ? BTN_NAME[i] : String(i + 1)); put('ti' + i, b, 'title', L(c.skills[i].name)); });
+  put('kp', p.pot.lastElementChild, 'textContent', pad ? 'LT' : 'Q'); put('kr', p.roll.lastElementChild, 'textContent', pad ? 'B' : 'SPACE');
+  if (ui.dirty || frameN % 60 === 0) drawPortrait(p.face, 'hero', h.cls, 0, h.equip);
 }
 function minimap(G, P, M) {
   const cv = $('mini'), c = cv.getContext('2d'), m = G.map;
@@ -181,6 +230,7 @@ function minimap(G, P, M) {
   const dot = (x, y, col, s) => { c.fillStyle = col; c.fillRect(x - s / 2, y - s / 2, s, s); };
   for (const p of G.props) if (G.explored[Math.floor(p.y) * m.w + Math.floor(p.x)]) {
     if (p.kind === 'stairs' || (p.kind === 'well' && P.acts >= 5) || p.kind === 'portal' || (p.kind === 'way' && p.goal)) dot(p.x, p.y, '#ffe14d', 3);
+    else if (p.kind === 'up') dot(p.x, p.y, '#ffb87a', 2.6);
     else if (p.kind === 'way') dot(p.x, p.y, p.locked ? '#7a6a5a' : '#d8a860', 2.4);
     else if (p.kind === 'light') dot(p.x, p.y, '#ffffff', 3);
     else if (p.kind === 'npc') dot(p.x, p.y, '#7ee58a', 2);
@@ -231,7 +281,9 @@ function questRow(P, id, board) {
   const d = A.qdef(id), n = P.q[id], on = n != null, ready = on && n >= d.n;
   return `<div class="shoprow qrow${ready ? ' ready' : ''}"><div><b>${d.icon} ${L(d.title)}</b><p>${L(d.text)}</p>${on ? `<span class="rk"><i style="width:${Math.min(100, (n / d.n) * 100)}%"></i><em>${n} / ${d.n}</em></span> ` : ''}<small>${reward(d.rew)}</small></div>${ready ? (board ? `<button class="btn go" data-act="claim|${id}">${tr('q_claim')}</button>` : `<small>${tr('q_toboard')}</small>`) : !on ? `<button class="btn go" data-act="take|${id}">${tr('q_take')}</button>` : ''}</div>`;
 }
-const whoTabs = () => { const M = A.getMate(); if (!M) return ''; return `<div class="tabs duo">${[A.as(false, A.getP), M].map((h, i) => `<button class="tab${!!i === who ? ' on' : ''}" data-act="who:${i}">${tr('p' + (i + 1))} · ${L(CLASSES[h.cls].name)}</button>`).join('')}</div>`; };
+/** With two players: whose things these are, and a short way between backpack and skills. */
+const whose = (page) => { if (!A.getMate()) return ''; const h = A.getP(); return `<p class="whose">${tr(who ? 'p2' : 'p1')} · ${L(CLASSES[h.cls].name)} · ${tr('level', { n: h.level })}</p>${page ? `<div class="tabs">${['bag', 'skills'].map((k) => `<button class="tab${page === k ? ' on' : ''}" data-act="go:${k}">${k === 'bag' ? '🎒' : '✨'} ${tr(k)}</button>`).join('')}</div>` : ''}`; };
+const bagSide = (P) => (bulk ? bulkBox(P) : detail(P) + (P.inv.length ? `<button class="btn wide" data-act="bulkon">🪙 ${tr('sell_many')}</button>` : ''));
 const devName = (d) => (d.id === 'kb' ? '⌨️ ' + tr('dev_kb') : '🎮 ' + tr('dev_pad', { n: d.n }));
 const PANELS = {
   join(P) {
@@ -267,7 +319,7 @@ const PANELS = {
     for (let i = P.inv.length; i < 24; i++) grid += '<span class="it none"></span>';
     const stats = `<div class="stats"><span>❤️ ${P.maxHp}</span><span>⚔️ ${Math.round(P.dmg)}</span><span>🛡️ ${P.s.armor}</span><span>🎯 ${Math.round(P.s.crit)}%</span><span>🪙 ${P.gold}</span></div>`;
     const adj = P.guest && P.adj ? `<p class="hint">${tr(P.adj > 0 ? 'gu_up' : 'gu_down')}</p>` : '';
-    return [tr('bag'), `${whoTabs()}<div class="eq">${eq}</div>${stats}${adj}<div class="grid">${grid}</div>${bulk ? bulkBox(P) : detail(P) + (P.inv.length ? `<button class="btn wide" data-act="bulkon">🪙 ${tr('sell_many')}</button>` : '')}`];
+    return [tr('bag'), `${whose('bag')}<div class="bagcols"><div><div class="eq">${eq}</div>${stats}${adj}<div class="grid">${grid}</div></div><div id="bagSide">${bagSide(P)}</div></div><p class="padhelp">${tr(bulk ? 'pad_bulk' : A.getMate() ? 'pad_bag2' : 'pad_bag')}</p>`];
   },
   skills(P) {
     const c = CLASSES[P.cls];
@@ -286,7 +338,7 @@ const PANELS = {
       return `<div class="skrow pas"><div class="skic">${q.icon}</div><div class="sktx"><b>${L(q.name)}</b> <span class="rk"><i style="width:${(r / PASSIVE_MAX) * 100}%"></i><em>${r} / ${PASSIVE_MAX}</em></span><p>${L(q.desc)}</p></div>${can ? `<button class="btn go plus" data-act="pas:${j}">+</button>` : ''}</div>`;
     }).join('');
     const spent = P.ranks.some((r) => r > 1) || P.pas.some((r) => r > 0);
-    return [tr('skills'), `${whoTabs()}<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p>${rows}<h3 class="treeh">${tr('passives')}</h3>${pas}<p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
+    return [tr('skills'), `${whose('skills')}<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p>${rows}<h3 class="treeh">${tr('passives')}</h3>${pas}<p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
   },
   book(P) {
     const tabs = ['quests', 'pages', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
@@ -313,7 +365,7 @@ const PANELS = {
     const bags = SLOTS.map((s) => `<button class="btn" data-act="bag:${s}">${slotPic(s, P.cls)} ${tr('slot_' + s)}</button>`).join('');
     const got = shopGot ? `<div class="got" style="--rc:${RARITY[shopGot.rar].color}">${tr('you_got')} ${pic(shopGot, 'pic big')} <b>${A.nameOf(shopGot)}</b> (${L(RARITY[shopGot.rar].name)}, ${tr('power')} ${itemPower(shopGot)})</div>` : '';
     const quip = tr((P.town ? 'mara' : 'krimm') + (Math.floor(P.kills / 7 + P.gold) % 7)), [q1, q2] = getLang() === 'de' ? '„“' : '“”';
-    return [tr(P.town ? 'shop1' : 'shop'), `${whoTabs()}<p class="quip">${q1}${quip}${q2}</p><p class="points">🪙 <b>${P.gold}</b></p>
+    return [tr(P.town ? 'shop1' : 'shop'), `${whose()}<p class="quip">${q1}${quip}${q2}</p><p class="points">🪙 <b>${P.gold}</b></p>
       <div class="shoprow"><div><b>🧪 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
       <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr(P.town ? 'buy_bag_d1' : 'buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div>${P.inv.length ? `<button class="btn wide" data-act="opsell">🪙 ${tr('sell_many')}</button>` : ''}<p class="hint">${tr('shop_sell')}</p>`];
   },
@@ -327,6 +379,7 @@ function render() {
   if (!panel) return;
   if (!A.getMate()) who = false;
   const [title, body] = A.as(who, () => PANELS[panel](A.getP()));
+  $('modal').dataset.by = !A.getMate() || opener == null ? '' : opener ? '2' : '1'; $('modal').dataset.panel = panel;
   $('modalTitle').textContent = title; $('modalBody').innerHTML = body;
 }
 function act(a) { A.as(who, () => act1(a)); }
@@ -336,7 +389,7 @@ function act1(a) {
   const [cmd, arg, arg2] = a.split(':');
   switch (cmd) {
     case 'close': return ui.close();
-    case 'who': who = arg === '1'; sel = null; if (bulk) bulk = new Set(); bulkAsk = false; sfx('ui'); break;
+    case 'go': return ui.open(arg, who);
     case 'give': { const it = findItem(P, sel); if (it) { A.give(it); sel = null; } break; }
     case 'opjoin': return ui.open('join');
     case 'jdev': joinDev = arg === 'kb' ? 'kb' : +arg; sfx('ui'); break;
@@ -347,7 +400,7 @@ function act1(a) {
     case 'guest': A.save(); guest.renew().then((ok) => { if (ok) ui.toast('☁️ ' + tr('p2') + ': ' + tr('cl_done')); }); return;
     case 'join': if (joinOwn && cloud.ready) { const x = joinHero === 'new' ? null : guest.heroes().filter((q) => CLASSES[q.h.cls])[joinHero], c = joinCls, d = joinDev; if (d == null || (!x && !(joinHero === 'new' && c))) return; ui.close(); A.joinGuest(x && x.h, c, d); return; }
       if (joinCls && joinDev != null) { const c = joinCls, d = joinDev; ui.close(); A.join(c, d); } return;
-    case 'swapdev': A.swapControls(); sfx('ui'); break;
+    case 'swapdev': A.swapControls(); if (opener != null) opener = !opener; sfx('ui'); break; // whoever has the menu open keeps it, only the hero changes
     case 'leave': A.leave(); break;
     case 'cloud': A.save(); (cloud.live && cloud.synced ? cloud.push() : cloud.renew()).then((ok) => { if (ok) ui.toast('☁️ ' + tr('cl_done')); }).catch(() => {}); return;
     case 'sel': sel = arg; sfx('ui'); break;
@@ -375,7 +428,7 @@ function act1(a) {
     case 'title': ui.close(); return A.toTitle();
     case 'potion': A.buyPotion(); break;
     case 'bag': shopGot = A.buyBag(arg) || shopGot; break;
-    case 'floor': ui.close(); return A.enterFloor(+arg);
+    case 'floor': ui.close(); return A.enterFloor(+arg, +arg === P.maxFloor ? '' : 'fresh');
     case 'home': ui.close(); return A.enterTown();
   }
   // the panel is drawn once as() is over, so it may show the other hero
@@ -468,8 +521,10 @@ export function initUI(api) {
   hold($('bDodge'), () => A.dodge());
   hold($('bAtk'), () => { A.input.atk = true; $('bAtk').classList.add('down'); }, () => { A.input.atk = false; $('bAtk').classList.remove('down'); });
   hold($('prompt'), () => A.interact());
-  $('bBag').onclick = () => ui.open('bag'); $('bSkills').onclick = () => ui.open('skills'); $('bBook').onclick = () => ui.open('book');
-  $('bMenu').onclick = () => ui.open('menu'); $('bHome').onclick = () => ui.open('home');
+  for (const [id, name] of [['bBag', 'bag'], ['bSkills', 'skills'], ['bBook', 'book'], ['bMenu', 'menu'], ['bHome', 'home']]) $(id).onclick = () => ui.open(name, A.kbSecond());
+  buildPlates(hold);
+  // mouse and touch belong to one of the two players as well; clicks made by the game itself (controller) are not trusted events and pass
+  for (const ev of ['pointerdown', 'click']) document.addEventListener(ev, (e) => { if (!e.isTrusted || !ui.blocking() || ui.allows(A.kbSecond()) || !e.target.closest('#modal, #dialog, #minigame')) return; e.stopPropagation(); e.preventDefault(); if (ev === 'click') ui.busy(); }, true);
   $('modalClose').onclick = () => ui.close();
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) return ui.close(); const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
   $('sleep').addEventListener('click', (e) => { if (e.target.closest('[data-act]')) wake(); });

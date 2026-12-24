@@ -58,7 +58,7 @@ function botTick() {
   if (goal && goal.o && G.near === goal.o) { document.getElementById('prompt').dispatchEvent(new PointerEvent('pointerdown')); if (goal.o.kind !== 'pond' || !(P.q.fish < 4)) goal = null; return; }
   const stale = !goal || goal.floor !== G.floor || (goal.e ? !alive(goal.e) : goal.p ? !(G.pickups.includes(goal.p) && !goal.p.warned) : goal.o ? (goal.o.open || goal.o.used || goal.o.wave || !G.props.includes(goal.o)) : true) || G.t - goal.t > 40;
   if (stale) {
-    const p = G.pickups.find((p) => p.kind !== 'heart' && p.kind !== 'potion' && !p.warned);
+    const p = G.pickups.find((p) => p.kind !== 'heart' && p.kind !== 'potion' && !p.warned && (!p.own || p.own === P)); // with two players, only what is meant for this one
     const want = (p) => ST.quests && ((p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave) || p.kind === 'relic' || (p.kind === 'herb' && P.q.herbs < 6) || (p.kind === 'pond' && P.q.fish < 4));
     const o = G.props.find(want) || G.props.find((p) => (p.kind === 'chest' && !p.open) || p.kind === 'page' || p.kind === 'light' || (p.kind === 'shrine' && !p.used));
     if (ST.rush) goal = near && near.awake && nd < 2.6 ? { e: near } : G.boss && !G.boss.dead ? { e: G.boss } : (() => { const l = G.props.find((q) => q.kind === 'light'); return l ? { o: l } : null; })();
@@ -128,3 +128,5 @@ window.botReport = (cls, maxMinutes = 60) => {
   const bosses = r.log.filter((l) => l.includes('boss on')).map((l) => l.match(/took (\d+)s, lowest health (\d+)%/).slice(1, 3).join('s/') + '%');
   return JSON.stringify({ cls, acts: r.acts, level: r.level, minutes: r.minutes, pages: r.pages, deaths: r.log.filter((l) => l.includes('died')).length, floorLows: lows.join(','), bosses: bosses.join(' '), gold: P.gold, potions: P.potions, hp: P.maxHp });
 };
+/** How hard the first act is: the usual summary, the lowest health on every floor in percent, and how many potions were left on arriving there. */
+window.botHard = async (cls, style = 'careful', acts = 1) => { const n = log.length, s = await window.botStyle(cls, style, false, acts), l = log.slice(n).join('\n'); return s + ' | lowest ' + [...l.matchAll(/before: (\d+)/g)].map((m) => m[1]).join(',') + ' | potions ' + [...l.matchAll(/potions (\d+)/g)].map((m) => m[1]).join(''); };

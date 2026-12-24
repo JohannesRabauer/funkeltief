@@ -12,6 +12,8 @@ export function rng32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+/** How far around every way out of a floor nothing else may stand. */
+export const QUIET = 5;
 
 /** tiles: 0 = wall/void, 1 = floor, 2 = floor that is blocked (town furniture) */
 export function generate(floor, seed) {
@@ -135,13 +137,18 @@ export function generate(floor, seed) {
       if (!used.has(k) && tiles[k] === 1) { used.add(k); return { x: x + 0.5, y: y + 0.5 }; }
     }
     // crowded room: take any free tile in it, then any free tile elsewhere, but never one that is taken
-    for (const q of [r, ...rooms.filter((o) => o !== r && !o.start)]) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) { const k = y * W + x; if (!used.has(k) && tiles[k] === 1) { used.add(k); return { x: x + 0.5, y: y + 0.5 }; } }
+    for (const q of [r, ...rooms.filter((o) => o !== r && !o.start && !o.exit), ...rooms]) for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) { const k = y * W + x; if (!used.has(k) && tiles[k] === 1) { used.add(k); return { x: x + 0.5, y: y + 0.5 }; } }
     return { x: r.cx, y: r.cy };
   };
-  used.add(Math.floor(exitRoom.cy) * W + Math.floor(exitRoom.cx));
-  const normal = rooms.filter((r) => !r.start && !r.arena);
+  // Nothing happens around the ways out: no creatures, no chests, nobody to talk to. The way back up lies a few steps from where you arrive.
+  const sx0 = Math.floor(startRoom.cx), sy0 = Math.floor(startRoom.cy), open9 = (x, y) => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (tiles[(y + dy) * W + x + dx] === 1) n++; return n; };
+  let up = null, ub = -1; const fromStart = bfs(sx0, sy0);
+  for (let y = sy0 - 3; y <= sy0 + 3; y++) for (let x = sx0 - 3; x <= sx0 + 3; x++) { const d = Math.hypot(x - sx0, y - sy0), way = x > 0 && y > 0 && x < W - 1 && y < H - 1 ? fromStart[y * W + x] : -1; if (d < 2 || way < 0 || way > 7) continue; const v = open9(x, y) - (x + y - sx0 - sy0) * 0.4 - Math.abs(d - 2.4); if (v > ub || !up) { ub = v; up = { x: x + 0.5, y: y + 0.5 }; } }
+  const quiet = (cx, cy, R) => { for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(H - 1, cy + R); y++) for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(W - 1, cx + R); x++) if (Math.hypot(x - cx, y - cy) <= R) used.add(y * W + x); };
+  quiet(sx0, sy0, QUIET); if (!boss) quiet(Math.floor(exitRoom.cx), Math.floor(exitRoom.cy), QUIET);
+  let normal = rooms.filter((r) => !r.start && !r.arena && (boss || !r.exit)); if (normal.length < 3) normal = rooms.filter((r) => !r.start && !r.arena);
   for (const r of normal) {
-    const n = Math.round((r.w * r.h) / 10) + ri(1, 2) + Math.min(3, Math.floor(tierOf(floor) / 5));
+    const n = Math.round((r.w * r.h) / 9) + ri(1, 3) + Math.min(3, Math.floor(tierOf(floor) / 5));
     const main = roster[ri(0, roster.length - 1)];
     for (let i = 0; i < n; i++) {
       const type = rnd() < 0.6 ? main : roster[ri(0, roster.length - 1)];
@@ -171,7 +178,7 @@ export function generate(floor, seed) {
     }
   }
   const out = {
-    w: W, h: H, tiles, rooms, floor, boss: null, exit: null, spawns, props,
+    w: W, h: H, tiles, rooms, floor, boss: null, exit: null, up, spawns, props,
     start: { x: Math.floor(startRoom.cx) + 0.5, y: Math.floor(startRoom.cy) + 0.5 },
   };
   if (wild) { out.wild = true; out.nature = WILDS[actOfFloor(floor)].nature; out.sky = WILDS[actOfFloor(floor)].sky; }

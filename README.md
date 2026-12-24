@@ -43,7 +43,8 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 - Kleine Geschichten: Dorfbewohner mit einem Stern haben etwas zu erzählen, an Lagerfeuern reden die Gefährten
 - Dorfkasse: Mit deinem Gold baut Laternenau wieder auf, vom Blumenbeet bis zum Hühnerdenkmal
 - Drei Spielstände
-- Zu zweit am selben Bildschirm: zwei Controller, oder Controller und Tastatur; ein- und aussteigen geht jederzeit
+- Zu zweit am selben Bildschirm: zwei Controller, oder Controller und Tastatur; ein- und aussteigen geht jederzeit. Jeder Fund gehört von Anfang an einem der beiden, und die Gegner werden zu zweit stärker
+- Treppen führen auch zurück: Eine verlassene Ebene bleibt, wie sie war, samt allem, was dort noch liegt (bis das Spiel geschlossen wird)
 - Fähigkeiten mit Gewicht: Der Boden bebt und reißt, Wände tun weh, Wind lässt Fackeln flackern, Leichen werden weggefegt. Controller und Handy vibrieren mit (abschaltbar)
 - Die Knochenruferin führt eine Schar an, die von einem Wächter auf sechzehn wächst
 - Fähigkeitenbaum: jede Fähigkeit bis Rang 10, ab Rang 5 eine von zwei Meisterungen, dazu drei Wesenszüge pro Klasse
@@ -94,7 +95,8 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 - Small stories: villagers with a star over their heads have something to tell you, and companions talk by the campfire
 - Village fund: Lanternbrook rebuilds with your gold, from flower beds to a monument to the hen
 - Three save slots
-- Two players on one screen: two controllers, or a controller and the keyboard; join and leave at any time
+- Two players on one screen: two controllers, or a controller and the keyboard; join and leave at any time. Every find belongs to one of the two from the start, and enemies get tougher for a pair
+- Stairs lead back up, too: a floor you leave stays as it was, including anything still lying there (until the game is closed)
 - Skills with weight: the floor ripples and cracks, walls hurt, wind makes torches gutter, bodies are swept aside; controllers and phones vibrate along (can be switched off)
 - The Bonecaller commands a horde that grows from one warden to sixteen
 - Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class

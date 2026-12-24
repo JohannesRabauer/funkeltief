@@ -55,8 +55,12 @@ export const WAYS = [
 export const zoneName = (f) => (isWild(f) ? WILDS[actOfFloor(f)] : ACTS[actOfFloor(f)]).name;
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;
-export const hpScale = (f) => Math.pow(1.15, tierOf(f) - 1);
-export const dmgScale = (f) => Math.pow(1.135, tierOf(f) - 1);
+/** Good gear comes quickly in the first act, so the Dark has to catch up quickly too: grows over the first six floors, stays for the act, then lets go of a part of it again. */
+const swell = (f, k) => 1 + k * Math.min(1, (Math.max(1, f) - 1) / 5) * (1 - 0.4 * Math.max(0, Math.min(1, (f - 10) / 8)));
+export const hpScale = (f) => HARD.hp * swell(f, HARD.hpUp) * Math.pow(1.15, tierOf(f) - 1);
+export const dmgScale = (f) => HARD.dmg * swell(f, HARD.dmgUp) * Math.pow(1.135, tierOf(f) - 1);
+/** How tough the Dark is overall (guardians hit hard enough on their own and get less of it), and what it adds against a second player: more health, harder blows. */
+export const HARD = { hp: 1.3, dmg: 1.55, hpUp: 0.45, dmgUp: 0.85, bossHp: 0.72, bossDmg: 0.68, duoHp: 0.85, duoBoss: 0.9, duoDmg: 1.25 };
 export const xpScale = (f) => Math.pow(1.12, tierOf(f) - 1);
 export const xpNeed = (lvl) => Math.round(30 * Math.pow(lvl, 1.7));
 export const rankMult = (rank) => 1 + 0.15 * (rank - 1);
@@ -177,7 +181,7 @@ export const CLASSES = {
   sorc: {
     name: { de: 'Sturmmagierin', en: 'Storm Mage' }, icon: '✨', color: '#4aa8ff',
     blurb: { de: 'Wirft mit Blitz, Feuer, Frost und Sternen. Auf Abstand verheerend, aus der Nähe schnell umgepustet.', en: 'Lightning, fire, frost and falling stars. Devastating at range, fragile up close.' },
-    hp: 75, res: 130, dmg: 10, speed: 3.5,
+    hp: 85, grow: 16, res: 130, dmg: 13.5, speed: 3.5,
     basic: { type: 'shot', rate: 0.45, range: 8, speed: 11, vis: 'spark', color: '#9be0ff', el: 'shock', elc: 0.14 },
     skills: [
       sk({ id: 'fire', icon: '🔥', unlock: 1, cost: 22, cd: 2.2, type: 'shot', el: 'burn', mult: 2.1, speed: 9, explode: 1.7, size: 0.32, vis: 'fire', color: '#ff8a3a', ground: 1, recoil: 0.3,
