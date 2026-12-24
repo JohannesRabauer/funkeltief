@@ -137,7 +137,7 @@ export const CAMP = [
   { id: 'snuggle', need: ['keks', 'nessa'], lines: [l('nessa', 'Der Hund liegt auf mir.', 'The dog is lying on me.'), l('hero', 'Soll ich ihn wegholen?', 'Shall I move him?'), l('nessa', 'Nein.', 'No.'), l('nessa', 'Wenn du das jemandem erzählst, friere ich dir die Stiefel am Boden fest.', 'If you tell anyone, I will freeze your boots to the ground.')] },
   { id: 'fingers', need: ['ilse', 'tovin'], lines: [l('ilse', 'Zeig mir die Hand.', 'Show me your hand.'), l('tovin', 'Welche?', 'Which one?'), l('ilse', 'Die mit den Fingern.', 'The one with the fingers.'), l('tovin', 'Es sind an beiden noch welche dran.', 'There are some left on both.'), l('ilse', 'Eben. Und das bleibt so, solange ich mitgehe.', 'Exactly. And as long as I’m around, it stays that way.')] },
   { id: 'fire', need: ['nessa'], lines: [l('nessa', 'Ich setze mich lieber nicht ans Feuer. Das geht dann aus.', 'I do not sit by fires. They go out.'), l('hero', 'Dann legen wir Holz nach.', 'Then we’ll put more wood on.'), l('nessa', '… Auf die Idee ist noch keiner gekommen.', '…Nobody has ever suggested that.')] },
-  { id: 'show', need: ['tovin'], lines: [l('tovin', 'Früher habe ich Feuerwerk gemacht, fürs Erntefest. In Rot, in Gold und einmal aus Versehen im Schuppen.', 'I used to do fireworks. For the harvest festival. Red, gold, and once, by accident, the shed.'), l('tovin', 'Wenn das hier vorbei ist, mache ich eins über Laternenau. Das größte überhaupt. Das sieht man dann auch, wenn man sich noch nicht vor die Tür traut.', 'When this is over I’m doing one over Lanternbrook. The biggest ever. For everyone who’s scared to go outside.'), l('hero', 'Und der Schuppen?', 'And the shed?'), l('tovin', 'Den warne ich vor.', 'I’ll warn it.')] },
+  { id: 'show', until: 5, need: ['tovin'], lines: [l('tovin', 'Früher habe ich Feuerwerk gemacht, fürs Erntefest. In Rot, in Gold und einmal aus Versehen im Schuppen.', 'I used to do fireworks. For the harvest festival. Red, gold, and once, by accident, the shed.'), l('tovin', 'Wenn das hier vorbei ist, mache ich eins über Laternenau. Das größte überhaupt. Das sieht man dann auch, wenn man sich noch nicht vor die Tür traut.', 'When this is over I’m doing one over Lanternbrook. The biggest ever. For everyone who’s scared to go outside.'), l('hero', 'Und der Schuppen?', 'And the shed?'), l('tovin', 'Den warne ich vor.', 'I’ll warn it.')] },
   { id: 'tuesday', need: ['ilse'], lines: [l('ilse', 'Ich gebe Narben Namen, dann vergesse ich keine. Die an deinem Arm heißt Dienstag.', 'I name scars. Makes them easier to count. The one on your arm is Tuesday.'), l('hero', 'Und die am Knie?', 'And the one on my knee?'), l('ilse', 'Auch Dienstag. Bleib dienstags bitte einfach zu Hause.', 'Also Tuesday. Please stay in on Tuesdays.')] },
   { id: 'soup', need: ['bertram'], lines: [l('bertram', 'Suppe. Nach dem Rezept meiner Mutter: Rüben, Wasser, Geduld.', "Soup. My mother’s recipe: turnips, water, patience."), l('hero', 'Schmeckt nach Wasser.', 'Tastes like water.'), l('bertram', 'Die Geduld fehlt noch.', 'It needs more patience.')] },
   { id: 'fair', need: ['runa'], lines: [l('runa', 'Schießen habe ich auf dem Jahrmarkt gelernt. Drei Pfeile, ein Stofftier.', 'I learned to shoot at the fair. Three arrows, one stuffed animal.'), l('hero', 'Hast du je gewonnen?', 'Did you ever win?'), l('runa', 'Siebenundvierzigmal. Sie haben alle Namen. Und das bleibt unter uns.', 'Forty-seven times. They’ve all got names. That stays between us.')] },
@@ -148,9 +148,9 @@ export const CAMP = [
   { id: 'alone4', need: [], lines: [l('hero', 'Morgen geht es wieder runter. Und danach bitte auch wieder rauf.', 'One more night. Then I go down. Then I come back up. In that order, please.')] },
 ];
 export const CAMP_LAST = { de: 'Das Feuer knistert. Ich strecke die Beine aus und bleibe noch einen Moment sitzen.', en: 'The fire crackles. It sounds a bit like “get moving”.' };
-export const campFor = (P) => CAMP.find((c) => !P.flags['c_' + c.id] && c.need.every((id) => P.comp.includes(id))) || null;
+export const campFor = (P) => CAMP.find((c) => !P.flags['c_' + c.id] && !(P.acts >= c.until) && c.need.every((id) => P.comp.includes(id))) || null;
 
-/** Two companions talking to each other on the way: [first, line, second, answer] */
+/** Two companions talking to each other on the way: [first, line, second, answer, 1 = only below ground] */
 export const DUOS = [
   ['runa', 'Wetten, ich treffe mehr als du?', 'Bet I hit more than you.', 'bertram', 'Wetten, ich werde öfter getroffen als du?', 'I don’t hit things. I get hit. I win.'],
   ['bertram', 'Guter Hund.', 'Good dog.', 'keks', '*weiß das*', '*knows*'],
@@ -158,11 +158,11 @@ export const DUOS = [
   ['tovin', 'Riecht es hier nach Rauch?', 'Can you smell smoke?', 'ilse', 'Das bist du. Dein Ärmel.', 'That’s you. Your sleeve.'],
   ['nessa', 'Es ist angenehm kühl hier.', 'It is pleasantly cool here.', 'bertram', 'Meine Knie sind anderer Meinung.', 'My knees disagree.'],
   ['ilse', 'Hat jemand Schmerzen?', 'Is anyone in pain?', 'runa', 'Nur wenn Tovin singt.', 'Only when Tovin sings.'],
-  ['tovin', 'Ich könnte die Tür sprengen.', 'I could blow that door open.', 'nessa', 'Sie ist offen.', 'It is open.'],
+  ['tovin', 'Ich könnte die Tür sprengen.', 'I could blow that door open.', 'nessa', 'Sie ist offen.', 'It is open.', 1],
   ['bertram', 'Früher waren wir zu dritt und hatten einen Apfel.', 'In my day there were three of us and one apple.', 'ilse', 'Iss etwas, Bertram.', 'Eat something, Bertram.'],
   ['keks', 'Wuff.', 'Woof.', 'ilse', 'Er hat recht.', 'He’s right.'],
-  ['nessa', 'Laut Buch endet dieser Gang hier.', 'According to the book, this tunnel ends here.', 'tovin', 'Dann schreiben wir ein neues.', 'Then we’ll write a new one.'],
-].map(([a, ade, aen, b, bde, ben]) => ({ a, b, say: { de: ade, en: aen }, reply: { de: bde, en: ben } }));
+  ['nessa', 'Laut Buch endet dieser Gang hier.', 'According to the book, this tunnel ends here.', 'tovin', 'Dann schreiben wir ein neues.', 'Then we’ll write a new one.', 1],
+].map(([a, ade, aen, b, bde, ben, under]) => ({ a, b, under: !!under, say: { de: ade, en: aen }, reply: { de: bde, en: ben } }));
 
 // ------------------------------------------------------------------ what the village can build with your gold
 const t = (de, en) => ({ de, en });

@@ -5,7 +5,7 @@ import {
   rollItem, itemName, itemPrice, potionPrice, bagPrice,
 } from './data.js';
 import { generate, townMap } from './dungeon.js';
-import { FOLLOWERS, MAX_COMPANY, PEOPLE, QUESTS, questDef, TALK } from './quests.js';
+import { FOLLOWERS, MAX_COMPANY, PEOPLE, QUESTS, questDef, rescueOf, TALK } from './quests.js';
 import * as TALES from './tales.js';
 import { mini, lockGame, fishGame, pigGame } from './mini.js';
 import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX, effSkill } from './tree.js';
@@ -272,7 +272,7 @@ export function enterTown(first) {
   // whoever comes home walks in through the gate they left by
   if (back && back.town === (P.town || 0)) tm.start = back.ax === 'x' ? { x: back.x, y: 3.2 } : { x: back.x < 12 ? 3 : tm.w - 3, y: back.y };
   loadMap(tm, P.town ? TOWN2_PAL : TOWN_PAL);
-  G.explored.fill(1);
+  G.explored.fill(1); countRescued();
   G.props = G.props.filter((p) => (p.act == null || P.acts > p.act) && (p.saved == null || P.saved.includes(p.saved)));
   for (const p of G.props) if (p.kind === 'cart') p.goal = P.acts < 5 && WAYS[P.acts].town !== (P.town || 0);
   spawnHens(); if (!P.town) placeBuilds();
@@ -1024,13 +1024,14 @@ function spawnCompany() {
 }
 function banter(boss) {
   const up = G.minions.filter((m) => m.ally && !(m.downT > 0)); if (!up.length || (!boss && G.minions.some((m) => m.sayT > 0))) return;
-  const duo = !boss && rnd() < 0.45 && TALES.DUOS.filter((d) => up.some((m) => m.ally === d.a) && up.some((m) => m.ally === d.b));
+  const open = G.map.wild || !G.floor, duo = !boss && rnd() < 0.45 && TALES.DUOS.filter((d) => !(open && d.under) && up.some((m) => m.ally === d.a) && up.some((m) => m.ally === d.b));
   if (duo && duo.length) {
     const d = duo[Math.floor(rnd() * duo.length)], say = (id, o) => { const m = G.minions.find((x) => x.ally === id && !(x.downT > 0)); if (m) { m.say = L(o); m.sayT = 3.4; } };
     say(d.a, d.say); G.sched.push({ own: P, t: 2.6, fn: () => say(d.b, d.reply) }); G.banterT = 34 + rnd() * 40; return;
   }
   const m = up[Math.floor(rnd() * up.length)];
-  m.say = L(boss ? m.f.boss : m.f.lines[Math.floor(rnd() * m.f.lines.length)]); m.sayT = 3.6; G.banterT = 30 + rnd() * 40;
+  const lines = m.f.lines.filter((x) => !(open && m.f.under && m.f.under.includes(m.f.lines.indexOf(x))));
+  m.say = L(boss ? m.f.boss : lines[Math.floor(rnd() * lines.length)]); m.sayT = 3.6; G.banterT = 30 + rnd() * 40;
 }
 export function hire(id) {
   const f = FOLLOWERS[id]; if (!f || !canHire(id)) return sfx('no');
@@ -1051,10 +1052,12 @@ export function boardList() {
   const here = P.town || 0, open = QUESTS.filter((x) => x.town === here && P.acts >= x.act && P.q[x.id] == null && !P.qd.includes(x.id)).map((x) => x.id);
   return { active: Object.keys(P.q), open: P.q[P.bid] == null ? [...open, P.bid] : open };
 }
-export function qTake(id) { if (P.q[id] != null || !qdef(id)) return; P.q[id] = 0; sfx('item'); if (id === 'hens') spawnHens(); save(); }
+export function qTake(id) { if (P.q[id] != null || !qdef(id)) return; P.q[id] = 0; countRescued(); sfx('item'); if (id === 'hens') spawnHens(); save(); }
+/** Whoever is already home counts, no matter when the quest was accepted. */
+function countRescued() { for (const id in P.q) { const d = qdef(id); if (d && d.ev === 'rescue') P.q[id] = Math.max(P.q[id], rescueOf(d).filter((i) => P.saved.includes(i)).length); } }
 function qEvent(ev, of) {
   for (const id in P.q) {
-    const d = qdef(id); if (!d || d.ev !== ev || P.q[id] >= d.n || (d.of != null && d.of !== of)) continue;
+    const d = qdef(id); if (!d || d.ev !== ev || P.q[id] >= d.n || (d.of != null && d.of !== of) || (ev === 'rescue' && !rescueOf(d).includes(of))) continue;
     P.q[id]++; const n = P.q[id];
     if (n >= d.n) { ui.toast('✅ ' + L(d.title) + ' – ' + tr('q_ready')); sfx('skill'); } else if (d.n <= 6 || n % 5 === 0) ui.toast(d.icon + ' ' + L(d.title) + ' ' + n + ' / ' + d.n);
   }
@@ -1273,7 +1276,7 @@ export function interact() {
   else if (p.kind === 'stairs') enterFloor(G.floor + 1);
   else if (p.kind === 'portal') enterTown();
   else if (p.kind === 'cart') { if (P.acts < 2) ui.toast('🛒 ' + tr('cart_closed')); else { P.town = P.town ? 0 : 1; sfx('stairs'); enterTown(); } }
-  else if (p.id === 'mara') ui.open('shop');
+  else if (p.id === 'mara') { if (!P.flags.mara) { P.flags.mara = 1; ui.dialog(TALK.mara, () => ui.open('shop')); } else ui.open('shop'); }
   else if (p.kind === 'board') ui.open('board');
   else if (p.kind === 'pond') goFishing(p);
   else if (p.kind === 'cage') openCage(p);

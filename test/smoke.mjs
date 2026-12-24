@@ -106,6 +106,9 @@ ok(Q.PEOPLE.length === 10 && Q.HOMES.length === 10, 'ten missing people with a h
 Q.PEOPLE.forEach((p, i) => { both(p.name, 'person ' + i); both(p.free, 'freed ' + i); both(p.home, 'home ' + i); });
 ok(new Set(Q.QUESTS.map((x) => x.id)).size === Q.QUESTS.length, 'quest ids are unique');
 for (const x of Q.QUESTS) { both(x.title, x.id); both(x.text, x.id); both(x.done, x.id); ok(x.ev !== 'kill' || ACTS[x.act].mobs.includes(x.of), 'quest monster lives in that act: ' + x.id); }
+for (const x of Q.QUESTS.filter((x) => x.ev === 'rescue')) ok(x.n === 2 && Q.rescueOf(x).every((i) => Q.PEOPLE[i]), 'rescue quest is about two real people: ' + x.id);
+ok(new Set(Q.QUESTS.filter((x) => x.ev === 'rescue').flatMap(Q.rescueOf)).size === Q.PEOPLE.length, 'everybody missing belongs to exactly one quest');
+for (const k in Q.TALK) Q.TALK[k].forEach((l) => both(l, 'talk ' + k));
 for (const id in Q.FOLLOWERS) { const f = Q.FOLLOWERS[id]; both(f.name, id); both(f.desc, id); both(f.boss, id); f.lines.forEach((l) => both(l, id)); ok(!f.quest || Q.QUESTS.some((x) => x.id === f.quest), 'unlock quest exists: ' + id); }
 const tr = reach(town, town.start.x, town.start.y);
 for (const p of town.props) if (p.kind === 'npc') ok(tr(p.x, p.y), 'npc reachable in town: ' + p.id);
