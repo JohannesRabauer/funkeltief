@@ -63,6 +63,17 @@ export function sfx(name) {
       tone(70, 0.9, 'sine', 0.5, 0.45); noise(0.35, 300, 0.4, 'lowpass', 0.3); noise(1.1, 250, 0.22, 'bandpass', 14, 0.05);
       [110, 165, 220, 277, 330].forEach((f, i) => { tone(f, 1.5, 'sawtooth', 0.07, 1, 0.22 + i * 0.05); tone(f * 2, 1.5, 'triangle', 0.1, 1, 0.22 + i * 0.05); });
       tone(880, 1.2, 'sine', 0.14, 1, 0.5); tone(1320, 1.4, 'sine', 0.1, 1, 0.62); tone(1760, 1.6, 'sine', 0.07, 1, 0.74); noise(0.9, 6000, 0.07, 'highpass', 1, 0.5); break;
+    case 'quake': noise(0.5, 170, 0.6, 'lowpass', 0.35); tone(46, 0.55, 'sine', 0.6, 0.55); tone(31, 0.7, 'sine', 0.45, 0.8, 0.03); noise(0.45, 900, 0.1, 'bandpass', 0.4, 0.09); break;
+    case 'roar': tone(92, 0.95, 'sawtooth', 0.26, 0.5); tone(97, 0.95, 'sawtooth', 0.22, 0.48); tone(61, 1.0, 'square', 0.12, 0.6); noise(0.95, 520, 0.36, 'bandpass', 0.45); noise(0.5, 1500, 0.1, 'bandpass', 0.5, 0.06); break;
+    case 'paw': noise(0.17, 420, 0.3, 'bandpass', 3); tone(84, 0.16, 'sawtooth', 0.12, 0.6); break;
+    case 'gust': noise(0.5, 260, 0.34, 'bandpass', 5); noise(0.4, 1400, 0.1, 'bandpass', 0.4, 0.1); tone(58, 0.3, 'sine', 0.3, 0.6); break;
+    case 'inhale': noise(0.42, 1500, 0.2, 'bandpass', 0.25); break;
+    case 'raise': noise(0.55, 240, 0.32, 'lowpass', 2.2); tone(54, 0.6, 'sawtooth', 0.12, 1.6); for (let i = 0; i < 4; i++) noise(0.05, 1700 + r * 900, 0.16, 'bandpass', 0.6, 0.08 + i * 0.09); break;
+    case 'order': tone(98, 0.4, 'sawtooth', 0.16, 1.5); tone(147, 0.4, 'sawtooth', 0.12, 1.5, 0.03); noise(0.3, 350, 0.2, 'bandpass', 3); break;
+    case 'wail': tone(620, 0.9, 'sawtooth', 0.07, 0.42); tone(655, 0.9, 'triangle', 0.12, 0.4); noise(0.9, 900, 0.2, 'bandpass', 0.35); tone(70, 0.6, 'sine', 0.25, 0.6); break;
+    case 'thunder': noise(0.12, 5200, 0.42, 'highpass', 0.4); noise(1.1, 320, 0.5, 'lowpass', 0.2, 0.04); tone(40, 0.9, 'sine', 0.5, 0.6, 0.03); break;
+    case 'ice': noise(0.35, 4600, 0.18, 'highpass', 0.7); for (let i = 0; i < 5; i++) tone(1500 + i * 260 + r * 200, 0.12, 'triangle', 0.07, 0.7, i * 0.035); tone(70, 0.3, 'sine', 0.3, 0.6); break;
+    case 'clang': tone(720, 0.35, 'square', 0.06, 0.96); tone(1130, 0.45, 'triangle', 0.11, 0.98); noise(0.08, 3200, 0.2, 'highpass', 0.6); break;
     case 'boss': tone(55, 1.2, 'sawtooth', 0.3, 0.7); tone(58, 1.2, 'sawtooth', 0.25, 0.7); noise(1, 200, 0.3, 'lowpass', 0.5); break;
     case 'win': [220, 330, 440, 554, 660].forEach((f, i) => { tone(f, 0.7, 'triangle', 0.18, 1, i * 0.14); tone(f / 2, 0.7, 'sawtooth', 0.06, 1, i * 0.14); }); break;
     case 'sleep': tone(110, 1.4, 'sawtooth', 0.24, 0.4); tone(82, 1.6, 'sine', 0.3, 0.5, 0.1); noise(1.2, 400, 0.25, 'lowpass', 0.2); break; // death

@@ -28,7 +28,7 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 | 🛡️ | Eisenwächter | Nahkämpfer mit Klinge und Schild |
 | 👊 | Faustmönch | kämpft ohne Waffe, sehr schnell, heilt sich selbst |
 | ✨ | Sturmmagierin | Blitz, Feuer, Frost und fallende Sterne |
-| 🐼 | Gestaltwandler | wird zum Panda (schwer, zäh) oder zum Fuchs (schnell, Volltreffer) |
+| 🐼 | Gestaltwandler | wird zum Panda (schwer, zäh, bringt den Boden zum Beben) oder zum Fuchs (schnell, springt Gegnern an die Kehle) |
 | 🎯 | Schurkin | Handarmbrust, Krähenfüße, Ausweichrolle |
 | 🥷 | Schattenläufer | Wurfsterne, Schattenschritt, Rauchbombe |
 
@@ -44,6 +44,8 @@ Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) und im Spiel in der C
 - Dorfkasse: Mit deinem Gold baut Laternenau wieder auf, vom Blumenbeet bis zum Hühnerdenkmal
 - Drei Spielstände
 - Zu zweit am selben Bildschirm: zwei Controller, oder Controller und Tastatur; ein- und aussteigen geht jederzeit
+- Fähigkeiten mit Gewicht: Der Boden bebt und reißt, Wände tun weh, Wind lässt Fackeln flackern, Leichen werden weggefegt. Controller und Handy vibrieren mit (abschaltbar)
+- Die Knochenruferin führt eine Schar an, die von einem Wächter auf sechzehn wächst
 - Fähigkeitenbaum: jede Fähigkeit bis Rang 10, ab Rang 5 eine von zwei Meisterungen, dazu drei Wesenszüge pro Klasse
 - Wucht: Treffer mit Rückstoß, taumelnde Gegner, fliegende Leichen, Feuer, Gift, Frost, Fluch und Blitz
 - Besiegte Flammenträger finden als Überlebende ins Dorf zurück
@@ -93,6 +95,8 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 - Village fund: Lanternbrook rebuilds with your gold, from flower beds to a monument to the hen
 - Three save slots
 - Two players on one screen: two controllers, or a controller and the keyboard; join and leave at any time
+- Skills with weight: the floor ripples and cracks, walls hurt, wind makes torches gutter, bodies are swept aside; controllers and phones vibrate along (can be switched off)
+- The Bonecaller commands a horde that grows from one warden to sixteen
 - Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class
 - Weighty combat: knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
 - The flame bearers survive their defeat and find their way back to the village
@@ -132,6 +136,7 @@ runs the checks for texts, data and dungeon generation.
 
 | File | Purpose |
 |---|---|
+| `src/force.js` | how the world reacts to a blow: rippling floor, cracks, debris, wind |
 | `src/data.js` | acts, classes, skills, enemies, bosses, items, balance formulas |
 | `src/story.js` | lore, dialogs and chronicle pages in both languages |
 | `src/i18n.js` | interface texts in both languages |

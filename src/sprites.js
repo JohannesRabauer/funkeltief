@@ -369,37 +369,59 @@ export function drawHero(c, cls, o) {
   c.restore();
   c.restore();
 }
+/** A mountain of muscle with its head down. slam 0..1: rears up, then brings both paws down. */
 function panda(c, o, walk, bob) {
-  shadow(c, 20);
-  c.save(); c.scale(o.face || 1, 1);
-  E(c, -9 + walk * 3, -4, 7.5, 5, '#1c1c24'); E(c, 9 - walk * 3, -4, 7.5, 5, '#1c1c24');
-  c.translate(0, bob);
-  E(c, 0, -20, 18, 16, '#d8d4cc');
-  P(c, [-14, -30, -6, -34, 8, -34, 15, -29, 11, -22, -12, -22], '#1c1c24');
-  E(c, -15, -19, 6, 9, '#1c1c24');
-  E(c, -10, -49, 5.5, 5.5, '#1c1c24'); E(c, 10, -49, 5.5, 5.5, '#1c1c24');
-  E(c, 1, -40, 14, 12, '#d8d4cc');
-  P(c, [-6, -44, 0, -42, -1, -36, -7, -37], '#1c1c24', null); P(c, [6, -42, 13, -44, 13, -37, 7, -36], '#1c1c24', null);
-  eyesG(c, 3.5, -40, 6, '#ff5a3a', 1.7);
-  P(c, [-8, -47, -3, -33], null, '#8a1a1a', 1.4, false);
-  E(c, 5, -34.5, 2.4, 1.6, INK, null); teeth(c, 5, -31.5, 4.5, 4);
-  const sw = o.atk > 0 ? Math.sin(o.atk * Math.PI) * 1.8 - 0.4 : 0.2;
-  c.save(); c.translate(15, -24); c.rotate(sw); E(c, 0, -6, 7, 10, '#1c1c24'); for (let i = -1; i <= 1; i++) P(c, [i * 3.5 - 1, -14, i * 3.5, -20, i * 3.5 + 1, -14], BONE, INK, 1); c.restore();
+  const t = o.t || 0, s = o.slam || 0, up = s > 0 ? (s < 0.4 ? s / 0.4 : Math.max(0, 1 - (s - 0.4) / 0.12)) : 0, hit = s >= 0.4 && s < 0.85, sw = o.atk > 0 ? Math.sin(o.atk * Math.PI) : 0, open = s > 0 ? 1 : sw;
+  const BLK = '#17161d', HI = '#33313d', WHT = '#d2cdc2', DIM = '#a49e92';
+  shadow(c, 27);
+  c.save(); c.scale((o.face || 1) * 1.22, 1.22);
+  const br = Math.sin(t * 3.2) * 0.7;
+  const claws = (x, y, r, n = 4, len = 9) => { for (let i = 0; i < n; i++) { const q = (i - (n - 1) / 2) * 3.4; P(c, [x + q - 1.5, y, x + q + 1.4 + r, y + len, x + q + 1.7, y - 0.5], '#efe6cf', INK, 1); } };
+  // hind legs
+  E(c, -11 + walk * 3, -5, 8.5, 6.5, BLK); E(c, 8 - walk * 3, -5, 8.5, 6.5, BLK); claws(-9 + walk * 3, -3, 2, 3, 4); claws(11 - walk * 3, -3, 2, 3, 4);
+  c.translate(hit ? 5 : 0, bob * 0.7 - up * 7 + (hit ? 4 : 0)); c.rotate(-up * 0.26 + (hit ? 0.16 : 0));
+  // far arm
+  c.save(); c.translate(o.combo === 2 && sw ? -12 + sw * 19 : -12, -27); c.rotate(up > 0.05 ? -2.3 * up : hit ? -0.5 : o.combo === 2 && sw ? -sw * 1.9 : 0.24 + walk * 0.12); P(c, [-6, -3, 6, -3, 7.5, 16, 0, 21, -7.5, 16], BLK); claws(0, 18, 0.5); c.restore();
+  // body: hump of the shoulders, belly, ragged fur
+  P(c, [-19, -9, -21, -21, -17, -33 - br, -8, -41 - br, 3, -40 - br, 13, -33, 18, -21, 16, -9, 8, -4, -9, -4], WHT);
+  P(c, [-20, -20, -17, -33 - br, -8, -41 - br, 3, -40 - br, 13, -33, 18, -21, 12, -24, 8, -19, 3, -25, -3, -19, -8, -25, -13, -19], BLK);
+  P(c, [-15, -36 - br, -13, -43 - br, -9, -39.5 - br, -6, -46 - br, -2, -40.5 - br, 1, -45 - br, 4, -39 - br], BLK, INK, 1.4); P(c, [-14, -34 - br, -7, -39 - br, 1, -38.6 - br], null, HI, 1.6, false);
+  P(c, [-9, -13, -4, -9, 2, -12], null, DIM, 1.5, false); P(c, [-2, -8, 4, -6, 9, -9], null, DIM, 1.5, false);
+  for (let i = 0; i < 3; i++) P(c, [-11 + i * 3.6, -18, -14 + i * 3.6, -9], null, '#8a1c22', 1.5, false); // old wounds
+  // head: low, thrust forward
+  c.save(); c.translate(10 + (hit ? 3 : 0), -39 - br + up * 2); c.rotate(open * -0.1);
+  E(c, -10, -9, 5, 5, BLK); E(c, 8, -11, 4.6, 4.8, BLK); P(c, [-13, -12, -10, -8, -13.5, -8.5], WHT, INK, 0.9); // a piece is missing
+  P(c, [-14, 1, -14, -7, -7, -13, 4, -13.5, 12, -9, 15, -1, 14, 5, 6, 9, -6, 9], WHT);
+  if (open > 0.15) { const m = 4 + open * 8; P(c, [0, 4, 14, 3, 13, 5 + m, 4, 7 + m, -1, 4 + m * 0.6], '#3a0a10'); P(c, [3, 5 + m * 0.75, 11, 4.4 + m * 0.75, 9, 6 + m, 5, 6.5 + m], '#a02a34', null); for (const [x, d, l] of [[2, 1, 5], [5.5, 1, 3], [9, 1, 3], [12.4, 1, 5], [3.4, -1, 4.4], [11.4, -1, 4.4]]) { const y = d > 0 ? 3.6 : 4.8 + m; P(c, [x - 1.4, y, x, y + d * l, x + 1.4, y], '#f4ecd6', INK, 0.8); } }
+  else { P(c, [1, 5, 14, 4], null, INK, 1.8, false); teeth(c, 8, 4.6, 5.5, 5); P(c, [2.4, 4.6, 3.4, 9.5, 4.8, 4.7], '#f4ecd6', INK, 0.8); P(c, [11.4, 4.4, 12.4, 9, 13.6, 4.2], '#f4ecd6', INK, 0.8); }
+  P(c, [6, -1, 14, -2, 15, 2.6, 7, 3.6], WHT, null); P(c, [9.5, -2.6, 14.6, -3, 13.2, 0.6, 10.6, 0.6], INK, null); P(c, [4, 1.4, 6, -1.5], null, DIM, 1.2, false); P(c, [6.4, 2.6, 8, -0.4], null, DIM, 1.2, false); // wrinkled muzzle
+  P(c, [-8, -9.5, 2, -4.4, 1.5, 0.4, -6, 1.4, -9.5, -4], BLK, null); P(c, [5, -4.6, 13.4, -9, 13.6, -3.4, 8, -0.6, 5, -1.6], BLK, null);
+  P(c, [-6.4, -5.2, 0.6, -1.9, -3.6, -0.9], '#ff4a1e', null); P(c, [6.2, -2.4, 12, -5.8, 10.4, -1.9], '#ff4a1e', null); E(c, -2.4, -2.4, 0.8, 1.1, '#fff0b0', null); E(c, 8.8, -3.4, 0.8, 1.1, '#fff0b0', null);
+  P(c, [-9.5, -9, 2.6, -3.6], null, INK, 2.8, false); P(c, [4.6, -3.8, 13.8, -9.4], null, INK, 2.8, false); // brows
+  P(c, [-7, -12, -1.5, 5], null, '#8a1c22', 1.5, false); P(c, [-4.4, -12.6, -0.4, -5], null, '#8a1c22', 1.2, false);
+  glow(c, 3, -3, 17, '#ff4a1e', 0.34 + open * 0.2); c.restore();
+  // near arm, claws first
+  c.save(); c.translate(11, -26); c.rotate(up > 0.05 ? -2.5 * up : hit ? -0.35 : sw && o.combo !== 2 ? -1.9 + o.atk * 2.6 : 0.05 - walk * 0.12); P(c, [-7, -4, 7, -4, 9, 17, 1, 23, -8, 18], BLK); P(c, [-3, -1, -4.5, 13], null, HI, 2, false); claws(0.6, 20, 0.8, 4, 11); c.restore();
   c.restore();
 }
+/** Low, bristling, all teeth. */
 function fox(c, o, walk, bob) {
-  shadow(c, 15);
-  c.save(); c.scale(o.face || 1, 1);
-  c.translate(0, bob * 0.6);
-  P(c, [-10, -12, -26, -24 + walk * 2, -22, -8], '#9a4a1e'); P(c, [-26, -24 + walk * 2, -24, -17 + walk * 2, -21, -21 + walk * 2], '#e8e0d0');
-  E(c, -6 + walk * 3, -3, 3.5, 3.5, '#2a1c14'); E(c, 7 - walk * 3, -3, 3.5, 3.5, '#2a1c14');
-  E(c, 0, -11, 13.5, 8, '#b0561e');
-  P(c, [4, -27, 6, -41, 12, -29], '#b0561e'); P(c, [12, -27, 18, -40, 19, -26], '#b0561e');
-  P(c, [3, -22, 11, -30, 20, -26, 27, -17, 17, -13, 5, -14], '#b0561e');
-  P(c, [14, -17, 27, -17, 17, -13], '#e8e0d0', INK, 1.2);
-  eyesG(c, 13, -23, 3.6, '#ffd23a', 1.5);
-  E(c, 26.5, -17.5 + (o.atk > 0 ? 1 : 0), 1.6, 1.3, INK, null);
-  if (o.atk > 0) teeth(c, 21, -14, 4, 3);
+  const t = o.t || 0, bite = o.atk > 0 ? Math.sin(o.atk * Math.PI) : 0, R = '#a8481a', D = '#6e2a12', LT = '#e6dccb';
+  shadow(c, 18);
+  c.save(); c.scale((o.face || 1) * 1.16, 1.16); c.translate(bite * 5, bob * 0.6);
+  const w = Math.sin(t * 6) * 2 + walk * 2;
+  P(c, [-10, -13, -20, -24 + w, -34, -27 + w, -29, -21 + w, -36, -17 + w * 0.6, -26, -14, -20, -8], R); P(c, [-34, -27 + w, -29, -21 + w, -36, -17 + w * 0.6, -28, -18 + w * 0.7], '#241612', null); // tail like a torn flag
+  for (const [x, k] of [[-9, 1], [8, -1]]) { P(c, [x - 2.5, -9, x + 2.5, -9, x + 2 + walk * 4 * k, -1, x + 5 + walk * 4 * k, 0, x - 2 + walk * 4 * k, 0], '#241612'); }
+  for (const [x, k] of [[-5, -1], [12, 1]]) { P(c, [x - 3, -10, x + 3, -10, x + 1.5 + walk * 4 * k, -1, x + 5.5 + walk * 4 * k, 0.6, x - 2.5 + walk * 4 * k, 0.6], D); for (let i = 0; i < 2; i++) P(c, [x + 3 + i * 2 + walk * 4 * k, -0.4, x + 6 + i * 2 + walk * 4 * k, 1.4], null, '#efe6cf', 1.2, false); }
+  P(c, [-14, -8, -15, -15, -11, -19, -12, -23, -7, -20.5, -6, -25, -2, -21.5, 0, -26, 4, -21, 9, -22, 14, -15, 12, -8, 2, -6, -8, -7], R); P(c, [-8, -8, 2, -10, 11, -9, 4, -5.6, -5, -6], LT, null); // hackles and belly
+  P(c, [-10, -17, -4, -19.5, 3, -19], null, D, 1.6, false);
+  c.save(); c.translate(13, -21); c.rotate(0.1 - bite * 0.22);
+  P(c, [-6, -4, -13, -13, -1, -8], R); P(c, [-2, -6, -5, -17, 5, -8], R); P(c, [-3, -7.5, -3.6, -13, 1, -8.4], D, null); // ears laid back
+  P(c, [-8, 2, -7, -6, 1, -9, 9, -6, 21, 0.6, 20, 3.4, 9, 4.4, 1, 7], R);
+  P(c, [8, 1, 21, 1, 20, 3.4, 9, 4.6, 0, 7, 3, 2.6], LT, null);
+  const m = 1.5 + bite * 7; P(c, [7, 4.2, 19.6, 3.2, 16, 4 + m, 6, 5 + m * 0.8], '#3a0a10', INK, 1.4); for (let i = 0; i < 4; i++) P(c, [8.5 + i * 3, 3.8, 9.6 + i * 3, 7 + (i % 3 === 0 ? 1.6 : 0), 10.8 + i * 3, 3.6], '#f4ecd6', INK, 0.7);
+  E(c, 20.6, 0.6, 1.7, 1.4, INK, null); P(c, [1.4, -4.6, 8.4, -1.6, 4, -0.6], '#ffb41e', INK, 1); P(c, [5, -3, 5.6, -0.9], null, INK, 1.3, false); P(c, [0, -6, 9.4, -2.2], null, INK, 2.2, false); P(c, [11, -3.6, 12.4, 1.8], null, '#7a1a1a', 1.2, false);
+  glow(c, 5, -2.4, 12, '#ffb41e', 0.4); c.restore();
   c.restore();
 }
 
@@ -1025,6 +1047,17 @@ export function drawPortrait(canvas, who, cls, t = 0, gear = null) {
   else if (who === 'lantern') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 0 }); }
   else if (who === 'lights') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 5 }); }
   else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'folk') { c.scale(s * 1.15, s * 1.15); drawFolk(c, who, t); } else if (L[0] === 'hero') { c.scale(s * 1.2, s * 1.2); drawHero(c, L[1], { t, face: 1, calm: 1, pal: palOf(who) }); } else { c.scale(s * 0.9, s * 0.9); drawCreature(c, L[0], L[1], t, { scale: L[2] * 0.9 }); } }
+  c.restore();
+}
+/** What the old watchmen were buried in: no two of the horde look quite the same. */
+export function wardenGear(c, seed, sx, sy, t) {
+  const k = Math.floor(seed * 6); c.save(); c.scale(sx, sy);
+  if (k === 0) { P(c, [-9, -28, -7.5, -35.5, 0, -38, 7.5, -35.5, 9, -28, 4, -30, 3, -26, 1, -30], "#59606e"); P(c, [0, -38, 0, -31], null, "#8a93a4", 1.4, false); }
+  else if (k === 1) { P(c, [-11, -31, 11, -31, 7, -33.5, 5, -42, -5, -41, -7, -33.5], "#2b2f45"); P(c, [-6.4, -35, 6.4, -35], null, "#a8842e", 2, false); }
+  else if (k === 2) { P(c, [-8.5, -24, -9.5, -33, 0, -38.5, 9.5, -33, 8.5, -24, 5.5, -31, 0, -33, -5.5, -31], "#4a2030"); P(c, [-7, -19, 7, -19, 9, -9, 5, -11, 0, -6, -4, -11, -9, -8], "#4a2030"); }
+  else if (k === 3) { P(c, [-13, -19, -4, -19, -4.5, -10, -8.5, -6, -12.5, -10], "#6a4a2a"); P(c, [-8.5, -18, -8.5, -7.5], null, "#a8842e", 1.6, false); }
+  else if (k === 4) { P(c, [-10, -10, -10, -6], null, INK, 1.5, false); RR(c, -13, -6, 6, 7, 1, "#a8842e", INK, 1.2); glow(c, -10, -2.5, 9 + Math.sin(t * 9), "#7af0c0", 0.6); }
+  else { P(c, [-7.6, -30.5, -8, -33, 8, -33, 7.6, -30.5], "#7a2a2a", INK, 1.2); P(c, [-7.6, -31.5, -13, -27, -11, -33], "#7a2a2a", INK, 1.2); }
   c.restore();
 }
 export { E as ell, star as drawStar, P as poly, glow };

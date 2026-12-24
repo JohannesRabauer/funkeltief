@@ -128,6 +128,7 @@ function hud(G, P, M) {
     set(b.children[1], 'height', rank ? pct(P.cds[i] / (s.cd * (1 - P.s.cdr / 100))) : '0%');
     const cls = 'sk' + (!rank ? ' locked' : P.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : '');
     if (cache.get('skc' + i) !== cls) { cache.set('skc' + i, cls); b.className = cls; }
+    const horde = s.horde && rank ? A.hordeCount() + '/' + A.hordeMax() : ''; if (cache.get('hrd' + i) !== horde) { cache.set('hrd' + i, horde); b.dataset.n = horde; }
   }
   set($('potN'), 'text', String(P.potions));
   const dw = P.dodgeCd > 0 ? 'wait' : ''; if (cache.get('dodgec') !== dw) { cache.set('dodgec', dw); $('bDodge').className = dw; }
@@ -278,7 +279,7 @@ const PANELS = {
       if (r >= PICK_RANK && !pk) up = `<div class="ups"><small>${tr('pick_one')}</small>${ups.map((u, n) => `<button class="btn up" data-act="pick:${i}:${n + 1}"><b>${L(u.name)}</b><span>${L(u.desc)}</span></button>`).join('')}</div>`;
       else if (pk) up = `<div class="ups got"><b>◆ ${L(ups[pk - 1].name)}</b> <span>${L(ups[pk - 1].desc)}</span></div>`;
       else if (r) up = `<div class="ups dim"><small>${tr('pick_at', { n: PICK_RANK })}: ${ups.map((u) => L(u.name)).join(' / ')}</small></div>`;
-      return `<div class="skrow${r ? '' : ' dim'}"><div class="skic">${s.icon}<small>${i + 1}</small></div><div class="sktx"><b>${L(s.name)}</b> ${rk}<p>${L(s.desc)}</p><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small>${up}</div>${can ? `<button class="btn go plus" data-act="rank:${i}">+</button>` : ''}</div>`;
+      return `<div class="skrow${r ? '' : ' dim'}"><div class="skic">${s.icon}<small>${i + 1}</small></div><div class="sktx"><b>${L(s.name)}</b> ${rk}<p>${L(s.desc)}</p>${s.horde && r ? `<p class="horde">💀 ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small>${up}</div>${can ? `<button class="btn go plus" data-act="rank:${i}">+</button>` : ''}</div>`;
     }).join('');
     const pas = PASSIVES[P.cls].map((q, j) => {
       const r = P.pas[j], can = P.points > 0 && r < PASSIVE_MAX;

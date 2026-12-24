@@ -22,7 +22,7 @@ export const UPS = {
       o('Sog', 'Undertow', 'Zieht Gegner zu dir heran und trifft härter.', 'Pulls enemies towards you and hits harder.', { set: { knock: -1.3 }, mul: { mult: 1.35 } })],
     [o('Rammbock', 'Battering Ram', 'Wer im Weg steht, wird betäubt.', 'Anyone in the way gets stunned.', { set: { stun: 1.5 } }),
       o('Doppelter Ansturm', 'Double Charge', 'Viel schneller wieder bereit.', 'Much shorter cooldown.', { mul: { cd: 0.55 } })],
-    [o('Dornenschild', 'Thorn Shield', 'Wer dich schlägt, bekommt es zurück.', 'Anyone who hits you gets hurt too.', { set: { buff: { shield: 0.3, thorns: 1.2 } } }),
+    [o('Dornenschild', 'Thorn Shield', 'Wer dich schlägt, bekommt es zurück.', 'Anyone who hits you gets hurt too.', { set: { buff: { shield: 0.3, thorns: 1.2, reflect: 1, burst: { radius: 2.8, mult: 1.4 } } } }),
       o('Bollwerk', 'Bulwark', 'Hält länger und heilt dich.', 'Lasts longer and heals you.', { add: { dur: 3 }, set: { healPct: 0.15 } })],
     [o('Nachbeben', 'Aftershock', 'Ein zweiter Schlag folgt dem ersten.', 'A second blow follows the first.', { set: { after: 0.6 } }),
       o('Gewitter', 'Thunderstorm', 'Größer, und die Blitze springen weiter.', 'Bigger, and the lightning jumps further.', { add: { radius: 0.9 }, mul: { mult: 1.15 } })],
@@ -49,7 +49,7 @@ export const UPS = {
   ],
   shifter: [
     [o('Dickes Fell', 'Thick Hide', 'Die Gestalt hält viel länger.', 'The form lasts much longer.', { add: { dur: 7 } }),
-      o('Bärenzorn', 'Bear Rage', 'Als Panda schlägst du deutlich härter zu.', 'As a panda you hit much harder.', { set: { formDmg: 0.35 } })],
+      o('Bärenzorn', 'Bear Rage', 'Als Panda schlägst du noch deutlich härter zu.', 'As a panda you hit much harder.', { set: { formDmg: 0.35 } })],
     [o('Giftdornen', 'Venom Thorns', 'Stärkeres Gift, längere Ranken.', 'Stronger venom, longer vines.', { add: { dur: 2 }, mul: { mult: 1.4 } }),
       o('Wurzelgriff', 'Root Grip', 'Die Ranken halten Gegner zuerst fest.', 'The vines pin enemies in place at first.', { set: { root: 1.6 } })],
     [o('Langer Lauf', 'Long Run', 'Die Gestalt hält viel länger.', 'The form lasts much longer.', { add: { dur: 6 } }),

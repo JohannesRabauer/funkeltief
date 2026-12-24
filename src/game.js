@@ -1,7 +1,7 @@
 // Funkeltief – game loop, combat, AI, input and rendering.
 import {
   ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
-  actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult,
+  actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
   rollItem, itemName, itemPrice, potionPrice, bagPrice,
 } from './data.js';
 import { generate, townMap } from './dungeon.js';
@@ -10,6 +10,7 @@ import * as TALES from './tales.js';
 import { mini, lockGame, fishGame, pigGame } from './mini.js';
 import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX, effSkill } from './tree.js';
 import * as S from './sprites.js';
+import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.js';
 import { sfx, audio, unlockAudio, setMusicKey } from './audio.js';
 import * as STORY from './story.js';
 import { tr, L, setLang, getLang } from './i18n.js';
@@ -24,7 +25,7 @@ export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
   mode: 'title', paused: false, t: 0, rt: 0, floor: 0, map: null, tiles: null, explored: null, edge: null, dist: null,
-  enemies: [], shots: [], minions: [], pickups: [], props: [], zones: [], warns: [], fx: [], texts: [], sched: [], decals: [], flashes: [], corpses: [], torch: null, streak: 0, streakT: 0,
+  enemies: [], shots: [], minions: [], pickups: [], props: [], zones: [], warns: [], fx: [], texts: [], sched: [], decals: [], flashes: [], corpses: [], waves: [], marks: [], gusts: [], kick: { x: 0, y: 0 }, punch: 0, torch: null, streak: 0, streakT: 0,
   boss: null, cam: { x: 0, y: 0 }, trauma: 0, freeze: 0, near: null, lights: 0, zoom: 1, touch: false,
   settings: { sound: true, music: true, shake: true }, flowT: 0, saveT: 0, mapT: 0,
 };
@@ -215,7 +216,7 @@ function leash(h, ox, oy, dt) {
   h.still = Math.hypot(h.x - ox, h.y - oy) > 1.2 * dt ? 0 : (h.still || 0) + dt; // really covering ground, not just pushing against a wall
   const at = S.iso(o.x, o.y), now = spread(S.iso(h.x, h.y), at);
   if (now <= 1 || now <= spread(S.iso(ox, oy), at)) { h.pull = 0; return; }
-  if (!h.dash) { h.x = ox; h.y = oy; }
+  if (!h.dash && !h.leap) { h.x = ox; h.y = oy; }
   h.pull = (h.pull || 0) + dt;
   if (now > 1.6 || (h.pull > 0.9 && o.still > 0.5 && !o.pull) || h.pull > 3) { h.pull = 0; burst(o.x, o.y, '#9be8ff', 8, false); beside(o, h); burst(o.x, o.y, '#9be8ff', 8, false); }
 }
@@ -249,12 +250,12 @@ function loadMap(map, pal) {
     if (map.tiles[i + map.w] === 1) G.torch[i] = -1; else if (map.tiles[i + 1] === 1) G.torch[i] = 1;
   }
   const along = G.minions.filter((m) => !m.ally && m.hp > 0 && m.life > 0 && heroes().includes(m.own));
-  G.enemies = []; G.shots = []; G.minions = along; G.pickups = []; G.zones = []; G.warns = []; G.fx = []; G.texts = []; G.sched = []; G.decals = []; G.flashes = []; G.corpses = []; G.streak = 0;
+  G.enemies = []; G.shots = []; G.minions = along; G.pickups = []; G.zones = []; G.warns = []; G.fx = []; G.texts = []; G.sched = []; G.decals = []; G.flashes = []; G.corpses = []; G.waves = []; G.marks = []; G.gusts = []; G.streak = 0;
   G.props = map.props.map((p) => ({ ...p }));
   G.boss = null; G.near = null;
   for (const h of heroes()) {
     if (h.dead) standUp(h, 0.5);
-    h.x = map.start.x; h.y = map.start.y; h.dash = null; h.moveTo = null; h.near = null; h.cocoa = 0; h.buffs = h.buffs.filter((b) => !b.form);
+    h.x = map.start.x; h.y = map.start.y; h.dash = h.leap = h.order = h.whirl = null; h.moveTo = null; h.near = null; h.cocoa = 0; h.buffs = h.buffs.filter((b) => !b.form);
   }
   if (mate) beside(mate, lead);
   // whatever a hero has summoned follows through every gate and staircase, in a ring around its master
@@ -407,6 +408,43 @@ function burst(x, y, color, n = 8, starry = true) {
 function shake(a) { G.trauma = Math.min(1, G.trauma + a); }
 /** A short burst of light at a world position. */
 function flash(x, y, r, color, dur = 0.25) { G.flashes.push({ x, y, r, color, t: 0, dur }); }
+// ------------------------------------------------------------------ force: what a heavy blow does to the place it happens in
+/** Shakes the hand that did it: the controller of this hero, or the phone. */
+function rumble(k) {
+  if (!G.settings.shake) return;
+  if (P.aim === 'pad') { for (const p of padList) { if (padHero(p.i) !== P) continue; const g = navigator.getGamepads()[p.i], v = g && g.vibrationActuator; if (v && v.playEffect) { const r = v.playEffect('dual-rumble', { duration: 70 + k * 190, strongMagnitude: Math.min(1, k * 0.8), weakMagnitude: Math.min(1, k * 0.55) }); if (r && r.catch) r.catch(() => {}); } } }
+  else if (G.touch && P === lead && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(Math.round(12 + k * 55));
+}
+/** Pushes the camera along a blow; it swings back by itself. */
+function kick(a, k) { if (!G.settings.shake) return; const dx = Math.cos(a), dy = Math.sin(a); G.kick.x += (dx - dy) * 9 * k; G.kick.y += (dx + dy) * 4.5 * k; }
+const fxp = (o) => { if (G.fx.length < 520) G.fx.push({ t: 0, vx: 0, vy: 0, vz: 0, z: 0, ...o }); };
+const dustCol = () => (G.map.wild ? S.shade(G.pal.f1, 1.25) : '#a89a88');
+function dust(x, y, r, n, col = dustCol(), a) { for (let i = 0; i < n; i++) { const an = (i / n) * TAU + rnd() * 0.5, sp = r * (1.6 + rnd()); fxp({ k: 'dust', x: x + Math.cos(an) * 0.2, y: y + Math.sin(an) * 0.2, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, size: 9 + rnd() * 9 + r * 2, dur: 0.55 + rnd() * 0.45, color: col, a }); } }
+function debris(x, y, n, pow = 1, col) { for (let i = 0; i < n; i++) { const a = rnd() * TAU, sp = (1 + rnd() * 3.4) * pow; fxp({ k: 'rock', x, y, z: 3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 70 + rnd() * 110 * pow, dur: 0.8 + rnd() * 0.6, size: 1.6 + rnd() * 3.2 * Math.min(1.3, pow), rot: rnd() * TAU, vr: (rnd() - 0.5) * 22, color: col || (rnd() < 0.5 ? '#6b6158' : '#4a423c') }); } }
+function spike(x, y, mat, h, w, dur = 0.9, lean) { if (walk(x, y)) fxp({ k: 'spike', x, y, mat, h, w, dur: dur * (0.85 + rnd() * 0.3), lean: lean ?? (rnd() - 0.5) * 0.7 }); }
+function mark(k, x, y, r, dur = 14, o = {}) { if (!walk(x, y)) return; G.marks.push({ k, x, y, r, t: 0, dur, s: rnd() * 50, ...o }); if (G.marks.length > 34) G.marks.shift(); }
+function crack(x, y, r, o = {}) { mark('crack', x, y, r, 18, { lines: crackLines(x, y, r, walk, o.dir), glow: o.glow }); }
+/** Moving air: lights gutter, bodies of the dead roll, sparks and dust are carried off. */
+function gust(x, y, r, k, o = {}) {
+  G.gusts.push({ x, y, r: r * 1.8, t: 0, dur: 0.5 + k * 0.5, k });
+  if (!o.quiet) fxp({ k: 'wind', x, y, r: r * 1.15, dur: 0.38 + k * 0.16, n: 6 + Math.round(k * 5), s: rnd() * 90, spin: o.spin ?? 1, in: o.in, color: o.color || '#dfe8f4' });
+  for (const f of G.fx) if ((f.k === 'p' || f.k === 'dust' || f.k === 'rock') && Math.hypot(f.x - x, f.y - y) < r) { const d = Math.hypot(f.x - x, f.y - y) || 1, q = ((o.in ? -4 : 5) * k) / Math.max(0.6, d); f.vx += (f.x - x) * q; f.vy += (f.y - y) * q; }
+  for (const b of G.corpses) { const d = Math.hypot(b.x - x, b.y - y) || 0.1; if (d > r) continue; const q = ((o.in ? -5 : 7) * k * (1 - d / (r * 1.2))) / d; b.vx += (b.x - x) * q; b.vy += (b.y - y) * q; if (k > 0.35) { b.vz = 60 + 130 * k * (1 - d / (r * 1.2)); b.z = Math.max(b.z, 1); b.vr = (rnd() - 0.5) * 16; b.n = 0; } b.rest = 0; }
+}
+/** Something heavy comes down: the floor ripples outwards, cracks, throws up stone and dust, and the blow is felt in the hand. */
+function impact(x, y, k, o = {}) {
+  if (G.settings.shake) { if (G.waves.length > 9) G.waves.shift(); G.waves.push({ x, y, t: 0, pow: k, r: 2.2 + k * 3.4, sp: 11 }); G.punch = Math.max(G.punch, k * 0.045); }
+  shake(0.12 + k * 0.42); rumble(k); if (k >= 0.35) G.freeze = Math.max(G.freeze, 0.02 + k * 0.045);
+  if (k >= 0.4 && !o.soft) { crack(x, y, 0.6 + k * 1.05, { glow: o.glow }); debris(x, y, Math.round(5 + k * 11), 0.7 + k * 0.6, o.stone); }
+  dust(x, y, 0.8 + k * 1.5, Math.round(5 + k * 8), o.dust); gust(x, y, 1.6 + k * 2.6, k * 0.75, { quiet: k < 0.5 });
+  sfx(k >= 0.75 ? 'quake' : k >= 0.35 ? 'slam' : 'thud');
+}
+/** Clears hostile shots out of the air. */
+function sweep(x, y, r) { for (const s of G.shots) if (s.side === 'e' && s.life > 0 && Math.hypot(s.x - x, s.y - y) < r) { s.life = -2; burst(s.x, s.y, s.color, 3, false); } }
+function scare(x, y, r, dur) { for (const e of G.enemies) if (!e.dead && !e.boss && !e.def.prop && Math.hypot(e.x - x, e.y - y) < r + e.r) { e.fearT = Math.max(e.fearT || 0, e.elite ? dur * 0.5 : dur); if (e.state !== 'idle') e.state = 'idle'; } }
+function image(o, form, dur = 0.28) { fxp({ k: 'image', x: o.x, y: o.y, cls: P.cls, form, face: P.face, gear: P.equip, dur }); }
+/** Everything between two points that a skill passes through. */
+function along(x0, y0, x1, y1, w, fn) { const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1; for (const e of G.enemies) { if (e.dead) continue; const q = clamp(((e.x - x0) * dx + (e.y - y0) * dy) / l2, 0, 1); if (Math.hypot(e.x - x0 - dx * q, e.y - y0 - dy * q) < w + e.r) fn(e); } }
 // what flies out of a creature when it is hit: blood, or whatever it is made of
 const GORE = { puff: '#4a4450', blob: null, crystal: null, book: '#c8bc9a', ghost: '#9be8ff', cloud: '#8f96b8', pillow: '#8a8fa0', shroom: '#9ad04a', pot: '#6a5038', skelly: '#e9e2cf' };
 function gore(e, n, big) {
@@ -440,7 +478,7 @@ function gainXp1(n) {
     P.xp -= xpNeed(P.level); P.level++; P.points++;
     CLASSES[P.cls].skills.forEach((s, i) => { if (!P.ranks[i] && P.level >= s.unlock) { P.ranks[i] = 1; ui.toast('✨ ' + tr('newskill', { s: L(s.name) })); } });
     recalc(); if (P.dead) { ui.dirty = true; continue; } P.hp = P.maxHp; P.res = P.maxRes;
-    levelUpFx();
+    levelUpFx(); if (P.cls === 'necro') { const n = hordeMax(); if (n > hordeMax(P.level - 1)) ui.toast('💀 ' + tr('horde_grows', { n })); }
     ui.dirty = true;
   }
 }
@@ -502,7 +540,7 @@ function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face =
 function steer(e, tx, ty, sp, dt) { faceTo(e, tx - e.x, ty - e.y); stepTo(e, tx, ty, sp * dt, bodyR(e)); }
 /** Forgets the hero: back to where it came from, asleep. If that would happen in view, it stays where it is. */
 function settle(e, always) {
-  e.awake = false; e.state = 'idle'; e.st = 0; e.farT = 0; e.kx = e.ky = 0; e.slam = 0; e.burnT = e.poisT = e.curseT = e.chillT = e.stunT = e.stag = 0; e.poisN = e.chillN = 0;
+  e.awake = false; e.state = 'idle'; e.st = 0; e.farT = 0; e.kx = e.ky = 0; e.slam = 0; e.burnT = e.poisT = e.curseT = e.chillT = e.stunT = e.stag = e.fearT = 0; e.poisN = e.chillN = 0;
   if (e.hx0 != null && (always || (dist(e, P) > 14 && Math.hypot(e.hx0 - P.x, e.hy0 - P.y) > 14))) { e.x = e.hx0; e.y = e.hy0; }
 }
 function hurt(tgt, dmg, src) {
@@ -535,7 +573,7 @@ function updateEnemy(e, dt) {
     // thrown against a wall: it hurts, and it takes a moment to get up again
     if (sp > 6 && e.slam > 0 && Math.hypot(e.x - ox, e.y - oy) < sp * dt * 0.45) {
       const d = e.slam; e.slam = 0; e.kx = e.ky = 0; e.stunT = Math.max(e.stunT, 0.8); e.sq = 1;
-      shake(0.22); sfx('slam'); burst(e.x, e.y, '#b9a98a', 7, false); flash(e.x, e.y, 80, '#ffe9c0', 0.12);
+      shake(0.22); sfx('slam'); debris(e.x, e.y, 5, 0.8); dust(e.x, e.y, 0.7, 5); flash(e.x, e.y, 80, '#ffe9c0', 0.12); if (G.settings.shake) G.waves.push({ x: e.x, y: e.y, t: 0, pow: 0.3, r: 1.8, sp: 11 });
       hitEnemy(e, d, { dot: true, col: '#ffb060' }); if (e.dead) return;
     }
     const k = Math.exp(-7 * dt); e.kx *= k; e.ky *= k; if (Math.abs(e.kx) + Math.abs(e.ky) < 0.15) { e.kx = e.ky = 0; e.slam = 0; }
@@ -559,6 +597,7 @@ function updateEnemy(e, dt) {
   if (e.frzT > 0) e.frzT -= dt;
   if (e.stag > 0) { e.stag -= dt; if (e.stunT <= 0) return; }
   if (e.stunT > 0) { e.stunT -= dt; return; }
+  if (e.fearT > 0) { e.fearT -= dt; steer(e, e.x * 2 - P.x, e.y * 2 - P.y, e.speed * 1.15, dt); return; }
   const slow = e.slowT > 0 ? 0.5 : 1; e.slowT -= dt;
   let tgt = P, d = dist(e, P);
   for (const m of G.minions) { if (m.downT > 0) continue; const dm = dist(e, m) - (m.def.taunt ? 1.5 : 0); if (dm < d - 0.4 && (dist(e, m) < 1.5 || los(e.x, e.y, m.x, m.y))) { d = dm; tgt = m; } }
@@ -785,10 +824,10 @@ function bossDown(e) {
 
 // ------------------------------------------------------------------ player combat
 export function hurtPlayer(dmg, src) {
-  if (P.dead || !G.floor || B('invuln') || (P.dash && P.dash.inv)) return;
+  if (P.dead || !G.floor || B('invuln') || P.leap || (P.dash && P.dash.inv)) return;
   dmg *= 100 / (100 + P.s.armor);
   dmg *= 1 - 0.1 * (P.cocoa || 0);
-  for (const b of P.buffs) if (b.shield) dmg *= b.shield;
+  for (const b of P.buffs) { if (b.burst) { b.got = Math.min(P.maxHp, (b.got || 0) + dmg); dust(P.x, P.y, 0.5, 3); rumble(0.3); } if (b.shield) dmg *= b.shield; }
   dmg = Math.max(1, Math.round(dmg));
   P.hp -= dmg; P.hurtT = 0.25;
   text(P.x, P.y, '-' + dmg, '#ff5a5a', false); shake(0.28); sfx('hurt'); G.hurtFlash = 1;
@@ -798,12 +837,12 @@ export function hurtPlayer(dmg, src) {
   if (G.touch && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(dmg > P.maxHp * 0.15 ? 60 : 25);
   if (P.hp <= 0) {
     if (mate && !other(P).dead) { // the other one is still standing
-      P.hp = 0; P.dead = true; P.downT = 20; P.rev = 0; P.buffs = []; P.dash = null; sfx('sleep'); shake(0.5); gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
+      P.hp = 0; P.dead = true; P.downT = 20; P.rev = 0; P.buffs = []; P.dash = P.leap = P.whirl = null; sfx('sleep'); shake(0.5); gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
       ui.toast('💔 ' + tr('p2_down')); return;
     }
     P.hp = 0; P.dead = true; sfx('sleep'); shake(0.8); G.freeze = 0.2; gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
     ui.asleep(() => {
-      for (const h of heroes()) { h.dead = false; h.downT = 0; h.hp = h.maxHp; h.res = h.maxRes; h.x = G.map.start.x; h.y = G.map.start.y; h.buffs = []; h.dash = null; h.burnT = h.poisT = h.chillT = 0; }
+      for (const h of heroes()) { h.dead = false; h.downT = 0; h.hp = h.maxHp; h.res = h.maxRes; h.x = G.map.start.x; h.y = G.map.start.y; h.buffs = []; h.dash = h.leap = h.whirl = h.order = null; h.burnT = h.poisT = h.chillT = 0; }
       if (mate) beside(mate, lead);
       G.shots = []; G.warns = []; G.minions = []; spawnCompany();
       // defiance: every death on the same floor makes the hero a bit stronger, so nobody gets stuck
@@ -835,7 +874,7 @@ function getAim(range = 8.5) {
 }
 function faceAim(a) { P.dirx = Math.cos(a); P.diry = Math.sin(a); faceTo(P, P.dirx, P.diry); }
 function playerShot(a, o) {
-  G.shots.push({ own: P, x: P.x + Math.cos(a) * 0.4, y: P.y + Math.sin(a) * 0.4, vx: Math.cos(a) * o.speed, vy: Math.sin(a) * o.speed, r: o.size || 0.18, dmg: o.dmg, side: 'p', life: (o.range || 9) / o.speed, pierce: o.pierce || 0, explode: o.explode || 0, color: o.color || '#fff', vis: o.vis || 'orb', hit: new Set(), el: o.el, elc: o.elc, stun: o.stun });
+  G.shots.push({ own: P, x: P.x + Math.cos(a) * 0.4, y: P.y + Math.sin(a) * 0.4, vx: Math.cos(a) * o.speed, vy: Math.sin(a) * o.speed, r: o.size || 0.18, dmg: o.dmg, side: 'p', life: (o.range || 9) / o.speed, pierce: o.pierce || 0, explode: o.explode || 0, color: o.color || '#fff', vis: o.vis || 'orb', hit: new Set(), el: o.el, elc: o.elc, stun: o.stun, knock: o.knock, bounce: o.bounce || 0, ground: o.ground, tear: o.tear });
 }
 function meleeHit(a, range, arc, dmg, knock, el) {
   G.fx.push({ k: 'slash', x: P.x, y: P.y, a, range, arc, t: 0, dur: 0.18, color: S.itemGlow(P.equip.weapon) || '#ffffff' });
@@ -847,10 +886,11 @@ function meleeHit(a, range, arc, dmg, knock, el) {
     let da = Math.atan2(e.y - P.y, e.x - P.x) - a; da = Math.atan2(Math.sin(da), Math.cos(da));
     if (d < 0.8 + e.r || Math.abs(da) < arc / 2) { hitEnemy(e, dmg, { knock, el }); n++; }
   }
+  if (n) { kick(a, 0.18 + Math.min(0.5, knock * 0.3)); rumble(0.12 + knock * 0.2); }
   return n;
 }
 function novaAt(x, y, r, dmg, o) {
-  ring(x, y, r, o.color || '#ffffff', 0.4); flash(x, y, r * 90, o.color || '#ffffff', 0.3); if (o.big) { shake(0.5); burst(x, y, '#ffe14d', 14); }
+  ring(x, y, r, o.color || '#ffffff', 0.4); flash(x, y, r * 90, o.color || '#ffffff', 0.3); if (o.big) { impact(x, y, o.weight || 0.8, { glow: o.color || '#ffd070' }); burst(x, y, o.color || '#ffe14d', 10); } else if (o.knock > 0) gust(x, y, r, 0.4, { quiet: r < 2 });
   let n = 0;
   for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - x, e.y - y) < r + e.r) { if (!e.def.prop) n++; hitEnemy(e, dmg, { knock: o.knock, slow: o.slow, stun: o.stun, el: o.el, freeze: o.freeze, fx: o.knock < 0 ? e.x * 2 - x : x, fy: o.knock < 0 ? e.y * 2 - y : y }); }
   return n;
@@ -862,8 +902,29 @@ function basicAttack(aim) {
   P.basicCd = b.rate / (1 + P.s.haste / 100 + B('haste'));
   P.atk = 1; faceAim(aim.a);
   const dmg = P.dmg * (b.mult || 1) * (1 + B('dmg'));
+  if (form === 'panda') return paw(aim.a, b, dmg);
+  if (form === 'fox') return bite(aim, b, dmg);
   if (b.type === 'melee') { sfx('swing'); meleeHit(aim.a, b.range, b.arc, dmg, b.knock || 0.25); }
   else { sfx('shoot'); playerShot(aim.a, { speed: b.speed, dmg, range: b.range, vis: b.vis, color: b.color, el: b.el, elc: b.elc }); }
+}
+/** The panda: left, right, then both paws into the ground. */
+function paw(a, b, dmg) {
+  P.combo = ((P.combo || 0) % 3) + 1;
+  if (P.combo < 3) {
+    sfx('paw'); fxp({ k: 'claw', x: P.x, y: P.y, a, range: b.range, arc: b.arc, flip: P.combo === 1 ? 1 : -1, big: 1, dur: 0.24, color: '#ff8a4a' });
+    if (meleeHit(a, b.range, b.arc, dmg, b.knock)) { shake(0.16); G.freeze = Math.max(G.freeze, 0.05); }
+    return;
+  }
+  P.slamT = 0.42; P.basicCd *= 1.35;
+  G.sched.push({ own: P, t: 0.17, fn: () => { if (P.dead || curForm() !== 'panda') return; const x = P.x + Math.cos(a) * 0.9, y = P.y + Math.sin(a) * 0.9; novaAt(x, y, b.slam.radius, dmg * b.slam.mult, { knock: b.slam.knock, stun: b.slam.stun, color: '#ff9a5a', big: 1, weight: 0.75 }); } });
+}
+/** The fox: from a few steps away it leaps at the throat, up close it bites and tears. */
+function bite(aim, b, dmg) {
+  const t = aim.e || G.enemies.find((e) => !e.dead && !e.def.prop && Math.hypot(e.x - aim.x, e.y - aim.y) < 1 + e.r), d = t ? dist(t, P) - t.r : 0;
+  const cut = (k) => { fxp({ k: 'claw', x: P.x, y: P.y, a: Math.atan2(P.diry, P.dirx), range: b.range, arc: b.arc, flip: (P.combo = -(P.combo || 1)) > 0 ? 1 : -1, dur: 0.16, color: '#ff5a3a' }); meleeHit(Math.atan2(P.diry, P.dirx), b.range, b.arc, dmg * k, 0.2, rnd() < 0.3 ? 'bleed' : undefined); };
+  sfx('swing');
+  if (d > 1.1 && d < b.pounce && los(P.x, P.y, t.x, t.y)) { dust(P.x, P.y, 0.6, 5); P.dash = { dx: P.dirx, dy: P.diry, left: d - 0.5, dmg: 0, hit: new Set(), pounce: () => { cut(1.7); kick(Math.atan2(P.diry, P.dirx), 0.4); dust(P.x, P.y, 0.5, 4); } }; }
+  else cut(1);
 }
 /** Skill i as this hero has it: with the chosen specialisation applied. */
 export const eff = (i) => effSkill(CLASSES[P.cls].skills[i], P.picks && P.picks[i] ? UPS[P.cls][i][P.picks[i] - 1] : null);
@@ -873,17 +934,50 @@ export function cast(i) {
   if (!rank) { ui.toast('🔒 ' + tr('locked', { n: s.unlock })); sfx('no'); return; }
   if (P.cds[i] > 0) return;
   if (P.res < s.cost) { ui.toast(tr('nores')); sfx('no'); return; }
-  if (P.dash) return;
+  if (P.dash || P.leap) return;
   const aim = getAim(), m = rankMult(rank), dmg = P.dmg * (s.mult || 0) * m * (1 + B('dmg'));
   P.res -= s.cost; P.cds[i] = s.cd * (1 - P.s.cdr / 100); P.atk = 1; faceAim(aim.a); sfx('skill');
+  if (s.recoil) { P.rec = { x: -Math.cos(aim.a) * s.recoil, y: -Math.sin(aim.a) * s.recoil, t: 0.12 }; kick(aim.a + Math.PI, 0.7 * s.recoil); rumble(0.4 * s.recoil); fxp({ k: 'gale', x: P.x, y: P.y, a: aim.a, arc: 0.7, r: 2.2, s: rnd() * 90, dur: 0.24, color: s.color || '#fff2c0' }); dust(P.x, P.y, 0.5, 5); }
   switch (s.type) {
-    case 'shot': { const n = s.count || 1; for (let k = 0; k < n; k++) playerShot(aim.a + (n > 1 ? (k / (n - 1) - 0.5) * s.spread : 0), { speed: s.speed, dmg, pierce: s.pierce, size: s.size, explode: s.explode, vis: s.vis, color: s.color, el: s.el, elc: s.elc, stun: s.stun }); break; }
-    case 'melee': for (let k = 0; k < (s.hits || 1); k++) G.sched.push({ own: P, t: k * 0.07, fn: () => { if (!P.dead) { P.atk = 1; meleeHit(Math.atan2(P.diry, P.dirx), s.range, s.arc, dmg, 0.15, s.el); } } }); break;
+    case 'shot': { const n = s.count || 1; for (let k = 0; k < n; k++) playerShot(aim.a + (n > 1 ? (k / (n - 1) - 0.5) * s.spread : 0), { speed: s.speed, dmg, pierce: s.pierce, size: s.size, explode: s.explode, vis: s.vis, color: s.color, el: s.el, elc: s.elc, stun: s.stun, knock: s.knock, bounce: s.bounce, ground: s.ground, tear: s.tear }); break; }
+    case 'melee': {
+      const n = s.hits || 1;
+      for (let k = 0; k < n; k++) G.sched.push({ own: P, t: k * 0.07, fn: () => { if (P.dead) return; P.atk = 1; const a = Math.atan2(P.diry, P.dirx); meleeHit(a, s.range, s.arc, dmg, 0.15, s.el); fxp({ k: 'gale', x: P.x, y: P.y, a: a + (rnd() - 0.5) * 0.6, arc: 0.3, r: s.range, s: rnd() * 90, dur: 0.14, color: s.el ? EL[s.el] : '#ffd9a0' }); } });
+      // the last one is not a blow but the air it pushes ahead of it
+      if (s.finish) G.sched.push({ own: P, t: n * 0.07 + 0.1, fn: () => { if (P.dead) return; P.atk = 1; const a = Math.atan2(P.diry, P.dirx), f = s.finish; sfx('gust'); kick(a, 1.1); rumble(0.7); G.freeze = Math.max(G.freeze, 0.05); if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.5, r: f.range, sp: 15 }); fxp({ k: 'gale', x: P.x, y: P.y, a, arc: f.arc, r: f.range + 0.6, s: rnd() * 90, dur: 0.34, color: '#ffe2b0' }); gust(P.x + Math.cos(a) * f.range * 0.5, P.y + Math.sin(a) * f.range * 0.5, f.range * 0.6, 0.6, { quiet: 1 }); sweep(P.x + Math.cos(a) * f.range * 0.5, P.y + Math.sin(a) * f.range * 0.5, f.range * 0.6); meleeHit(a, f.range, f.arc, dmg * f.mult, f.knock, s.el); } });
+      break; }
     case 'nova': {
-      const n = novaAt(P.x, P.y, s.radius, dmg, s);
+      if (s.turns) { // several full turns; the wind of the blade takes shots out of the air
+        const gap = 0.17; P.whirl = { t: s.turns * gap, dur: s.turns * gap };
+        for (let k = 0; k < s.turns; k++) G.sched.push({ own: P, t: k * gap, fn: () => { if (P.dead) return; const end = k === s.turns - 1; sfx('swing'); fxp({ k: 'slash', x: P.x, y: P.y, a: k * 2.1, range: s.radius * 0.85, arc: 5.6, dur: 0.2, color: s.el === 'burn' ? '#ff8a3a' : S.itemGlow(P.equip.weapon) || '#ffffff' }); gust(P.x, P.y, s.radius + 0.6, end ? 0.7 : 0.4, { spin: 3, in: s.knock < 0 }); sweep(P.x, P.y, s.radius + 0.4); dust(P.x, P.y, s.radius * 0.6, 7); novaAt(P.x, P.y, s.radius, dmg / s.turns, { ...s, big: 0, knock: end || s.knock < 0 ? s.knock * (s.knock < 0 ? 0.7 : 1) : 0.05 }); if (end) { kick(aim.a, 0.4); shake(0.25); rumble(0.6); } } });
+        break;
+      }
+      if (s.stomp) { // up, down, and the ground breaks open in rings
+        P.leap = { dx: 0, dy: 0, t: 0, dur: 0.34, h: 42, land: () => {
+          impact(P.x, P.y, 1.05, { glow: s.color || '#ffb060' }); const x = P.x, y = P.y, mat = s.freeze ? 'ice' : 'rock';
+          for (let k = 0; k < s.stomp; k++) G.sched.push({ own: P, t: k * 0.13, fn: () => {
+            const r1 = (s.radius * (k + 1)) / s.stomp, r0 = (s.radius * k) / s.stomp, n = 5 + k * 5; if (k) { shake(0.22); sfx('slam'); }
+            for (let i = 0; i < n; i++) { const a = (i / n) * TAU + k * 0.5 + rnd() * 0.2; spike(x + Math.cos(a) * r1 * 0.85, y + Math.sin(a) * r1 * 0.85, mat, 20 + rnd() * 18 + k * 5, 6 + rnd() * 4, 1.0, Math.cos(a) - Math.sin(a) > 0 ? 0.35 : -0.35); }
+            for (const e of G.enemies) { const d = Math.hypot(e.x - x, e.y - y) - e.r; if (!e.dead && d < r1 && (k === 0 || d >= r0)) hitEnemy(e, dmg, { knock: s.knock, stun: s.stun, freeze: s.freeze, el: s.el, fx: x, fy: y }); }
+            ring(x, y, r1, s.color || '#ffb060', 0.3);
+          } });
+        } };
+        break;
+      }
+      if (s.thunder) { // the sky answers the blow
+        impact(P.x, P.y, 1, { glow: '#ffe86a' }); sfx('thunder'); fxp({ k: 'sky', x: P.x, y: P.y, s: rnd() * 90, dur: 0.3, color: EL.shock, lw: 4 }); flash(P.x, P.y, 460, '#fff6c0', 0.3); sweep(P.x, P.y, s.radius);
+        G.enemies.filter((e) => !e.dead && !e.def.prop && dist(e, P) < s.radius + 1.5).slice(0, 6).forEach((e, k) => G.sched.push({ own: P, t: 0.1 + k * 0.07, fn: () => { const x = e.x, y = e.y; fxp({ k: 'sky', x, y, s: rnd() * 90, dur: 0.22, color: EL.shock }); flash(x, y, 170, EL.shock, 0.2); crack(x, y, 0.6, { glow: EL.shock }); debris(x, y, 4, 0.8); shake(0.14); sfx('hit'); if (!e.dead) hitEnemy(e, dmg * 0.3, { dot: true, col: EL.shock }); } }));
+      }
+      if (s.id === 'frost') { sfx('ice'); mark('ice', P.x, P.y, s.radius, 7); G.zones.push({ own: P, x: P.x, y: P.y, r: s.radius, t: 0, dur: 4, tick: 0, quiet: 1, vis: 'ice' }); if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.5, r: s.radius + 1, sp: 12 }); rumble(0.6); shake(0.25); dust(P.x, P.y, s.radius * 0.7, 10, '#dff4ff'); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = s.radius * Math.sqrt((i + 3) / 29), x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r; G.sched.push({ own: P, t: r * 0.05, fn: () => spike(x, y, 'ice', 12 + rnd() * 22, 4 + rnd() * 3, 1.5, (Math.cos(a) - Math.sin(a)) * 0.35) }); } }
+      if (s.fear) { // a scream that can be seen coming, and that the dead understand
+        sfx('wail'); scare(P.x, P.y, s.radius, s.fear); for (let k = 0; k < 3; k++) G.sched.push({ own: P, t: k * 0.1, fn: () => { ring(P.x, P.y, s.radius * (0.7 + k * 0.25), '#b78cff', 0.45); gust(P.x, P.y, s.radius * (0.7 + k * 0.2), 0.45, { color: '#c9a8ff', spin: k % 2 ? -1 : 1 }); } });
+        if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.55, r: s.radius + 1.5, sp: 9 }); rumble(0.6); for (const m of G.minions) if (m.own === P && !m.ally) m.rage = 5;
+      }
+      if (s.smoke) { impact(P.x, P.y, 0.45, { soft: 1, dust: '#9a9cac' }); G.gusts.push({ x: P.x, y: P.y, r: 7, t: 0, dur: 2.6, k: 1.3 }); G.zones.push({ own: P, x: P.x, y: P.y, r: s.radius, t: 0, dur: 3 + (s.dur || 0) * 0.4, tick: 0, quiet: 1, vis: 'smoke' }); sweep(P.x, P.y, s.radius); for (let i = 0; i < 16; i++) { const a = rnd() * TAU, r = rnd() * s.radius; fxp({ k: 'dust', x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, z: rnd() * 25, vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, size: 22 + rnd() * 14, dur: 1.3, color: '#8a8c9c', a: 0.45 }); } }
+      const n = novaAt(P.x, P.y, s.radius, dmg, { ...s, big: 0 });
       if (s.buff) addBuff(s.id, s.dur, s.buff);
       if (s.drain && n) { heal(P.maxHp * s.drain * n); text(P.x, P.y, '+' + Math.round(P.maxHp * s.drain * n), '#7ee58a'); }
-      if (s.after) G.sched.push({ own: P, t: s.after, fn: () => { if (!P.dead) { novaAt(P.x, P.y, s.radius * 1.15, dmg * 0.6, s); sfx('slam'); } } });
+      if (s.after) G.sched.push({ own: P, t: s.after, fn: () => { if (!P.dead) { impact(P.x, P.y, 0.7, { glow: '#ffe86a' }); novaAt(P.x, P.y, s.radius * 1.15, dmg * 0.6, { ...s, big: 0 }); } } });
       if (s.corpse) { // every corpse nearby bursts
         let k = 0;
         for (const b of G.corpses) {
@@ -897,19 +991,31 @@ export function cast(i) {
       break; }
     case 'dash':
       if (s.trail) G.zones.push({ own: P, x: P.x, y: P.y, r: 2, t: 0, dur: 4, tick: 0, dmg: P.dmg * 0.5 * m, slow: 1, vis: 'marbles', el: 'bleed' });
-      P.dash = { dx: Math.cos(aim.a), dy: Math.sin(aim.a), left: s.dist, dmg, knock: s.knock, hit: new Set(), inv: true, stun: s.stun, reset: s.reset ? i : -1, endNova: s.endNova ? { ...s.endNova, dmg: P.dmg * s.endNova.mult * m * (1 + B('dmg')) } : null };
+      P.dash = { dx: Math.cos(aim.a), dy: Math.sin(aim.a), left: s.dist, dmg, knock: s.knock, hit: new Set(), inv: true, stun: s.stun, plow: s.plow, air: s.air, len: s.dist, reset: s.reset ? i : -1, endNova: s.endNova ? { ...s.endNova, dmg: P.dmg * s.endNova.mult * m * (1 + B('dmg')) } : null };
+      dust(P.x, P.y, 0.8, 8); gust(P.x, P.y, 1.6, 0.3, { quiet: 1 }); fxp({ k: 'gale', x: P.x, y: P.y, a: aim.a, arc: 0.5, r: s.dist, s: rnd() * 90, dur: 0.3, color: '#e8eef8' }); kick(aim.a, 0.5); rumble(0.35); if (s.after_buff) addBuff(s.id, s.after_buff.dur, s.after_buff);
       break;
-    case 'buff': addBuff(s.id, s.dur * (1 + 0.06 * (rank - 1)), s.buff); if (s.healPct) heal(P.maxHp * s.healPct); ring(P.x, P.y, 1.4, '#ffe14d'); flash(P.x, P.y, 160, '#ffe14d', 0.35); break;
-    case 'heal': heal(P.maxHp * s.heal * m); addBuff(s.id, s.dur, s.buff); burst(P.x, P.y, '#7ee58a', 12); text(P.x, P.y, '+' + Math.round(P.maxHp * s.heal * m), '#7ee58a'); break;
-    case 'form': P.buffs = P.buffs.filter((b) => !b.form); addBuff('form', s.dur * (1 + 0.06 * (rank - 1)), { ...CLASSES[P.cls].forms[s.form].buff, form: s.form, dmg: (CLASSES[P.cls].forms[s.form].buff.dmg || 0) + (s.formDmg || 0) }); burst(P.x, P.y, '#ffffff', 14, false); ring(P.x, P.y, 1.6, '#ffffff'); flash(P.x, P.y, 220, '#ffffff', 0.35); shake(0.3); break;
+    case 'buff': if (s.id === 'lid') { sfx('clang'); impact(P.x, P.y, 0.45); } else { sfx('gust'); gust(P.x, P.y, 4, 0.5, { in: 1, color: '#9be8ff' }); rumble(0.4); } addBuff(s.id, s.dur * (1 + 0.06 * (rank - 1)), s.buff); if (s.healPct) heal(P.maxHp * s.healPct); ring(P.x, P.y, 1.4, '#ffe14d'); flash(P.x, P.y, 160, '#ffe14d', 0.35); break;
+    case 'heal': heal(P.maxHp * s.heal * m); addBuff(s.id, s.dur, s.buff); burst(P.x, P.y, '#7ee58a', 12); text(P.x, P.y, '+' + Math.round(P.maxHp * s.heal * m), '#7ee58a');
+      if (s.exhale) { // in: everything is drawn closer. Out: everything goes.
+        sfx('inhale'); gust(P.x, P.y, 4.5, 0.6, { in: 1, spin: -1.5, color: '#bff0c8' }); for (const e of G.enemies) if (!e.dead && !e.boss && !e.def.prop) { const d = dist(e, P); if (d < 4.5 && d > 1) { e.kx += ((P.x - e.x) / d) * 6; e.ky += ((P.y - e.y) / d) * 6; } }
+        G.sched.push({ own: P, t: 0.42, fn: () => { if (P.dead) return; const f = s.exhale; sfx('gust'); if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.7, r: f.radius + 1.5, sp: 12 }); shake(0.35); rumble(0.7); gust(P.x, P.y, f.radius + 1, 1, { color: '#bff0c8' }); dust(P.x, P.y, f.radius * 0.7, 12); sweep(P.x, P.y, f.radius + 1); novaAt(P.x, P.y, f.radius, P.dmg * f.mult * m * (1 + B('dmg')), { knock: f.knock, color: '#bff0c8' }); } });
+      }
+      break;
+    case 'form': P.buffs = P.buffs.filter((b) => !b.form); addBuff('form', s.dur * (1 + 0.06 * (rank - 1)), { ...CLASSES[P.cls].forms[s.form].buff, form: s.form, dmg: (CLASSES[P.cls].forms[s.form].buff.dmg || 0) + (s.formDmg || 0) }); burst(P.x, P.y, '#ffffff', 14, false); ring(P.x, P.y, 1.6, '#ffffff'); flash(P.x, P.y, 220, '#ffffff', 0.35); P.combo = 0;
+      if (s.form === 'panda') { // the roar comes first
+        sfx('roar'); P.slamT = 0.42; impact(P.x, P.y, 1, { glow: '#ff7a3a' }); sweep(P.x, P.y, 5); scare(P.x, P.y, 4.6, 1.8); for (let k = 0; k < 4; k++) G.sched.push({ own: P, t: 0.06 + k * 0.09, fn: () => { ring(P.x, P.y, 2 + k * 1.1, '#ffb080', 0.4); shake(0.16); gust(P.x, P.y, 2.4 + k, 0.4, { quiet: k % 2 }); } }); novaAt(P.x, P.y, 2.4, P.dmg * 1.2 * m, { knock: 1.8, color: '#ffb080' });
+      } else { sfx('gust'); shake(0.2); rumble(0.5); gust(P.x, P.y, 3.5, 0.6, { spin: 3, color: '#ffb070' }); dust(P.x, P.y, 1.2, 10); }
+      break;
     case 'summon': {
+      if (s.horde) { raise(s, i, m, aim); break; }
       const max = s.max + (s.minion === 'skelly' ? Math.floor((rank - 1) / 2) : 0);
       for (let k = 0; k < (s.count || 1); k++) {
         const md = MINIONS[s.minion], a = rnd() * TAU;
         let x = P.x + Math.cos(a), y = P.y + Math.sin(a); if (!canStand(x, y, md.r)) { x = P.x; y = P.y; }
         const hp = P.maxHp * md.hp * m * (s.hpMul || 1) * (1 + pv('minion'));
-        G.minions.push({ own: P, boom: s.boom, aura: s.aura, type: s.minion, def: md, x, y, r: md.r, hp, maxHp: hp, dmg: P.dmg * s.mult * m * (1 + pv('minion')), life: s.life || 1e9, cd: 0, t: 0, flash: 0, face: 1, atk: 0 });
-        burst(x, y, '#ffffff', 6, false);
+        G.minions.push({ own: P, boom: s.boom, aura: s.aura, type: s.minion, def: md, x, y, r: md.r, hp, maxHp: hp, dmg: P.dmg * s.mult * m * (1 + pv('minion')), life: s.life || 1e9, cd: 0, t: rnd(), flash: 0, face: P.face, atk: 0, rise: md.slam ? 0.8 : 0.35, dur: md.slam ? 0.8 : 0.35, seed: rnd() });
+        if (md.slam) { dust(x, y, 1, 8); crack(x, y, 1.3, { glow: '#7af0c0' }); debris(x, y, 8, 0.7, '#d8cfb8'); shake(0.3); sfx('raise'); G.sched.push({ own: P, t: 0.8, fn: () => { novaAt(x, y, 2.4, dmg, { knock: 1.4, stun: 0.8, color: '#7af0c0', big: 1, weight: 0.95 }); for (let q = 0; q < 7; q++) spike(x + Math.cos(q * 0.9) * 1.5, y + Math.sin(q * 0.9) * 1.5, 'bone', 18 + rnd() * 16, 5); } }); }
+        else { dust(x, y, 0.6, 6, '#3a3c52', 0.55); image(P, null, 0.4); }
       }
       const mine = G.minions.filter((q) => q.type === s.minion && q.own === P);
       while (mine.length > max) { const old = mine.shift(); G.minions.splice(G.minions.indexOf(old), 1); }
@@ -919,29 +1025,68 @@ export function cast(i) {
       if (s.range) { const d = Math.min(s.range, Math.hypot(aim.x - P.x, aim.y - P.y)); x = P.x + Math.cos(aim.a) * d; y = P.y + Math.sin(aim.a) * d; }
       if (s.impact) { // one enormous rock
         G.fx.push({ k: 'fall', x, y, t: 0, dur: 0.7, color: '#ff8a3a' }); G.warns.push({ x, y, r: s.radius + 0.6, t: 0, delay: 0.7, dmg: 0, friendly: 1 });
-        G.sched.push({ own: P, t: 0.7, fn: () => { novaAt(x, y, s.radius + 0.6, dmg * s.impact, { color: '#ff8a3a', el: 'burn', knock: 1.6, big: 1 }); decal(x, y, 0.8, '#1a1410'); sfx('slam'); } });
+        G.sched.push({ own: P, t: 0.7, fn: () => { novaAt(x, y, s.radius + 0.6, dmg * s.impact, { color: '#ff8a3a', el: 'burn', knock: 1.6, big: 1, weight: 1.4 }); mark('scorch', x, y, s.radius * 0.7, 16); debris(x, y, 16, 1.4, '#3a2a22'); G.zones.push({ own: P, x, y, r: s.radius * 0.8, t: 0, dur: 3, tick: 0.3, dmg: dmg * 0.25, vis: 'flames', el: 'burn' }); } });
         break;
       }
-      G.zones.push({ own: P, x, y, r: s.radius, t: 0, dur: s.dur, tick: 0, dmg: dmg * 0.5, slow: s.slow, vis: s.vis, el: s.el, root: s.root });
+      G.zones.push({ own: P, x, y, r: s.radius, t: 0, dur: s.dur, tick: 0, dmg: dmg * 0.5, slow: s.slow, vis: s.vis, el: s.el, root: s.root, pull: s.pull, trip: s.trip ? new Set() : null });
+      if (s.vis === 'vines') { impact(x, y, 0.55); sfx('raise'); for (let q = 0; q < 12; q++) { const a = q * 2.4, r = s.radius * Math.sqrt((q + 1) / 13); spike(x + Math.cos(a) * r, y + Math.sin(a) * r, 'root', 30 + rnd() * 30, 5 + rnd() * 3, 1.3); } }
+      else if (s.vis === 'marbles') { for (let q = 0; q < 14; q++) { const a = rnd() * TAU, sp = s.radius * (0.8 + rnd()); fxp({ k: 'rock', x, y, z: 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 60 + rnd() * 50, dur: 0.6, size: 3, rot: 0, vr: 18, color: '#aab2c2' }); } sfx('clang'); }
       break; }
     case 'blink': {
       let d = Math.min(s.range, Math.hypot(aim.x - P.x, aim.y - P.y));
+      if (s.leap) { // a real jump: up, over whatever stands there, and down with full weight
+        while (d > 0 && !canStand(P.x + Math.cos(aim.a) * d, P.y + Math.sin(aim.a) * d, P.r)) d -= 0.25;
+        d = Math.max(0, d); dust(P.x, P.y, 1, 9); impact(P.x, P.y, 0.25); const heavy = curForm() === 'panda';
+        P.leap = { dx: Math.cos(aim.a) * d, dy: Math.sin(aim.a) * d, t: 0, dur: 0.48, h: 78, land: () => { if (s.buff) addBuff(s.id, s.dur, s.buff); P.slamT = 0.3; novaAt(P.x, P.y, s.nova.radius * (heavy ? 1.3 : 1), P.dmg * s.nova.mult * m * (1 + B('dmg')), { ...s.nova, color: '#ffc080', big: 1, weight: heavy ? 1.5 : 1.15 }); for (let q = 0; q < 9; q++) { const a = (q / 9) * TAU; spike(P.x + Math.cos(a) * s.nova.radius * 0.8, P.y + Math.sin(a) * s.nova.radius * 0.8, 'rock', 16 + rnd() * 14, 7, 0.8, Math.cos(a) - Math.sin(a) > 0 ? 0.4 : -0.4); } } };
+        break;
+      }
+      const sx0 = P.x, sy0 = P.y; image(P, null, 0.45);
       while (d > 0 && !canStand(P.x + Math.cos(aim.a) * d, P.y + Math.sin(aim.a) * d, P.r)) d -= 0.25;
       burst(P.x, P.y, '#b78cff', 8); flash(P.x, P.y, 120, '#b78cff', 0.25);
       if (s.originNova) novaAt(P.x, P.y, s.originNova.radius, P.dmg * s.originNova.mult * m * (1 + B('dmg')), { ...s.originNova, big: 1 });
       if (s.buff) addBuff(s.id, s.dur, s.buff);
       if (d > 0) { P.x += Math.cos(aim.a) * d; P.y += Math.sin(aim.a) * d; }
       burst(P.x, P.y, '#b78cff', 8); flash(P.x, P.y, 140, '#b78cff', 0.3);
-      if (s.nova) novaAt(P.x, P.y, s.nova.radius * (curForm() === 'panda' ? 1.3 : 1), P.dmg * s.nova.mult * m * (1 + B('dmg')), { ...s.nova, big: 1 });
+      gust(sx0, sy0, 1.8, 0.4, { in: 1 }); kick(aim.a, 0.8); rumble(0.5);
+      if (s.line) { // whatever stood in between
+        const shock = s.line.el === 'shock'; if (shock) { sfx('thunder'); for (let q = 0; q < 3; q++) G.fx.push({ k: 'bolt', x: sx0, y: sy0, x2: P.x, y2: P.y, color: '#9be8ff', t: 0, dur: 0.2 + q * 0.07, seed: rnd() * 99 }); mark('scorch', sx0, sy0, 0.5, 8); mark('scorch', P.x, P.y, 0.5, 8); crack((sx0 + P.x) / 2, (sy0 + P.y) / 2, 1, { dir: aim.a, glow: '#9be8ff' }); debris(P.x, P.y, 5, 0.7); }
+        else for (let q = 1; q < 5; q++) image({ x: sx0 + ((P.x - sx0) * q) / 5, y: sy0 + ((P.y - sy0) * q) / 5 }, null, 0.18 + q * 0.06);
+        along(sx0, sy0, P.x, P.y, 0.8, (e) => { hitEnemy(e, P.dmg * s.line.mult * m * (1 + B('dmg')), { el: s.line.el, stun: s.line.stun, knock: 0.3 }); fxp({ k: 'claw', x: e.x - Math.cos(aim.a) * 0.4, y: e.y - Math.sin(aim.a) * 0.4, a: aim.a, range: 0.8, arc: 2.6, flip: 1, dur: 0.2, color: shock ? '#9be8ff' : '#b78cff' }); });
+      }
+      if (s.nova) novaAt(P.x, P.y, s.nova.radius, P.dmg * s.nova.mult * m * (1 + B('dmg')), { ...s.nova, color: '#b78cff', big: 1, weight: 0.55 });
       break; }
   }
 }
+const hordeSkill = () => CLASSES.necro.skills.findIndex((s) => s.horde);
+/** How many dead this necromancer can hold at once. */
+export function hordeMax(level = P.level) { const i = hordeSkill(); return hordeSize(level, P.ranks[i]) + (eff(i).max || 0); }
+export const hordeCount = () => G.minions.reduce((n, m) => n + (m.own === P && m.horde ? 1 : 0), 0);
+/** One spell fills the ranks: first from the bodies lying around, then from the ground. Everybody who stands is sent at the target. */
+function raise(s, i, m, aim) {
+  const max = hordeMax(), k = headShare(max), md = MINIONS[s.minion], mine = G.minions.filter((q) => q.own === P && q.horde), want = Math.max(0, max - mine.length);
+  const hp = P.maxHp * md.hp * m * (0.55 + 0.45 * k) * (1 + pv('minion')), dmg = P.dmg * s.mult * k * m * (1 + pv('minion'));
+  for (const q of mine) { const r = q.hp / q.maxHp; q.maxHp = hp; q.hp = hp * Math.min(1, r + 0.5); q.dmg = dmg; q.boom = s.boom; q.rage = 4; if (q.type !== s.minion) { q.type = s.minion; q.def = md; } }
+  const e = aim.e || G.enemies.find((o) => !o.dead && !o.def.prop && Math.hypot(o.x - aim.x, o.y - aim.y) < 1.2 + o.r) || nearestEnemy(9), foe = e && !e.def.prop ? e : null;
+  P.order = { e: foe, x: foe ? foe.x : aim.x, y: foe ? foe.y : aim.y, t: foe ? 6 : 2.5 };
+  if (foe || !want) fxp({ k: 'ring', x: P.order.x, y: P.order.y, r: 1.3, color: '#7af0c0', dur: 0.6 });
+  if (!want) { P.res = Math.min(P.maxRes, P.res + s.cost * 0.7); sfx('order'); rumble(0.3); shake(0.12); if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.35, r: 4, sp: 12 }); return; }
+  const dead = G.corpses.filter((b) => b.rest && b.t < 15 && Math.hypot(b.x - P.x, b.y - P.y) < 7).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)).slice(0, want);
+  shake(0.16 + want * 0.03); rumble(0.3 + want * 0.05); sfx('raise'); gust(P.x, P.y, 3, 0.35, { in: 1, color: '#7af0c0' });
+  for (let n = 0; n < want; n++) {
+    const b = dead[n], a = aim.a + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.62, d = 1.3 + (n % 3) * 0.45;
+    let x = b ? b.x : P.x + Math.cos(a) * d, y = b ? b.y : P.y + Math.sin(a) * d; if (!canStand(x, y, md.r) || stepsTo({ x, y }, P.x, P.y) < 0) { x = P.x; y = P.y; }
+    G.minions.push({ own: P, horde: 1, boom: s.boom, type: s.minion, def: md, x, y, r: md.r, hp, maxHp: hp, dmg, life: 1e9, cd: 0.1 + rnd() * 0.3, t: rnd() * 9, flash: 0, face: P.face, atk: 0, rise: 0.5 + n * 0.05, dur: 0.5, seed: rnd(), rage: 4 });
+    G.sched.push({ own: P, t: n * 0.05, fn: () => { debris(x, y, 4, 0.55, b ? '#d8cfb8' : undefined); dust(x, y, 0.5, 4); mark('crack', x, y, 0.4, 3.5, { lines: crackLines(x, y, 0.42, walk), glow: '#7af0c0' }); flash(x, y, 90, '#7af0c0', 0.35); sfx('thud'); } });
+  }
+  G.corpses = G.corpses.filter((b) => !dead.includes(b));
+}
 /** A quick roll out of harm's way. Nothing can hurt you while it lasts. */
 export function dodge() {
-  if (!P || P.dead || G.paused || !G.floor || P.dash || P.dodgeCd > 0) return;
+  if (!P || P.dead || G.paused || !G.floor || P.dash || P.leap || P.dodgeCd > 0) return;
   let dx = P.dirx, dy = P.diry;
   if (!autoAim() && !(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight)) { const [wx, wy] = toWorld(mouse.x, mouse.y), d = Math.hypot(wx - P.x, wy - P.y) || 1; dx = (wx - P.x) / d; dy = (wy - P.y) / d; }
-  P.dash = { dx, dy, left: 3.2, dmg: 0, hit: new Set(), inv: true, roll: 1 }; P.dodgeCd = 1.5 * (1 - pv('dodge')); faceTo(P, dx, dy); sfx('swing');
+  const bear = curForm() === 'panda'; // half a ton of panda does not dodge, it rolls over people
+  P.dash = { dx, dy, left: curForm() === 'fox' ? 4 : 3.2, dmg: bear ? P.dmg * 1.4 * (1 + B('dmg')) : 0, knock: 1.6, hit: new Set(), inv: true, roll: 1 }; dust(P.x, P.y, bear ? 1 : 0.5, bear ? 9 : 5); if (bear) impact(P.x, P.y, 0.3); P.dodgeCd = 1.5 * (1 - pv('dodge')); faceTo(P, dx, dy); sfx('swing');
 }
 export function usePotion() {
   if (!P || P.dead || G.paused) return;
@@ -953,6 +1098,12 @@ export function usePotion() {
 function updatePlayer(dt) {
   const c = CLASSES[P.cls];
   for (const b of P.buffs) b.t -= dt;
+  for (const b of P.buffs) if (b.t <= 0 && b.burst && !P.dead) { // everything the shield has swallowed comes back out
+    const k = Math.min(1, (b.got || 0) / (P.maxHp * 0.5)); fxp({ k: 'gale', x: P.x, y: P.y, a: Math.atan2(P.diry, P.dirx), arc: TAU, r: b.burst.radius + 1, s: rnd() * 90, dur: 0.32, color: '#ffe9a8' });
+    novaAt(P.x, P.y, b.burst.radius, P.dmg * (b.burst.mult + k * 2.5), { knock: 1.2 + k, stun: 0.5, color: '#ffe9a8', big: 1, weight: 0.6 + k * 0.7 });
+  }
+  if (P.order) { P.order.t -= dt; if (P.order.e) { P.order.x = P.order.e.x; P.order.y = P.order.e.y; } if (P.order.t <= 0 || (P.order.e && P.order.e.dead)) P.order = null; }
+  if (P.slamT > 0) P.slamT -= dt; if (P.whirl) { P.whirl.t -= dt; if (P.whirl.t <= 0) P.whirl = null; }
   if (P.buffs.some((b) => b.t <= 0)) { if (P.buffs.some((b) => b.t <= 0 && b.form)) burst(P.x, P.y, '#ffffff', 10, false); P.buffs = P.buffs.filter((b) => b.t > 0); }
   P.crit = P.s.crit + B('crit');
   P.res = Math.min(P.maxRes, P.res + 9 * dt);
@@ -965,13 +1116,23 @@ function updatePlayer(dt) {
   if (P.dead) return updateDown(dt);
   const wpn = P.equip.weapon;
   if (wpn && wpn.rar >= 2 && !curForm() && rnd() < dt * (wpn.rar === 3 ? 14 : 6)) G.fx.push({ k: 'p', x: P.x + P.face * 0.12 + (rnd() - 0.5) * 0.3, y: P.y - P.face * 0.12 + (rnd() - 0.5) * 0.3, z: 22 + rnd() * 22, vx: 0, vy: 0, vz: 18, t: 0, dur: 0.5, color: S.itemGlow(wpn), size: 1.6 + rnd() * 1.6, star: wpn.rar === 3, glow: 1, float: 1 });
+  if (P.rec) { P.rec.t -= dt; moveEnt(P, (P.rec.x * dt) / 0.12, (P.rec.y * dt) / 0.12, P.r); if (P.rec.t <= 0) P.rec = null; }
+  if (P.leap) {
+    const l = P.leap, q = Math.min(dt, l.dur - l.t); l.t += dt; P.x += (l.dx * q) / l.dur; P.y += (l.dy * q) / l.dur; P.moving = true;
+    if (l.t >= l.dur) { P.leap = null; if (!canStand(P.x, P.y, P.r)) freeBody(P); l.land(); }
+    return;
+  }
   if (P.dash) {
     const d = P.dash, step = Math.min(d.left, 15 * dt);
     const ok = moveEnt(P, d.dx * step, d.dy * step, P.r);
+    d.im = (d.im || 0) - dt; if (d.im <= 0) { d.im = 0.045; if (!d.roll) image(P, curForm(), 0.2); fxp({ k: 'dust', x: P.x, y: P.y, vx: -d.dx, vy: -d.dy, size: 9, dur: 0.45, color: dustCol() }); if (d.plow) { crack(P.x, P.y, 0.55, { dir: Math.atan2(d.dy, d.dx) }); debris(P.x, P.y, 2, 0.6); shake(0.06); } }
+    if (d.plow) { // whoever is caught stays on the shield until something stops it
+      for (const e of d.hit) if (!e.dead && !e.boss && e.ai !== 'none') { e.kx = e.ky = 0; e.stunT = Math.max(e.stunT, 0.3); moveEnt(e, P.x + d.dx * 0.75 - e.x, P.y + d.dy * 0.75 - e.y, bodyR(e)); }
+      if (!ok || d.left - step <= 0) { const n = [...d.hit].filter((e) => !e.dead), a = Math.atan2(d.dy, d.dx); impact(P.x + d.dx * 0.5, P.y + d.dy * 0.5, ok ? 0.55 : 0.95); kick(a, 1); fxp({ k: 'gale', x: P.x, y: P.y, a, arc: 1, r: 2.6, s: rnd() * 90, dur: 0.26, color: '#ffe9c0' }); for (const e of n) hitEnemy(e, d.dmg * (ok ? 0.4 : 1), { knock: ok ? 2 : 0.3, stun: ok ? 0.4 : 1.4, dot: false }); }
+    }
     d.left -= step; P.moving = true;
-    if (rnd() < 0.6) G.fx.push({ k: 'p', x: P.x, y: P.y, z: 8, vx: 0, vy: 0, vz: 10, t: 0, dur: 0.3, color: '#ffffff', size: 4 });
     if (d.dmg > 0) for (const e of G.enemies) if (!e.dead && !d.hit.has(e) && dist(e, P) < 1 + e.r) { d.hit.add(e); hitEnemy(e, d.dmg, { knock: d.knock, stun: d.stun }); if (e.dead && d.reset >= 0) P.cds[d.reset] = 0; }
-    if (d.left <= 0 || !ok) { if (d.endNova) novaAt(P.x, P.y, d.endNova.radius, d.endNova.dmg, { ...d.endNova, big: 1 }); P.dash = null; }
+    if (d.left <= 0 || !ok) { if (d.pounce) d.pounce(); if (d.air) impact(P.x, P.y, 0.4); if (d.endNova) novaAt(P.x, P.y, d.endNova.radius, d.endNova.dmg, { ...d.endNova, big: 1 }); P.dash = null; }
     return;
   }
   let mx = 0, my = 0;
@@ -1008,6 +1169,8 @@ function updatePlayer(dt) {
     const slowAtk = attack ? 0.55 : 1;
     moveEnt(P, (wx / d) * speed * slowAtk * dt, (wy / d) * speed * slowAtk * dt, P.r);
     P.moving = true; P.dirx = wx / d; P.diry = wy / d; if (!attack) faceTo(P, wx, wy);
+    const f = curForm(); P.stepT = (P.stepT || 0) - dt;
+    if (f && P.stepT <= 0) { if (f === 'panda') { P.stepT = 0.4; if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.2, r: 2, sp: 10 }); shake(0.07); rumble(0.12); dust(P.x, P.y, 0.5, 4); sfx('thud'); } else { P.stepT = 0.08; image(P, 'fox', 0.18); if (rnd() < 0.4) fxp({ k: 'dust', x: P.x, y: P.y, vx: -P.dirx, vy: -P.diry, size: 7, dur: 0.4, color: dustCol() }); } }
   }
   if (attack && G.floor) basicAttack(aim);
 }
@@ -1126,11 +1289,14 @@ function updateMinion(m, dt) {
     m.mv = Math.hypot(m.x - (m.px ?? m.x), m.y - (m.py ?? m.y)) > 0.004; m.px = m.x; m.py = m.y;
   }
   if (m.aura) { m.at = (m.at || 0) - dt; if (m.at <= 0) { m.at = 1; ring(m.x, m.y, 2.4, EL[m.aura], 0.5); for (const e of G.enemies) if (!e.dead && dist(e, m) < 2.4 + e.r) applyEl(e, m.aura, P.dmg); } }
-  m.t += dt; m.life -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.atk = Math.max(0, m.atk - dt * 4);
+  m.t += dt; if (m.rise > 0) { m.rise -= dt; return; } // still climbing out of the ground
+  if (m.rage > 0) { m.rage -= dt; m.cd -= dt * 0.6; }
+  m.life -= dt; m.cd -= dt; m.flash = Math.max(0, m.flash - dt * 5); m.atk = Math.max(0, m.atk - dt * 4);
   if (dist(m, P) > 11 || (m.jam >= 4 && stepsTo(m, P.x, P.y) > 4)) { m.x = P.x; m.y = P.y; m.jam = 0; }
   freeBody(m);
   // never lose the hero over a fight: too far behind, they break off and catch up first
   const way = stepsTo(m, P.x, P.y); if (way > 10 || way < 0) m.back = 1; else if (way < 5) m.back = 0;
+  if (!m.ally) return hunt(m, dt, way);
   let tgt = null, bd = 7.5; const F = fieldTo(m.x, m.y);
   for (const e of G.enemies) { if (m.back || e.dead || e.def.prop || !e.awake) continue; const d = dist(e, m); if (d >= bd) continue; const w = F[Math.floor(e.y) * G.map.w + Math.floor(e.x)]; if (w >= 0 && w <= 12) { bd = d; tgt = e; } }
   if (tgt) {
@@ -1138,21 +1304,75 @@ function updateMinion(m, dt) {
     else if (m.cd <= 0) { m.cd = m.def.rate; m.atk = 1; faceTo(m, tgt.x - m.x, tgt.y - m.y); if (m.def.shot) { const a = Math.atan2(tgt.y - m.y, tgt.x - m.x); G.shots.push({ own: P, x: m.x, y: m.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.16, dmg: m.dmg, side: 'p', life: 0.75, pierce: 0, explode: m.ally ? m.f.explode || 0 : 0, color: m.ally ? m.f.color : '#f4f0e0', vis: m.ally ? m.f.shot : 'bone', el: m.ally ? m.f.el : undefined, elc: 0.35, hit: new Set() }); sfx('shoot'); } else { hitEnemy(tgt, m.dmg, { dot: true, fx: m.x, fy: m.y, knock: 0.2 }); if (m.ally && m.f.el && rnd() < 0.3) applyEl(tgt, m.f.el, m.dmg); } }
   } else if (dist(m, P) > (m.ally ? 1.5 + m.i * 0.6 : 2.2) || way > 5) nav(m, P.x, P.y, m.def.speed * (m.back ? 1.45 : 1.15), dt);
 }
+/** The summoned do not wait to be attacked: they spread out ahead of their master, go for whatever they see, share out the targets and drag them down together. */
+function hunt(m, dt, way) {
+  const own = P, sp = m.def.speed * (m.rage > 0 ? 1.3 : 1), ord = own.order;
+  m.think = (m.think ?? rnd() * 0.25) - dt; if (m.tgt && (m.tgt.dead || !G.enemies.includes(m.tgt) || m.back)) m.tgt = null;
+  if (m.think <= 0 || (!m.tgt && m.think < 0.1)) {
+    m.think = 0.28 + rnd() * 0.1; let best = null, bs = 1e9; const F = fieldTo(m.x, m.y);
+    if (!m.back) for (const e of G.enemies) {
+      if (e.dead || e.def.prop) continue; const d = dist(e, m), told = ord && (ord.e === e || Math.hypot(e.x - ord.x, e.y - ord.y) < 2.2);
+      if (d > (told ? 12 : 8.5) || (!told && !e.awake && (dist(e, own) > 8 || !los(m.x, m.y, e.x, e.y)))) continue;
+      const w = F[Math.floor(e.y) * G.map.w + Math.floor(e.x)]; if (w < 0 || w > 16) continue;
+      let on = 0; for (const o of G.minions) if (o !== m && o.tgt === e) on++;
+      const s = d + on * (e.boss || e.elite ? 0.25 : 0.9) - (told ? 7 : 0) - (dist(e, own) < 2.2 ? 1.5 : 0) + (m.tgt === e ? -0.8 : 0); if (s < bs) { bs = s; best = e; }
+    }
+    m.tgt = best;
+  }
+  const e = m.tgt;
+  if (e) {
+    const d = dist(e, m), a = Math.atan2(e.y - m.y, e.x - m.x);
+    if (m.def.blink && d > 2 && d < 7 && !(m.bt > 0) && los(m.x, m.y, e.x, e.y)) { m.bt = 1.4; const x = e.x + Math.cos(a) * (e.r + 0.6), y = e.y + Math.sin(a) * (e.r + 0.6); dust(m.x, m.y, 0.5, 5, '#3a3c52', 0.5); fxp({ k: 'image', x: m.x, y: m.y, cls: 'ninja', face: m.face, dur: 0.3 }); if (canStand(x, y, m.r)) { m.x = x; m.y = y; m.cd = 0; } }
+    if (m.bt > 0) m.bt -= dt;
+    if (d > m.def.range + e.r - 0.3 || (d > 1.5 && !los(m.x, m.y, e.x, e.y))) { nav(m, e.x, e.y, sp, dt); m.mv = 1; tread(m, dt); return; }
+    m.mv = 0;
+    if (m.cd <= 0) {
+      m.cd = m.def.rate * (0.85 + rnd() * 0.3); m.atk = 1; m.ha = a; faceTo(m, e.x - m.x, e.y - m.y);
+      if (m.def.shot) { G.shots.push({ own, x: m.x, y: m.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.16, dmg: m.dmg * (e.boss ? 0.65 : 1), side: 'p', life: 0.75, pierce: 0, explode: 0, color: '#f4f0e0', vis: 'bone', elc: 0.35, hit: new Set() }); sfx('shoot'); }
+      else if (m.def.slam) G.sched.push({ own, t: 0.16, fn: () => { const x = m.x + Math.cos(a) * 1.1, y = m.y + Math.sin(a) * 1.1; impact(x, y, 0.55, { glow: '#7af0c0' }); for (const o of G.enemies) if (!o.dead && Math.hypot(o.x - x, o.y - y) < 1.5 + o.r) { hitEnemy(o, m.dmg * (o === e ? 1 : 0.6), { dot: true, fx: m.x, fy: m.y }); if (!o.boss && !o.def.prop) { const q = o.elite ? 3 : 7; o.kx += Math.cos(a) * q; o.ky += Math.sin(a) * q; o.stag = Math.max(o.stag || 0, 0.35); } } } });
+      else { hitEnemy(e, m.dmg * (e.boss && m.horde ? 0.65 : 1), { dot: true, fx: m.x, fy: m.y }); e.sq = Math.max(e.sq || 0, 0.6); if (!e.boss) { e.slowT = Math.max(e.slowT, 0.5); e.kx += Math.cos(a) * 0.9; e.ky += Math.sin(a) * 0.9; } }
+    }
+    return;
+  }
+  // nothing to kill: told to go somewhere, or out in front of the master in a loose line that never quite stands still
+  let gx, gy;
+  if (ord && !m.back) { gx = ord.x + Math.cos(m.seed * TAU) * 1.2; gy = ord.y + Math.sin(m.seed * TAU) * 1.2; }
+  else {
+    const mates = G.minions.filter((o) => o.own === own && !o.ally), n = mates.length, i = mates.indexOf(m), row = Math.floor(i / 6), in_ = Math.min(6, n - row * 6), da = Math.atan2(own.diry, own.dirx) - (own.fa ?? 0);
+    if (i === 0) own.fa = (own.fa ?? 0) + Math.atan2(Math.sin(da), Math.cos(da)) * Math.min(1, dt * 1.6);
+    const a = (own.fa ?? 0) + (in_ > 1 ? ((i % 6) / (in_ - 1) - 0.5) * 2.7 : 0) + Math.sin(m.t * 0.5 + m.seed * 9) * 0.25, r = 2.3 + row * 1 + Math.sin(m.t * 0.7 + m.seed * 20) * 0.5;
+    gx = own.x + Math.cos(a) * r; gy = own.y + Math.sin(a) * r;
+  }
+  if (!canStand(gx, gy, m.r) || !los(own.x, own.y, gx, gy)) { gx = own.x; gy = own.y; }
+  const d = Math.hypot(gx - m.x, gy - m.y), near = gx === own.x ? 1.4 : m.mv ? 0.25 : 0.7;
+  m.mv = d > near ? 1 : 0; if (m.mv) { nav(m, gx, gy, Math.min(sp * (m.back ? 1.5 : 1.15), Math.max(1.6, d * 3)), dt); tread(m, dt); }
+}
+/** Something that heavy is felt when it walks. */
+function tread(m, dt) { if (!m.def.slam) return; m.st = (m.st || 0) - dt; if (m.st > 0) return; m.st = 0.5; if (G.settings.shake) G.waves.push({ x: m.x, y: m.y, t: 0, pow: 0.22, r: 2.2, sp: 10 }); dust(m.x, m.y, 0.5, 4); if (dist(m, P) < 6) { shake(0.05); sfx('thud'); } }
 function updateShots(dt) {
   for (const s of G.shots) as(mate && s.own === mate ? mate : lead, () => {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (!walk(s.x, s.y)) s.life = -1;
+    if (!walk(s.x, s.y)) {
+      if (s.bounce > 0) { // comes back off the wall
+        s.bounce--; const ox = s.x - s.vx * dt, oy = s.y - s.vy * dt; if (!walk(s.x, oy)) s.vx *= -1; if (!walk(ox, s.y)) s.vy *= -1; s.x = ox; s.y = oy; s.life = Math.max(s.life, 0.45); s.hit.clear(); sfx('tick'); burst(ox, oy, '#fff2c0', 4, false);
+      } else s.life = -1;
+    }
+    if (s.tear && s.life > 0) { // rips the floor open as it goes
+      s.tt = (s.tt || 0) - dt; if (s.tt <= 0) { s.tt = 0.07; const a = Math.atan2(s.vy, s.vx); crack(s.x, s.y, 0.5, { dir: a }); debris(s.x, s.y, 2, 0.5); fxp({ k: 'dust', x: s.x, y: s.y, vx: rnd() - 0.5, vy: rnd() - 0.5, size: 9, dur: 0.5, color: dustCol() }); }
+    }
     if (s.side === 'p') {
       for (const e of G.enemies) {
         if (e.dead || s.hit.has(e) || Math.hypot(e.x - s.x, e.y - s.y) > s.r + e.r) continue;
         s.hit.add(e);
         if (s.explode) { s.life = -1; break; }
-        hitEnemy(e, s.dmg, { knock: 0.2, fx: s.x - s.vx, fy: s.y - s.vy, stun: s.stun, el: s.el && rnd() < (s.elc ?? 1) ? s.el : undefined });
+        hitEnemy(e, s.dmg, { knock: s.knock ?? 0.2, fx: s.x - s.vx, fy: s.y - s.vy, stun: s.stun, el: s.el && rnd() < (s.elc ?? 1) ? s.el : undefined });
         if (s.pierce-- <= 0) { s.life = -2; break; }
       }
-      if (s.life === -1 && s.explode) { novaAt(s.x - s.vx * dt, s.y - s.vy * dt, s.explode, s.dmg, { color: s.color, el: s.el, knock: 0.9 }); shake(0.25); burst(s.x, s.y, s.color, 12); flash(s.x, s.y, 200, s.color, 0.35); }
-      else if (s.life === -1) burst(s.x - s.vx * dt, s.y - s.vy * dt, s.color, 3, false);
+      if (s.life === -1 && s.explode) { novaAt(s.x - s.vx * dt, s.y - s.vy * dt, s.explode, s.dmg, { color: s.color, el: s.el, knock: 0.9 }); const bx = s.x - s.vx * dt, by = s.y - s.vy * dt; if (s.ground) { impact(bx, by, 0.5, { glow: s.color, soft: 1 }); debris(bx, by, 7, 0.9, '#3a2a22'); mark('scorch', bx, by, s.explode * 0.62, 12); G.zones.push({ own: P, x: bx, y: by, r: s.explode * 0.75, t: 0, dur: 2.4, tick: 0.3, dmg: s.dmg * 0.09, vis: 'flames', el: 'burn' }); } else shake(0.25); burst(s.x, s.y, s.color, 12); flash(s.x, s.y, 200, s.color, 0.35); }
+      else if (s.life === -1) { burst(s.x - s.vx * dt, s.y - s.vy * dt, s.color, 3, false); if (s.tear) { const bx = s.x - s.vx * dt * 2, by = s.y - s.vy * dt * 2; impact(bx, by, 0.45, { stone: '#e2d9c2' }); for (let i = 0; i < 4; i++) spike(bx + (rnd() - 0.5) * 0.8, by + (rnd() - 0.5) * 0.8, 'bone', 16 + rnd() * 16, 4); } }
     } else {
+      const wall = heroes().find((h) => !h.dead && Math.hypot(h.x - s.x, h.y - s.y) < 1 && h.buffs.some((b) => b.reflect));
+      if (wall) { Object.assign(s, { side: 'p', own: wall, vx: -s.vx * 1.4, vy: -s.vy * 1.4, dmg: wall.dmg * 1.3, life: 1.4, hit: new Set(), pierce: 1, explode: 0, knock: 0.6, color: '#fff2c0' }); sfx('clang'); burst(s.x, s.y, '#fff2c0', 6, false); return; }
       const hit = heroes().find((h) => !h.dead && Math.hypot(h.x - s.x, h.y - s.y) < s.r + h.r);
       if (hit) { as(hit, () => hurtPlayer(s.dmg, s)); s.life = -2; }
       else for (const m of G.minions) if (!(m.downT > 0) && Math.hypot(m.x - s.x, m.y - s.y) < s.r + m.r) { m.hp -= s.dmg; m.flash = 1; s.life = -2; break; }
@@ -1163,8 +1383,13 @@ function updateShots(dt) {
 function updateZones(dt) {
   for (const z of G.zones) as(mate && z.own === mate ? mate : lead, () => {
     z.t += dt; z.tick -= dt;
-    if (z.vis === 'stars' && rnd() < dt * 14) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; { const fx = z.x + Math.cos(a) * r, fy = z.y + Math.sin(a) * r; G.fx.push({ k: 'fall', x: fx, y: fy, t: 0, dur: 0.35, color: '#ff8a3a' }); G.sched.push({ own: P, t: 0.33, fn: () => { flash(fx, fy, 90, '#ff8a3a', 0.2); burst(fx, fy, '#ff8a3a', 3, false); } }); } }
-    if (z.tick <= 0) { z.tick = 0.5; for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) hitEnemy(e, z.dmg, { dot: true, slow: z.slow ? 0.8 : 0, stun: z.root && !z.rooted ? z.root : 0, knock: 0, el: z.el, col: z.el ? EL[z.el] : undefined, fx: z.x, fy: z.y }); z.rooted = 1; }
+    if (z.vis === 'smoke' && rnd() < dt * 26) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; fxp({ k: 'dust', x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: rnd() * 22, vx: Math.cos(a + 1.6) * 0.8, vy: Math.sin(a + 1.6) * 0.8, size: 17 + rnd() * 12, dur: 1.1, color: '#8a8c9c', a: 0.3 }); }
+    if (z.vis === 'flames' && rnd() < dt * 26) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; fxp({ k: 'p', x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: 2, vz: 45 + rnd() * 40, dur: 0.5, color: rnd() < 0.5 ? '#ffb030' : '#ff5a1a', size: 2.5 + rnd() * 3, float: 1, glow: 1 }); }
+    if (z.vis === 'stars' && rnd() < dt * 10) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; { const fx = z.x + Math.cos(a) * r, fy = z.y + Math.sin(a) * r; G.fx.push({ k: 'fall', x: fx, y: fy, t: 0, dur: 0.35, color: '#ff8a3a' }); G.sched.push({ own: P, t: 0.33, fn: () => { flash(fx, fy, 110, '#ff8a3a', 0.22); burst(fx, fy, '#ff8a3a', 4, false); if (!walk(fx, fy)) return; impact(fx, fy, 0.24); debris(fx, fy, 3, 0.7, '#3a2a22'); if (rnd() < 0.6) mark('scorch', fx, fy, 0.35 + rnd() * 0.2, 9); } }); } }
+    if (z.pull) for (const e of G.enemies) { if (e.dead || e.boss || e.def.prop) continue; const d = Math.hypot(e.x - z.x, e.y - z.y); if (d < z.r + 0.6 && d > 0.5) moveEnt(e, ((z.x - e.x) / d) * z.pull * dt, ((z.y - e.y) / d) * z.pull * dt, bodyR(e)); }
+    if (z.trip) for (const e of G.enemies) if (!e.dead && !e.boss && !e.def.prop && !z.trip.has(e) && Math.hypot(e.x - z.x, e.y - z.y) < z.r) { z.trip.add(e); e.stunT = Math.max(e.stunT, 0.9); e.stag = 0.5; e.sq = 1; const m = Math.hypot(z.x - e.x, z.y - e.y) || 1; e.kx += ((z.x - e.x) / m) * 5; e.ky += ((z.y - e.y) / m) * 5; dust(e.x, e.y, 0.5, 4); sfx('thud'); }
+    if (z.tick <= 0 && z.quiet) { z.tick = 0.4; for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) { e.slowT = Math.max(e.slowT, 0.6); if (z.vis === 'smoke' && !e.boss && rnd() < 0.35) e.stunT = Math.max(e.stunT, 0.4); } }
+    else if (z.tick <= 0) { z.tick = 0.5; if (z.vis === 'vines') for (let i = 0; i < 3; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; spike(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r, 'root', 26 + rnd() * 26, 5 + rnd() * 3, 1.1); } for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r) hitEnemy(e, z.dmg, { dot: true, slow: z.slow ? 0.8 : 0, stun: z.root && !z.rooted ? z.root : 0, knock: 0, el: z.el, col: z.el ? EL[z.el] : undefined, fx: z.x, fy: z.y }); z.rooted = 1; }
   });
   G.zones = G.zones.filter((z) => z.t < z.dur);
   for (const w of G.warns) {
@@ -1324,7 +1549,10 @@ function update(dt) {
   G.streakT -= dt;
   for (const h of heroes()) as(h, () => { const ox = h.x, oy = h.y; updatePlayer(dt); if (mate) leash(h, ox, oy, dt); });
   G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.2; reveal(); }
-  for (const e of G.enemies) { if (e.dead) continue; const h = preyOf(e); if (e.awake || dist(e, h) < 12) as(h, () => updateEnemy(e, dt)); }
+  // cold blood: for everybody else the world runs slower
+  const cold = heroes().some((h) => h.buffs.some((b) => b.cold)), slowed = cold ? dt * 0.45 : dt; G.cold = (G.cold || 0) + ((cold ? 1 : 0) - (G.cold || 0)) * Math.min(1, dt * 7);
+  for (const e of G.enemies) { if (e.dead) continue; const h = preyOf(e); if (e.awake || dist(e, h) < 12) as(h, () => updateEnemy(e, e.boss && cold ? dt * 0.75 : slowed)); }
+  if (cold) for (const s of G.shots) if (s.side === 'e') { s.x -= s.vx * (dt - slowed); s.y -= s.vy * (dt - slowed); }
   // keep enemies from stacking
   const act = G.enemies.filter((e) => e.awake && !e.dead && e.ai !== 'none');
   for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) {
@@ -1340,12 +1568,18 @@ function update(dt) {
   for (const e of G.enemies) if (!e.dead && e.hp <= 0) as(mate && e.by === mate ? mate : lead, () => kill(e));
   G.enemies = G.enemies.filter((e) => !e.dead);
   for (const m of G.minions) as(mate && (m.own === mate || lead.dead) && !mate.dead ? mate : lead, () => updateMinion(m, dt));
+  // the summoned do not stand inside each other
+  const crowdOf = G.minions.filter((m) => !m.ally && !(m.rise > 0));
+  for (let i = 0; i < crowdOf.length; i++) for (let j = i + 1; j < crowdOf.length; j++) { const a = crowdOf[i], b = crowdOf[j]; let dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) + Math.abs(dy) < 0.01) { dx = Math.cos(j * 2.4) * 0.02; dy = Math.sin(j * 2.4) * 0.02; } const d = Math.hypot(dx, dy), min = (a.r + b.r) * 0.95; if (d < min) { const p = ((min - d) / d) * 0.5; moveEnt(a, -dx * p, -dy * p, a.r * 0.8); moveEnt(b, dx * p, dy * p, b.r * 0.8); } }
   for (const m of G.minions) if (m.ally && m.hp <= 0) { m.hp = 1; m.downT = 12; burst(m.x, m.y, '#ffffff', 6, false); ui.toast('💫 ' + tr('ally_down', { s: L(m.f.name) })); }
   G.banterT = (G.banterT ?? 20) - dt; if (G.banterT <= 0) banter();
-  for (const m of G.minions) if (m.hp <= 0 || m.life <= 0) { burst(m.x, m.y, '#ffffff', 6, false); if (m.boom) { novaAt(m.x, m.y, 1.9, m.dmg * m.boom, { color: '#fff7d6', knock: 1 }); sfx('poof'); } }
+  for (const m of G.minions) if (m.hp <= 0 || m.life <= 0) { if (m.type === 'shadow') dust(m.x, m.y, 0.6, 7, '#3a3c52', 0.5); else { debris(m.x, m.y, m.def.slam ? 18 : 6, m.def.slam ? 1.1 : 0.7, '#e2d9c2'); dust(m.x, m.y, 0.5, 4); if (m.def.slam) impact(m.x, m.y, 0.7); } if (m.boom) { novaAt(m.x, m.y, 1.9, m.dmg * m.boom, { color: '#fff7d6', knock: 1 }); sfx('poof'); } }
   G.minions = G.minions.filter((m) => m.hp > 0 && m.life > 0);
   updateShots(dt); updateZones(dt); updatePickups(dt); updateProps(dt); updateCorpses(dt);
-  for (const f of G.fx) { f.t += dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (!f.float) f.vz -= 220 * dt; if (f.z < 0) { f.z = 0; f.vz *= -0.4; } } }
+  for (const w of G.waves) w.t += dt; if (G.waves.length) G.waves = G.waves.filter((w) => w.t * w.sp < w.r + 1.1);
+  for (const m of G.marks) m.t += dt; if (G.marks.length && G.marks.some((m) => m.t >= m.dur)) G.marks = G.marks.filter((m) => m.t < m.dur);
+  for (const g of G.gusts) g.t += dt; if (G.gusts.length) G.gusts = G.gusts.filter((g) => g.t < g.dur);
+  for (const f of G.fx) { f.t += dt; if (f.k === 'dust') { f.x += f.vx * dt; f.y += f.vy * dt; const q = Math.exp(-4 * dt); f.vx *= q; f.vy *= q; } else if (f.k === 'p' || f.k === 'rock') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (!f.float) f.vz -= 220 * dt; if (f.z < 0) { f.z = 0; f.vz *= -0.4; if (f.k === 'rock') { f.vx *= 0.5; f.vy *= 0.5; if (f.vz < 25) f.vx = f.vy = f.vz = 0; } } } }
   G.fx = G.fx.filter((f) => f.t < f.dur);
   for (const f of G.flashes) f.t += dt;
   if (G.flashes.length) G.flashes = G.flashes.filter((f) => f.t < f.dur);
@@ -1377,27 +1611,29 @@ function draw(dt) {
   c.fillStyle = G.map.wild ? S.shade(S.grim(G.pal.f1, 0.8, 0.8), 0.42) : G.pal.bg; c.fillRect(0, 0, W, H);
   moveCamera(dt);
   const sh = G.settings.shake ? G.trauma * G.trauma * 9 : 0;
-  c.translate(W / 2 + Math.sin(G.rt * 51) * sh, H / 2 + 20 + Math.sin(G.rt * 67) * sh);
-  c.scale(G.zoom, G.zoom); c.translate(-G.cam.x, -G.cam.y);
+  c.translate(W / 2 + Math.sin(G.rt * 51) * sh + clamp(G.kick.x, -26, 26), H / 2 + 20 + Math.sin(G.rt * 67) * sh + clamp(G.kick.y, -18, 18));
+  c.scale(G.zoom * (1 + G.punch), G.zoom * (1 + G.punch)); c.translate(-G.cam.x, -G.cam.y);
   const hw = W / 2 / G.zoom + 70, hh = H / 2 / G.zoom + 90;
   const R = Math.ceil(Math.max(hw / 32, hh / 16) / 2) + 3;
   const [cx, cy] = camAt().map(Math.floor);
   const x0 = Math.max(0, cx - R), x1 = Math.min(m.w - 1, cx + R), y0 = Math.max(0, cy - R), y1 = Math.min(m.h - 1, cy + R);
-  list.length = 0;
+  list.length = 0; const slabCol = S.shade(S.grim(G.pal.f1, 0.7, 0.7), m.wild ? 0.5 : 0.35);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * m.w + x;
     if (!G.explored[i]) continue;
     const sx = (x - y) * 32, sy = (x + y) * 16;
     if (Math.abs(sx - G.cam.x) > hw || Math.abs(sy - G.cam.y) > hh) continue;
-    if (m.tiles[i]) { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1); if (m.road && m.road.has(i)) S.drawRoad(c, sx, sy, h, P.town); }
-    else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy, low: G.edge[i] === 2, torch: G.torch[i] });
+    const up = G.waves.length ? lift(G.waves, x + 0.5, y + 0.5) : 0;
+    if (m.tiles[i]) { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1 - up); if (up > 1) slab(c, sx, sy, up, slabCol); if (m.road && m.road.has(i)) S.drawRoad(c, sx, sy, h, P.town); }
+    else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy - up * 0.6, low: G.edge[i] === 2, torch: G.torch[i] });
   }
+  for (const q of G.marks) drawMark(c, q);
   // ground decals
   for (const d of G.decals) { const [dx, dy] = S.iso(d.x, d.y); c.globalAlpha = d.a; S.ell(c, dx, dy, d.r * 44, d.r * 21, d.color, null); S.ell(c, dx + d.r * 30 * (d.s - 0.5), dy + d.r * 16 * (d.s - 0.3), d.r * 15, d.r * 7, d.color, null); c.globalAlpha = 1; }
   for (const z of G.zones) {
-    const [zx, zy] = S.iso(z.x, z.y), a = Math.min(1, (z.dur - z.t) * 2) * 0.4;
-    c.globalAlpha = a; S.ell(c, zx, zy, z.r * 45, z.r * 22.5, z.vis === 'vines' ? '#2c5a34' : z.vis === 'marbles' ? '#4a5060' : '#ff7a2a', z.vis === 'stars' ? '#ffb060' : 'rgba(255,255,255,0.5)', 2); c.globalAlpha = 1;
-    if (z.vis !== 'stars') for (let i = 0; i < 9; i++) { const an = i * 2.4 + (z.vis === 'vines' ? Math.sin(G.t * 2 + i) * 0.2 : 0), rr = z.r * (0.25 + ((i * 37) % 60) / 100); if (z.vis === 'vines') S.poly(c, [zx + Math.cos(an) * rr * 45 - 3, zy + Math.sin(an) * rr * 22, zx + Math.cos(an) * rr * 45 + Math.sin(G.t * 3 + i) * 2, zy + Math.sin(an) * rr * 22 - 11, zx + Math.cos(an) * rr * 45 + 3, zy + Math.sin(an) * rr * 22], '#4a8a3a', S.INK, 1.3); else S.drawStar(c, zx + Math.cos(an) * rr * 45, zy + Math.sin(an) * rr * 22 - 2, 4.5, '#aab2c2', S.INK, 4, i); }
+    const [zx, zy] = S.iso(z.x, z.y), a = Math.min(1, (z.dur - z.t) * 2) * (z.vis === 'stars' ? 0.16 : z.vis === 'flames' ? 0.2 : 0.4);
+    c.globalAlpha = a; S.ell(c, zx, zy, z.r * 45, z.r * 22.5, z.vis === 'vines' ? '#2c5a34' : z.vis === 'marbles' ? '#4a5060' : z.vis === 'ice' ? '#7cc4ea' : z.vis === 'smoke' ? '#3a3c48' : '#ff7a2a', z.vis === 'stars' ? '#ffb060' : z.vis === 'vines' || z.vis === 'marbles' ? 'rgba(255,255,255,0.5)' : null, 2); c.globalAlpha = 1;
+    if (z.vis === 'vines' || z.vis === 'marbles') for (let i = 0; i < 9; i++) { const an = i * 2.4 + (z.vis === 'vines' ? Math.sin(G.t * 2 + i) * 0.2 : 0), rr = z.r * (0.25 + ((i * 37) % 60) / 100); if (z.vis === 'vines') S.poly(c, [zx + Math.cos(an) * rr * 45 - 3, zy + Math.sin(an) * rr * 22, zx + Math.cos(an) * rr * 45 + Math.sin(G.t * 3 + i) * 2, zy + Math.sin(an) * rr * 22 - 11, zx + Math.cos(an) * rr * 45 + 3, zy + Math.sin(an) * rr * 22], '#4a8a3a', S.INK, 1.3); else S.drawStar(c, zx + Math.cos(an) * rr * 45, zy + Math.sin(an) * rr * 22 - 2, 4.5, '#aab2c2', S.INK, 4, i); }
   }
   for (const w of G.warns) {
     const [wx, wy] = S.iso(w.x, w.y), k = w.t / w.delay;
@@ -1407,6 +1643,7 @@ function draw(dt) {
   for (const f of G.fx) if (f.k === 'ring') { const [fx, fy] = S.iso(f.x, f.y), k = f.t / f.dur; c.globalAlpha = 1 - k; S.ell(c, fx, fy, f.r * 45 * (0.3 + 0.7 * k), f.r * 22.5 * (0.3 + 0.7 * k), null, f.color, 5); c.globalAlpha = 1; }
   for (const p of G.props) if (seen(p.x, p.y)) list.push({ d: p.x + p.y + (p.kind === 'stairs' ? -0.6 : 0), k: 1, o: p });
   for (const e of G.enemies) if (seen(e.x, e.y)) list.push({ d: e.x + e.y, k: 2, o: e });
+  for (const f of G.fx) if (f.k === 'spike' || f.k === 'image') list.push({ d: f.x + f.y - (f.k === 'image' ? 0.05 : 0), k: f.k === 'spike' ? 8 : 9, o: f });
   for (const mn of G.minions) list.push({ d: mn.x + mn.y, k: 3, o: mn });
   for (const b of G.corpses) if (seen(b.x, b.y)) list.push({ d: b.x + b.y - (b.rest ? 0.8 : 0), k: 7, o: b });
   for (const p of G.pickups) list.push({ d: p.x + p.y, k: 4, o: p });
@@ -1419,9 +1656,11 @@ function draw(dt) {
       else { c.drawImage(G.tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x); c.restore(); } }
       continue;
     }
-    if (it.k === 6) { const [px, py] = S.iso(it.o.x, it.o.y); if (mate) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); continue; }
+    if (it.k === 6) { const [px, py0] = S.iso(it.o.x, it.o.y), py = py0 - (G.waves.length ? lift(G.waves, it.o.x, it.o.y) : 0); if (mate) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); continue; }
     const o = it.o, [sx, sy] = S.iso(o.x, o.y);
-    c.save(); c.translate(sx, sy);
+    c.save(); c.translate(sx, sy - (G.waves.length ? lift(G.waves, o.x, o.y) : 0));
+    if (it.k === 8) { drawSpike(c, o); c.restore(); continue; }
+    if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); continue; }
     if (it.k === 1) { S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); }
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
@@ -1432,7 +1671,7 @@ function draw(dt) {
   }
   // effects on top
   for (const f of G.fx) {
-    const k = f.t / f.dur;
+    const k = f.t / f.dur; if (drawForce(c, f)) continue;
     if (f.k === 'p') { const [fx, fy] = S.iso(f.x, f.y); c.globalAlpha = 1 - k; if (f.glow) c.globalCompositeOperation = 'lighter'; if (f.star) S.drawStar(c, fx, fy - f.z, f.size + 1.5, f.color, null); else S.ell(c, fx, fy - f.z, f.size, f.size, f.color, null); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
     else if (f.k === 'hit') { const [fx, fy] = S.iso(f.x, f.y), r = (f.big ? 26 : 15) * (0.4 + k * 0.9), ca = Math.cos(f.a), sa = Math.sin(f.a) * 0.5; const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - k; S.poly(c, [fx - ca * r * 1.5, fy - f.z - sa * r * 1.5, fx + ca * r * 1.5, fy - f.z + sa * r * 1.5], null, '#ffffff', f.big ? 4 : 2.5, false); S.poly(c, [fx + sa * r, fy - f.z - ca * r * 0.5, fx - sa * r, fy - f.z + ca * r * 0.5], null, '#fff2c0', f.big ? 3 : 2, false); S.glow(c, fx, fy - f.z, r * 1.2, '#fff2c0', 0.7); c.globalAlpha = 1; c.globalCompositeOperation = op; }
     else if (f.k === 'bolt') { const [ax, ay] = S.iso(f.x, f.y), [bx, by] = S.iso(f.x2, f.y2); c.globalAlpha = 1 - k; S.bolt(c, ax, ay - 22, bx, by - 14, f.color, f.seed, 2); c.globalAlpha = 1; }
@@ -1477,8 +1716,9 @@ function gatherLights() {
     for (let y = Math.max(0, cy - R); y <= Math.min(m.h - 1, cy + R); y++) for (let x = Math.max(0, cx - R); x <= Math.min(m.w - 1, cx + R); x++) {
       const i = y * m.w + x, t = G.torch[i];
       if (!t || !G.explored[i]) continue;
+      let air = 1; for (const g of G.gusts) if (Math.hypot(x - g.x, y - g.y) < g.r) air *= 1 - Math.min(0.85, g.k) * (1 - g.t / g.dur) * (0.75 + 0.25 * Math.sin(G.rt * 60 + i)); // a gust makes the flames duck
       const sx = (x - y) * 32 + t * 19, sy = (x + y) * 16 + 4;
-      if (near(sx, sy)) L_(sx, sy, 175 * (1 + Math.sin(G.rt * 9 + i) * 0.05), '#ff9040', 0.85, 0.9);
+      if (near(sx, sy)) L_(sx, sy, 175 * (0.5 + 0.5 * air) * (1 + Math.sin(G.rt * 9 + i) * 0.05), '#ff9040', 0.85 * air, 0.9 * air);
     }
   }
   for (const p of G.props) {
@@ -1513,7 +1753,7 @@ function gatherLights() {
   for (const mn of G.minions) { const [x, y] = S.iso(mn.x, mn.y); L_(x, y - 20, 60, '#7af0c0', 0.4, 0.3); }
   for (const s of G.shots) { const [x, y] = S.iso(s.x, s.y); if (near(x, y)) L_(x, y - 16, s.side === 'p' ? (s.explode ? 120 : 75) : 60, s.color, 0.7, 1.4); }
   for (const p of G.pickups) { const [x, y] = S.iso(p.x, p.y); if (!near(x, y)) continue; if (p.kind === 'item') L_(x, y - 12, 80, p.color, 0.7, 1.2); else if (p.kind === 'gold') L_(x, y - 8, 28, '#ffd84d', 0.35, 0.5); else L_(x, y - 8, 42, '#ff2a4a', 0.5, 0.9); }
-  for (const z of G.zones) { const [x, y] = S.iso(z.x, z.y); L_(x, y, z.r * 62, z.vis === 'vines' ? '#5ad06a' : z.vis === 'marbles' ? '#aab2c2' : '#ff7a2a', 0.5, z.vis === 'stars' ? 1.4 : 0.6); }
+  for (const z of G.zones) { const [x, y] = S.iso(z.x, z.y); L_(x, y, z.r * 62, z.vis === 'vines' ? '#5ad06a' : z.vis === 'marbles' || z.vis === 'smoke' ? '#aab2c2' : z.vis === 'ice' ? '#9be0ff' : '#ff7a2a', z.vis === 'smoke' ? 0.25 : 0.5, z.vis === 'stars' || z.vis === 'flames' ? 1.4 : 0.6); }
   for (const w of G.warns) { const [x, y] = S.iso(w.x, w.y); L_(x, y, w.r * 70, '#ff3a2a', 0.3 + 0.4 * (w.t / w.delay), 1.2); }
   for (const f of G.flashes) { const [x, y] = S.iso(f.x, f.y), k = 1 - f.t / f.dur; L_(x, y - 14, f.r * (0.6 + 0.4 * k), f.color, k, 2.2 * k); }
 }
@@ -1564,6 +1804,7 @@ function lighting(c) {
       else { c.fillStyle = k === 'snow' ? 'rgba(255,255,255,0.75)' : k === 'spore' ? 'rgba(220,150,240,0.55)' : k === 'pollen' ? 'rgba(255,240,170,0.5)' : 'rgba(230,220,200,0.35)'; c.beginPath(); c.arc(x, y, k === 'snow' ? 1.3 + (i % 3) * 0.7 : 1.5, 0, TAU); c.fill(); }
     }
   }
+  if (G.cold > 0.02) { c.globalCompositeOperation = 'saturation'; c.fillStyle = `rgba(90,120,150,${(0.7 * G.cold).toFixed(3)})`; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgba(60,110,170,${(0.13 * G.cold).toFixed(3)})`; c.fillRect(0, 0, W, H); }
   // danger: the screen edges pulse red when health is low or the hero was just hit
   const low = heroes().every((h) => h.dead) ? 0.8 : Math.max(G.hurtFlash * 0.5, heroes().some((h) => !h.dead && h.hp < h.maxHp * 0.35) ? 0.3 + Math.sin(G.rt * 6) * 0.12 : 0);
   if (low > 0.01) { const rg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55); rg.addColorStop(0, 'rgba(120,0,10,0)'); rg.addColorStop(1, `rgba(150,0,14,${low})`); c.fillStyle = rg; c.fillRect(0, 0, W, H); }
@@ -1585,6 +1826,9 @@ function drawPlayer(c, px, py) {
   if (P.chillT > 0) S.ell(c, 0, 0, 17, 8, 'rgba(155,224,255,0.2)', '#9be0ff', 2);
   if (P.poisT > 0) S.ell(c, 0, 0, 19, 9, null, '#8fe04a', 2);
   if (P.burnT > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; S.glow(c, 0, -18, 28, '#ff7a2a', 0.5); c.globalCompositeOperation = op; }
+  if (P.leap) { const q = P.leap.t / P.leap.dur, z = Math.sin(Math.PI * q) * P.leap.h; S.shadow(c, 13 * (1 - z / 220)); c.translate(0, -z); c.rotate((q - 0.5) * 0.5 * P.face); }
+  if (P.dash && P.dash.air) c.translate(0, -Math.sin(Math.PI * (1 - Math.max(0, P.dash.left) / P.dash.len)) * 26);
+  if (P.dash && P.dash.air) { c.translate(0, -18); c.rotate(-0.7 * P.face); c.translate(0, 18); }
   if (P.dash && P.dash.roll) { c.translate(0, -16); c.rotate((1 - P.dash.left / 3.2) * TAU * P.face); c.translate(0, 16); }
   const lv = P.lvlT > 0 ? P.lvlT / 1.8 : 0;
   if (lv > 0) { // pillar of fire behind the hero
@@ -1596,7 +1840,8 @@ function drawPlayer(c, px, py) {
     c.globalCompositeOperation = op;
     const sc = 1 + Math.sin(Math.min(1, (1 - lv) * 3) * Math.PI) * 0.28; c.scale(sc, sc);
   }
-  S.drawHero(c, P.cls, { t: G.t, moving: P.moving, face: P.face, atk: P.atk > 0 ? 1 - P.atk : 0, form, gear: P.equip });
+  const wh = P.whirl ? Math.cos((P.whirl.dur - P.whirl.t) * 37) : 1;
+  S.drawHero(c, P.cls, { slam: P.slamT > 0 ? 1 - P.slamT / 0.42 : 0, combo: P.combo, t: G.t, moving: P.moving && !P.whirl, face: P.whirl ? (Math.abs(wh) < 0.25 ? 0.25 * Math.sign(wh || 1) : wh) : P.face, atk: P.atk > 0 ? 1 - P.atk : 0, form, gear: P.equip });
   if (lv > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, lv * 1.5) * 0.4; S.glow(c, 0, -22, 40, '#ffc850', 0.8); c.globalAlpha = 1; c.globalCompositeOperation = op; }
   c.restore();
 }
@@ -1667,8 +1912,14 @@ function drawMinion(c, m) {
     }
     return;
   }
+  if (m.rise > 0) { // the ground gives it back bit by bit
+    const q = clamp(1 - m.rise / m.dur, 0, 1), H0 = m.def.slam ? 74 : 40; if (m.type === 'shadow') c.globalAlpha = q * 0.6;
+    S.ell(c, 0, 0, 15 * (m.def.slam ? 1.9 : 1), 7 * (m.def.slam ? 1.9 : 1), 'rgba(8,5,8,0.7)', null); c.beginPath(); c.rect(-70, -140, 140, 143); c.clip(); c.translate(Math.sin(G.rt * 55) * 1.3 * (1 - q), (1 - q) * H0);
+    if (m.type === 'shadow') S.drawHero(c, 'ninja', { t: m.t, face: m.face }); else S.drawCreature(c, 'skelly', '#fff', m.t * 0.4, { scale: m.def.slam ? 1.9 : 0.95, face: m.face }); c.globalAlpha = 1; return;
+  }
+  if (m.atk > 0 && m.ha != null) { const q = Math.sin(Math.min(1, m.atk) * Math.PI) * (m.def.slam ? 6 : 11); c.translate((Math.cos(m.ha) - Math.sin(m.ha)) * q, (Math.cos(m.ha) + Math.sin(m.ha)) * q * 0.5 - q * 0.5); }
   if (m.type === 'shadow') { c.globalAlpha = 0.6; S.drawHero(c, 'ninja', { t: m.t, moving: true, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); c.globalAlpha = 1; }
-  else { const sc = m.type === 'bonegiant' ? 1.7 : 0.95; S.shadow(c, 11 * sc); c.save(); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); if (m.atk > 0) c.translate(m.face * 5 * m.atk, 0); S.drawCreature(c, 'skelly', '#fff', m.t, { scale: sc, face: m.face }); c.restore(); if (m.hp < m.maxHp) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
+  else { const sc = m.type === 'bonegiant' ? 1.9 : 0.88 + (m.seed || 0) * 0.16; S.shadow(c, 11 * sc); if (m.rage > 0) { c.globalAlpha = Math.min(1, m.rage) * 0.7; S.ell(c, 0, 0, 13 * sc, 6 * sc, null, '#7af0c0', 1.8); S.glow(c, 0, -20 * sc, 20 * sc, '#7af0c0', 0.35); c.globalAlpha = 1; } c.save(); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); S.drawCreature(c, 'skelly', '#fff', m.mv || m.atk > 0 ? m.t : m.t * 0.12, { scale: sc, face: m.face }); if (m.horde) S.wardenGear(c, m.seed, sc * m.face, sc, G.t + m.seed * 9); c.restore(); if (m.hp < m.maxHp * (m.horde ? 0.6 : 1)) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
 }
 
 // ------------------------------------------------------------------ shop / inventory actions
@@ -1756,7 +2007,7 @@ function frame(now) {
   if (G.mode !== 'play' || !P) return;
   G.paused = ui.blocking();
   if (!G.paused) { if (G.freeze > 0) G.freeze -= dt; else update(dt); }
-  G.trauma = Math.max(0, G.trauma - dt * 1.7);
+  G.trauma = Math.max(0, G.trauma - dt * 1.7); { const q = Math.exp(-11 * dt); G.kick.x *= q; G.kick.y *= q; G.punch *= Math.exp(-9 * dt); }
   draw(dt); ui.hud(G, P, mate);
 }
 export function boot() {
@@ -1769,7 +2020,7 @@ export function boot() {
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pick, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  initUI({ hordeMax, hordeCount, slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pick, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
   const mouseUsed = () => { document.body.classList.remove('pad'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {
@@ -1824,7 +2075,7 @@ export function boot() {
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   document.addEventListener('visibilitychange', () => { if (document.hidden && P) { save(); cloud.push().catch(() => {}); guest.push(); } });
   // developer hook for testing: open the page with ?debug
-  if (location.search.includes('debug')) window.FT = { cloud, guest, joinGuest, save, toTitle, recalc, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
+  if (location.search.includes('debug')) window.FT = { paint: () => draw(0.02), hordeMax, hordeCount, impact, eff, heroOf: () => P, cloud, guest, joinGuest, save, toTitle, recalc, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
   cloud.init({
     read: () => { const x = loadRaw(); return { heroes: x.heroes, gone: x.gone || {} }; },
     write: (x) => store(Object.assign(loadRaw(), { heroes: x.heroes, gone: x.gone })),
