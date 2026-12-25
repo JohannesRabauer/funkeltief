@@ -49,10 +49,25 @@ export const ui = {
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
   asleep(cb) { opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name, second, dev) { opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name, second, dev) { if (name === 'skills') A.learn('points'); opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
   escape() { if (ui.blocking() && !ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu', A.kbSecond()); },
   advance() { if (!ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
+  /** The keyboard in menus: arrows (or WASD, Tab) move the light, Enter, Space or E press it, and I, K, L close what they opened. */
+  key(e) {
+    const c = e.code, lay = layer(); if (!lay || e.ctrlKey || e.metaKey || e.altKey) return;
+    const dir = MENU_DIR[c], ok = c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'KeyE', title = lay === $('title'), page = lay === $('modal') && MENU_PAGE[c];
+    if (!dir && !ok && !page && c !== 'Tab') return;
+    if (title) { const f = document.activeElement; if (c === 'Tab' || (ok && f && f !== document.body && title && lay.contains(f) && f.matches(':focus-visible') && !document.body.classList.contains('keys'))) return; } // Tab works there as on any web page
+    e.preventDefault(); if (!title && !ui.allows(A.kbSecond())) return ui.busy();
+    if (mini.active() || dlg || st || sleeping) { if (ok) ui.advance(); return; }
+    if (page) { if (panel === page) ui.close(); else if (['bag', 'skills', 'book'].includes(panel)) ui.open(page, A.kbSecond()); return; }
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const lit = document.body.classList.contains('keys') && lay.querySelector('.padsel'); document.body.classList.add('keys');
+    if (!lit) { remark(lay); return; } // the first press only shows where the light is
+    if (c === 'Tab') { const l = choices(lay), i = l.indexOf(lit); mark(lay, l[(i + (e.shiftKey ? l.length - 1 : 1)) % l.length], true); return; }
+    ui.pad({ dir, ay: 0, hit: (b) => ok && b === BTN.A }); const now = layer(); if (now && !now.querySelector('.padsel')) remark(now);
+  },
   showTitle() { mini.close(); titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
   hud, minimap,
   cloudChanged() { if (!$('title').hidden && ['main', 'cloud'].includes(titleView)) renderTitle(); if (panel === 'menu' || panel === 'join') render(); $('bMenu').classList.toggle('warn', (cloud.on && !!cloud.problem) || (guest.in && !!guest.problem)); },
@@ -73,6 +88,7 @@ export const ui = {
   },
 };
 // ------------------------------------------------------------------ menus by controller: one button is lit, the stick moves the light
+const MENU_DIR = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' }, MENU_PAGE = { KeyI: 'bag', KeyB: 'bag', KeyK: 'skills', KeyL: 'book' };
 let padKey = null, padIdx = 0;
 const layer = () => (mini.active() ? $('minigame') : sleeping ? $('sleep') : dlg ? $('dialog') : st ? $('story') : panel ? $('modal') : !$('title').hidden ? $('title') : null);
 const choices = (lay) => [...lay.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null || (b.id === 'modalClose' && !b.disabled));
@@ -147,6 +163,15 @@ function nextStory() { const len = L(st.pages[st.i]).length; if (typed < len) { 
 // ------------------------------------------------------------------ hud
 const BUFF_ICON = { shrine: '🔥', rest: '🏕️', carpet: '🟥', tea: '🫖' }, FORM_ICON = { fox: '🦊', panda: '🐼', bone: '💀' };
 const buffIcon = (b, h) => (b.id === 'form' ? FORM_ICON[b.form] : BUFF_ICON[b.id] || (skillOf(h.cls, b.id) || {}).icon) || '✨';
+/** The first minutes: what to do next, ticked off for a moment once it was done. */
+let hintId = null, hintT = 0;
+const hintText = (id, dev) => { const k = 'h_' + id + '_' + dev, s = tr(k); return (s === k ? tr('h_' + id) : s).replace('{s}', (A.eff(0) || {}).icon || ''); };
+function showHint() {
+  const h = ui.blocking() ? null : A.hint(), id = h && h[0], el = $('hint'), now = performance.now();
+  if (hintId && id !== hintId && !ui.blocking()) { if (!hintT) { hintT = now; el.classList.add('ok'); } if (now - hintT < 900) return; }
+  if (id) { hintId = id; hintT = 0; el.classList.remove('ok'); set(el, 'html', hintText(id, h[1]).replace(/\[(.+?)\]/g, '<kbd>$1</kbd>')); } else if (!ui.blocking()) { hintId = null; hintT = 0; }
+  set(el, 'hidden', ui.blocking() || !id);
+}
 function hud(G, P, M) {
   frameN++; plate(0, G, M && P); plate(1, G, M);
   set($('hpFill'), 'height', pct(P.hp / P.maxHp)); set($('resFill'), 'height', pct(P.res / P.maxRes));
@@ -164,7 +189,8 @@ function hud(G, P, M) {
   set($('potN'), 'text', String(P.potions));
   const dw = P.dodgeCd > 0 ? 'wait' : ''; if (cache.get('dodgec') !== dw) { cache.set('dodgec', dw); $('bDodge').className = dw; }
   const pt = A.promptText();
-  set($('prompt'), 'hidden', !pt || ui.blocking()); if (pt) set($('prompt'), 'text', pt);
+  set($('prompt'), 'hidden', !pt || ui.blocking()); if (pt) { set($('prompt'), 'text', pt); const k = G.touch ? '' : document.body.classList.contains('pad') ? 'A' : 'E'; if (cache.get('pkey') !== k) { cache.set('pkey', k); $('prompt').dataset.key = k; } }
+  showHint();
   const boss = G.boss && !G.boss.dead && G.boss.awake ? G.boss : null;
   set($('bossbar'), 'hidden', !boss);
   if (boss) { set($('bossName'), 'text', L(boss.def.name)); set($('bossFill'), 'width', pct(boss.hp / boss.maxHp)); }

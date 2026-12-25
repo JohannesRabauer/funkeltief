@@ -86,6 +86,11 @@ body:not(.touch) .orb span { font-size: 14px; }
 
 #prompt { position: absolute; left: 50%; bottom: calc(26% + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 16px; font-weight: 700; padding: 10px 20px; color: #fff4dc;
   border: 1px solid var(--ink); border-radius: 6px; background: linear-gradient(#d98a35, #9c4f18); box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.45), 0 0 0 1px #f0c060, 0 4px 0 1px var(--ink), 0 0 22px rgba(230, 130, 40, 0.5); animation: bob 1.2s infinite; white-space: nowrap; }
+#prompt[data-key]:not([data-key=""])::before, #hint kbd { content: attr(data-key); display: inline-block; min-width: 1.5em; margin-right: 8px; padding: 1px 6px; font: 800 0.85em/1.35 system-ui, sans-serif; text-align: center; color: #2a1c10; background: linear-gradient(#fff4dc, #d9c39a); border: 1px solid var(--ink); border-bottom-width: 3px; border-radius: 4px; }
+#hint { position: absolute; left: 50%; top: calc(62px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: min(92vw, 520px); padding: 9px 18px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.7; color: var(--text);
+  background: rgba(12, 9, 16, 0.9); border: 1px solid var(--ink); border-radius: 6px; box-shadow: 0 0 0 1px #c89040, 0 6px 16px rgba(0, 0, 0, 0.6); animation: hintin 0.35s; z-index: 4; }
+#hint kbd { margin: 0 2px; } #hint.ok { color: #9fe8a8; box-shadow: 0 0 0 1px #5fae6c, 0 6px 16px rgba(0, 0, 0, 0.6); } #hint.ok::before { content: '✓ '; font-weight: 800; }
+@keyframes hintin { from { opacity: 0; margin-top: -10px; } }
 @keyframes bob { 50% { margin-bottom: 5px; } }
 
 /* action bar: sockets set into a stone slab */
@@ -265,6 +270,7 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; back
 }
 @media (max-width: 640px) {
   #place { top: calc(118px + env(safe-area-inset-top)); max-width: 92vw; width: 92vw; } #bossbar { top: calc(164px + env(safe-area-inset-top)); width: 80vw; }
+  #hint { top: calc(166px + env(safe-area-inset-top)); font-size: 14px; }
   #buffs { top: calc(64px + env(safe-area-inset-top)); } #lootlog { top: calc(226px + env(safe-area-inset-top)); font-size: 13px; }
   #bars { width: 62px; } #info { flex-direction: column; gap: 0; font-size: 11px; } #status { gap: 6px; padding-right: 8px; } #face { width: 40px; height: 40px; } body.touch .orb { width: 42px; height: 42px; }
   #mini { width: 96px; height: 56px; } #menuBtns { gap: 6px; } #menuBtns button { width: 40px; height: 40px; font-size: 18px; }
@@ -308,7 +314,7 @@ body.duo #lootlog, body.duo #lootlog2 { top: auto; bottom: 190px; left: 16px; fo
 #toast { z-index: 16; }
 .cards.mini { margin-top: 10px; } .cards.mini .ccard { width: 92px; } .cards.mini small { color: var(--gold); font-weight: 700; } .cards.mini + p { text-align: center; }
 /* the button a controller is on */
-body.pad .padsel { outline: 3px solid #ffe9a0; outline-offset: 3px; filter: brightness(1.25); }
+body.pad .padsel, body.keys .padsel { outline: 3px solid #ffe9a0; outline-offset: 3px; filter: brightness(1.25); }
 
 /* Google's own button, in the look Google asks for */
 .gbtn { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px auto 4px; min-height: 44px; padding: 0 18px; background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 22px; font: 500 15px/1 Roboto, Arial, sans-serif; }

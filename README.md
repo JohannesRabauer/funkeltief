@@ -73,13 +73,14 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 
 | | PC | Controller | Handy und Tablet |
 |---|---|---|---|
-| Laufen | WASD oder Linksklick | linker Stick | links irgendwo ziehen |
+| Laufen | WASD oder auf den Boden klicken | linker Stick | links irgendwo ziehen oder auf den Boden tippen |
 | Angreifen | Linksklick auf Gegner, Rechtsklick oder F | RT oder A, zielen mit dem rechten Stick | Knopf rechts, zielt von selbst |
 | Fähigkeiten | 1 bis 4 | X, Y, LB, RB | Knöpfe rechts |
 | Ausweichrolle | Leertaste | B | Knopf rechts |
 | Heiltrank | Q | LT | Knopf rechts |
-| Reden, benutzen | E | A | Knopf rechts |
-| Rucksack, Fähigkeiten, Chronik | I, K, L | Steuerkreuz | Knöpfe oben |
+| Reden, benutzen | E oder anklicken | A | antippen |
+| Rucksack, Fähigkeiten, Chronik | I, K, L (auch zum Schließen) | Steuerkreuz | Knöpfe oben |
+| In Menüs | Maus oder Pfeiltasten und Eingabe | Stick und A | antippen |
 
 **Zu zweit:** auf dem zweiten Controller Back (Ansicht) drücken oder im Menü „Zu zweit spielen“ wählen.
 
@@ -132,13 +133,14 @@ Every class learns eight skills and carries four of them. Every skill has four r
 
 | | PC | Controller | Phone and tablet |
 |---|---|---|---|
-| Move | WASD or left click | left stick | drag anywhere on the left |
+| Move | WASD or click on the ground | left stick | drag anywhere on the left, or tap the ground |
 | Attack | left click on an enemy, right click or F | RT or A, aim with the right stick | button on the right, aims by itself |
 | Skills | 1 to 4 | X, Y, LB, RB | buttons on the right |
 | Dodge roll | Space | B | button on the right |
 | Healing potion | Q | LT | button on the right |
-| Talk, use | E | A | button on the right |
-| Backpack, skills, chronicle | I, K, L | d-pad | buttons at the top |
+| Talk, use | E, or click on it | A | tap on it |
+| Backpack, skills, chronicle | I, K, L (closes them, too) | d-pad | buttons at the top |
+| In menus | mouse, or arrow keys and Enter | stick and A | tap |
 
 **Two players:** press Back (View) on the second controller, or pick “Two players” in the menu.
 

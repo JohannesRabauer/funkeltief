@@ -997,10 +997,10 @@ function drawWay(c, p, t) {
       for (let i = 0; i < 6; i++) { const k = (t * 0.25 + i / 6) % 1; E(c, Math.sin(i * 7 + t) * 34, -80 + k * 84, 1.5, 1.5, 'rgba(255,255,255,0.8)', null); }
   }
   if (p.locked) { for (const k of [0, 14]) { P(c, [A[0], A[1] - 8 - k, B[0], B[1] - 24 + k], null, INK, 9, false); P(c, [A[0], A[1] - 8 - k, B[0], B[1] - 24 + k], null, '#5a4030', 6, false); } }
-  else if (p.goal) goalMark(c, -98, t);
+  else if (p.goal && !p.quiet) goalMark(c, -98, t);
 }
 /** The arrow over the next step of the story. */
-function goalMark(c, y0, t) {
+export function goalMark(c, y0, t) {
   const y = y0 + Math.sin(t * 4) * 4;
   P(c, [-9, y - 9, 0, y, 9, y - 9], null, INK, 7, false); P(c, [-9, y - 9, 0, y, 9, y - 9], null, '#ffe14d', 3.6, false); glow(c, 0, y - 4, 20, '#ffe14d', 0.4);
 }

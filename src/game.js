@@ -129,7 +129,7 @@ function matchLead(c, s) {
 // ------------------------------------------------------------------ start / travel
 export function newGame(cls, i = 0) {
   slot = i; if (loadRaw().heroes[i]) deleteSlot(i);
-  mate = null; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls));
+  mate = null; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls)); lead.flags.teach = 1; strolled = 0;
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
   enterTown(true);
@@ -1052,6 +1052,7 @@ export function cast(i) {
   if (P.cds[i] > 0) return;
   if (P.res < s.cost) { ui.toast(tr('nores')); sfx('no'); return; }
   if (P.dash || P.leap) return;
+  if (P === lead) learn('skill');
   P.res -= s.cost; P.cds[i] = s.cd * (1 - P.s.cdr / 100);
   if (s.type !== 'loop') P.lastCast = { s, i };
   const m = rankMult(rank); for (const q of G.minions) if (q.own === P && q.mimic && !(q.rise > 0)) { q.atk = 1; novaAt(q.x, q.y, 1.7, P.dmg * q.mimic * m, { color: '#8a7ac0', knock: 0.3 }); }
@@ -1265,13 +1266,14 @@ export function dodge() {
   if (!P || P.dead || G.paused || !G.floor || P.dash || P.leap || P.held > 0 || P.dodgeCd > 0) return;
   let dx = P.dirx, dy = P.diry;
   if (!autoAim() && !(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight)) { const [wx, wy] = toWorld(mouse.x, mouse.y), d = Math.hypot(wx - P.x, wy - P.y) || 1; dx = (wx - P.x) / d; dy = (wy - P.y) / d; }
+  if (P === lead) learn('dodge');
   const bear = curForm() === 'panda'; // half a ton of panda does not dodge, it rolls over people
   P.dash = { dx, dy, left: curForm() === 'fox' ? 4 : 3.2, dmg: bear ? P.dmg * 1.4 * (1 + B('dmg')) : 0, knock: 1.6, hit: new Set(), inv: true, roll: 1 }; dust(P.x, P.y, bear ? 1 : 0.5, bear ? 9 : 5); if (bear) impact(P.x, P.y, 0.3); P.dodgeCd = B('ball') ? 0.12 : 1.5 * (1 - pv('dodge')); faceTo(P, dx, dy); sfx('swing');
 }
 export function usePotion() {
   if (!P || P.dead || G.paused) return;
   if (P.potions <= 0 || P.potCd > 0 || P.hp >= P.maxHp) { sfx('no'); return; }
-  P.potions--; P.potCd = 4; heal(P.maxHp * 0.5); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.5), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3);
+  if (P === lead) learn('pot'); P.potions--; P.potCd = 4; heal(P.maxHp * 0.5); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.5), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3);
 }
 
 // ------------------------------------------------------------------ update
@@ -1330,6 +1332,7 @@ function updatePlayer(dt) {
   let jx = 0, jy = 0;
   if (P === lead && joy.on && Math.hypot(joy.x, joy.y) > 0.18) { jx = joy.x; jy = joy.y; }
   else if (pad && Math.hypot(pad.x, pad.y) > 0.2) { jx = pad.x; jy = pad.y; }
+  if (P.moveTo && (jx || jy || mx || my || (kb && (mouse.r || keys.KeyF)) || (P === lead && input.atk) || (pad && pad.atk))) P.moveTo = null;
   const speed = c.speed * (1 + P.s.move / 100) * Math.max(0, 1 + B('speed')) * (P.chillT > 0 ? 0.65 : 1);
   let wx = 0, wy = 0, attack = false, aim = null;
   if (jx || jy) { wx = jx + 2 * jy; wy = 2 * jy - jx; mx = 1; }
@@ -1349,15 +1352,65 @@ function updatePlayer(dt) {
       } else if (!(mx || my) && Math.hypot(cx - P.x, cy - P.y) > 0.35) { wx = cx - P.x; wy = cy - P.y; }
     }
   } else if ((P === lead && input.atk) || (pad && pad.atk) || k.KeyF) { attack = true; aim = getAim(); }
+  if (P.moveTo && !mouse.l && !wx && !wy) { const hit = follow(speed, dt); if (hit) { attack = true; aim = hit; } }
   if (wx || wy) {
     const d = Math.hypot(wx, wy);
-    const slowAtk = attack ? 0.55 : 1;
+    const slowAtk = attack ? 0.55 : 1; if (P === lead) stroll(speed * dt);
     moveEnt(P, (wx / d) * speed * slowAtk * dt, (wy / d) * speed * slowAtk * dt, P.r);
     P.moving = true; P.dirx = wx / d; P.diry = wy / d; if (!attack) faceTo(P, wx, wy);
     const f = curForm(); P.stepT = (P.stepT || 0) - dt;
     if (f && P.stepT <= 0) { if (f === 'panda') { P.stepT = 0.4; if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.2, r: 2, sp: 10 }); shake(0.07); rumble(0.12); dust(P.x, P.y, 0.5, 4); sfx('thud'); } else { P.stepT = 0.08; image(P, 'fox', 0.18); if (rnd() < 0.4) fxp({ k: 'dust', x: P.x, y: P.y, vx: -P.dirx, vy: -P.diry, size: 7, dur: 0.4, color: dustCol() }); } }
   }
   if (attack && G.floor) basicAttack(aim);
+}
+const reachOf = (e) => { const c = CLASSES[P.cls], b = curForm() ? c.forms[curForm()].basic : c.basic; return (b.type === 'melee' ? b.range : b.range * 0.9) + e.r - 0.25; };
+/** A click or a tap somewhere: walk there, and talk to, use or hit whatever was clicked. */
+function order(mx, my) {
+  if (G.mode !== 'play' || ui.blocking() || P.dead) return;
+  const [cx, cy] = toWorld(mx, my), calm = !G.enemies.some((e) => e.awake && !e.dead && !e.def.prop && dist(e, P) < 8);
+  if (G.touch && !calm) return; // in a fight a tap is a thumb looking for its place
+  let foe = null, fd = 1; if (!G.touch) for (const e of G.enemies) { if (e.dead) continue; const d = Math.hypot(e.x - cx, e.y - cy) - e.r; if (d < fd) { fd = d; foe = e; } }
+  if (foe) { if (dist(foe, P) > reachOf(foe)) P.moveTo = { foe, x: foe.x, y: foe.y, left: 9 }; return; }
+  let use = null, ud = 1e9;
+  for (const p of G.props) { if (!USABLE(p)) continue; const [sx, sy] = S.iso(p.x, p.y), x = (mx - W / 2) / G.zoom + G.cam.x - sx, y = (my - H / 2 - 20) / G.zoom + G.cam.y - sy, wide = p.kind === 'npc' ? 22 : 34; if (Math.abs(x) < wide && y > -68 && y < 16 && Math.hypot(x, y + 24) < ud) { ud = Math.hypot(x, y + 24); use = p; } }
+  const q = { x: use ? use.x : cx, y: use ? use.y : cy, r: 0.375 }; if (!canStand(q.x, q.y, bodyR(q))) freeBody(q);
+  const steps = stepsTo(P, q.x, q.y); if (steps < 0 || (!use && dist(q, P) < 0.3)) return;
+  P.moveTo = { use, x: q.x, y: q.y, left: 2 + (steps * 1.6) / CLASSES[P.cls].speed };
+  if (!use) G.fx.push({ k: 'ring', x: q.x, y: q.y, r: 0.45, color: '#ffe9a0', t: 0, dur: 0.4 });
+}
+/** One step towards the place that was clicked. Returns an aim once a clicked enemy is within reach. */
+function follow(speed, dt) {
+  const o = P.moveTo, tx = o.foe ? o.foe.x : o.x, ty = o.foe ? o.foe.y : o.y, d = Math.hypot(tx - P.x, ty - P.y); o.left -= dt;
+  if (o.left <= 0 || (o.foe && o.foe.dead) || (o.use && !USABLE(o.use))) { P.moveTo = null; return null; }
+  if (o.foe && d <= reachOf(o.foe)) { P.moveTo = null; return { a: Math.atan2(ty - P.y, tx - P.x), x: tx, y: ty }; }
+  if (o.use && dist(o.use, P) < 1.25) { P.moveTo = null; G.sched.push({ own: P, t: 0, fn: () => { if (P.dead) return; P.near = o.use; if (!fighting(P)) interact(); } }); return null; }
+  if (d < 0.08) { P.moveTo = null; return null; }
+  const x = P.x, y = P.y, r = P.r; P.r = 0.375; nav(P, tx, ty, speed, dt); P.r = r; // path walking shrinks a body to 0.8: this way it is the hero's own size again
+  const wx = P.x - x, wy = P.y - y, l = Math.hypot(wx, wy); if (l > 1e-4) { P.moving = true; P.dirx = wx / l; P.diry = wy / l; faceTo(P, wx, wy); if (P === lead) stroll(l); }
+  return null;
+}
+// ------------------------------------------------------------------ the first minutes: one short hint at a time, gone as soon as it was done once
+const known = (id) => !lead.flags.teach || lead.flags['h_' + id];
+export function learn(id) { if (!lead || known(id) || (id === 'points' && !lead.points)) return; lead.flags['h_' + id] = 1; sfx('item'); }
+let strolled = 0;
+function stroll(l) { if (known('walk')) return; strolled += l; if (strolled > 1.6) { strolled = 0; learn('walk'); } }
+/** What a new player should know right now, or null: [id, device]. */
+export function hint() {
+  const h = lead; if (!h || !h.flags.teach || h.dead) return null;
+  const dev = G.touch ? 'touch' : h.aim === 'pad' || (mate && mateDev === 'kb') ? 'pad' : 'kb';
+  const say = (id) => [id, dev];
+  if (!G.floor) { if (!known('walk')) return say('walk'); if (!h.flags.oma0) return say('talk'); return h.maxFloor ? null : say('gate'); }
+  let foes = 0; for (const e of G.enemies) if (e.awake && !e.dead && !e.def.prop && dist(e, h) < 7) foes++;
+  if (h.kills > 0) learn('atk');
+  if (!known('pot') && h.hp < h.maxHp * 0.5 && h.potions > 0) return say('pot');
+  if (foes) { if (!known('atk')) return say('atk'); if (!known('skill') && h.ranks[0]) return say('skill'); if (!known('dodge') && h.kills > 2) return say('dodge'); return null; }
+  return !known('points') && h.points > 0 ? say('points') : null;
+}
+/** The thing in the village the story is waiting for. */
+export function goalProp() {
+  if (G.floor) return null; const st = Math.min(lead.acts, 5);
+  if (!lead.flags['oma' + st]) return G.props.find((p) => p.id === 'oma') || G.props.find((p) => p.kind === 'cart') || null;
+  return G.props.find((p) => p.goal) || null;
 }
 /** Followers stand up again after a while; they are too stubborn for anything else. */
 function spawnCompany() {
@@ -1820,7 +1873,15 @@ function toWorld(sx, sy) {
   return [(x / 32 + y / 16) / 2, (y / 16 - x / 32) / 2];
 }
 const list = [];
+/** An arrow at the edge of the picture, towards a goal that is out of sight. */
+function pointTo(c, p) {
+  const [sx, sy] = S.iso(p.x, p.y), x = (sx - G.cam.x) * G.zoom, y = (sy - 40 - G.cam.y) * G.zoom + 20, mx = W / 2 - 40, my = H / 2 - (mate ? 190 : 150); const lid = W < 640 ? 130 : Math.abs(x) > W / 2 - 270 ? 150 : 20; if (Math.abs(x) < W / 2 - 20 && y > lid - H / 2 && y < H / 2 - 60) return; // in plain sight, not behind the panels in the corners
+  const k = Math.min(mx / Math.abs(x || 1), my / Math.abs(y || 1)), a = Math.atan2(y, x), b = Math.sin(G.rt * 5) * 4;
+  c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.translate(W / 2 + x * k, H / 2 + y * k); c.rotate(a); c.translate(b, 0);
+  c.beginPath(); c.moveTo(16, 0); c.lineTo(-10, -13); c.lineTo(-4, 0); c.lineTo(-10, 13); c.closePath(); c.fillStyle = '#ffd24a'; c.strokeStyle = INK; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore();
+}
 function draw(dt) {
+  const goal = goalProp(); for (const p of G.props) if (p.goal) p.quiet = !!goal && goal !== p; // one arrow at a time
   const c = ctx, m = G.map;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.fillStyle = G.map.wild ? S.shade(S.grim(G.pal.f1, 0.8, 0.8), 0.42) : G.pal.bg; c.fillRect(0, 0, W, H);
@@ -1880,7 +1941,7 @@ function draw(dt) {
     c.save(); c.translate(sx, sy - (G.waves.length ? lift(G.waves, o.x, o.y) : 0));
     if (it.k === 8) { drawSpike(c, o); c.restore(); continue; }
     if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); continue; }
-    if (it.k === 1) { S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); }
+    if (it.k === 1) { S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); if (o.id === 'oma' && goal === o) S.goalMark(c, -70, G.t); }
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
     else if (it.k === 7) drawCorpse(c, o);
@@ -1912,7 +1973,7 @@ function draw(dt) {
     c.font = `800 ${Math.round((t.big ? 21 : 14) * pop)}px "Trebuchet MS", "Segoe UI", sans-serif`;
     c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(t.str, tx + t.ox, ty - 46 - k * 34); c.fillStyle = t.color; c.fillText(t.str, tx + t.ox, ty - 46 - k * 34);
   }
-  c.globalAlpha = 1;
+  c.globalAlpha = 1; if (goal && !ui.blocking()) pointTo(c, goal);
   G.mapT -= dt; if (G.mapT <= 0) { G.mapT = 0.3; ui.minimap(G, P, mate); }
 }
 // ------------------------------------------------------------------ lighting
@@ -2005,6 +2066,7 @@ function lighting(c) {
     g.addColorStop(0, `rgba(0,0,0,${q.a})`); g.addColorStop(0.45, `rgba(0,0,0,${q.a * 0.62})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     l.fillStyle = g; l.fillRect(x - r, y - r, r * 2, r * 2);
   }
+
   // vignette
   l.globalCompositeOperation = 'source-over';
   const vg = l.createRadialGradient(lw / 2, lh / 2, Math.min(lw, lh) * 0.35, lw / 2, lh / 2, Math.hypot(lw, lh) * 0.56);
@@ -2211,6 +2273,7 @@ function resize() {
   cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
   G.zoom = G.zoomBase = clamp(Math.min(W, H) / 520, 0.72, 1.5);
 }
+let press = null; // a mouse button or finger that has just gone down: let go at once, it is a click
 let lastPad = -1;
 /** Controllers: menus when one is open, otherwise the hero they belong to. */
 function pollPads(dt) {
@@ -2244,7 +2307,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; G.rt += dt;
   pollPads(dt);
   if (G.mode !== 'play' || !P) return;
-  G.paused = ui.blocking();
+  G.paused = ui.blocking(); if (G.paused) for (const h of heroes()) h.moveTo = null;
   if (!G.paused) { if (G.freeze > 0) G.freeze -= dt; else update(dt); }
   G.trauma = Math.max(0, G.trauma - dt * 1.7); { const q = Math.exp(-11 * dt); G.kick.x *= q; G.kick.y *= q; G.punch *= Math.exp(-9 * dt); }
   draw(dt); ui.hud(G, P, mate);
@@ -2259,15 +2322,16 @@ export function boot() {
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ hordeMax, hordeCount, slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill, setRune, skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
-  const mouseUsed = () => { document.body.classList.remove('pad'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
+  initUI({ hint, learn, hordeMax, hordeCount, slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill, setRune, skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  const mouseUsed = () => { document.body.classList.remove('pad', 'keys'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.own(null); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {
-    if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
-    keys[e.code] = true; unlockAudio();
-    if (G.mode !== 'play') return;
+    const menu = G.mode !== 'play' || ui.blocking();
+    if (e.repeat && !(menu && /^(Arrow|Key[WASD]$|Tab)/.test(e.code))) { if (e.code === 'Space') e.preventDefault(); return; }
+    if (!menu) keys[e.code] = true; unlockAudio();
+    if (G.mode !== 'play') return ui.key(e);
     if (e.code === 'Escape') return ui.escape();
-    if (ui.blocking()) { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); ui.advance(); } return; }
+    if (menu) return ui.key(e);
     const h = kbHero(); if (h.aim !== 'kb') h.aim = 'kb';
     as(h, () => {
     if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 4) cast(n - 1); }
@@ -2285,17 +2349,19 @@ export function boot() {
   const joyEl = document.getElementById('joy'), knob = document.getElementById('joyKnob');
   cvs.addEventListener('pointerdown', (e) => {
     unlockAudio();
+    press = { t: performance.now(), x: e.clientX, y: e.clientY, id: e.pointerId, far: 0 };
     if (e.pointerType === 'touch') {
-      setTouch(true);
+      setTouch(true); if (lead && joy.on) press = null;
       if (!joy.on) { joy.on = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0; joyEl.style.left = e.clientX + 'px'; joyEl.style.top = e.clientY + 'px'; joyEl.classList.add('on'); knob.style.transform = 'translate(-50%,-50%)'; }
       return;
     }
     setTouch(false); mouseUsed();
     mouse.x = e.clientX; mouse.y = e.clientY;
+    if (e.button) press = null; else if (kbHero()) kbHero().moveTo = null;
     if (e.button === 2) mouse.r = true;
     else if (e.button === 0) {
       const h = kbHero(), n = h && h.near;
-      if (n && !fighting(h)) { const [wx, wy] = toWorld(mouse.x, mouse.y); if (Math.hypot(wx - n.x, wy - n.y) < 1.3) return as(h, interact); }
+      if (n && !fighting(h)) { const [wx, wy] = toWorld(mouse.x, mouse.y); if (Math.hypot(wx - n.x, wy - n.y) < 1.3) { press = null; return as(h, interact); } }
       mouse.l = true;
     }
   });
@@ -2308,6 +2374,7 @@ export function boot() {
     mouse.x = e.clientX; mouse.y = e.clientY;
   });
   const up = (e) => {
+    const q = press; if (q && q.id === e.pointerId) { press = null; if (e.type === 'pointerup' && performance.now() - q.t < 300 && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 12) as(kbHero(), () => order(q.x, q.y)); }
     if (e.pointerType === 'touch') { if (e.pointerId === joy.id) { joy.on = false; joy.x = joy.y = 0; joyEl.classList.remove('on'); } return; }
     if (e.button === 2) mouse.r = false; else mouse.l = false;
   };
