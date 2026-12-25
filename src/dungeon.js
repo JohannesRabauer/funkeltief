@@ -64,6 +64,7 @@ export function generate(floor, seed) {
     if (a !== b && !a.arena && !b.arena) link(a, b);
   }
 
+  const small = [], big = [];
   const style = wild || boss ? '' : ['', 'cave', 'mine', 'library', 'hall'][actOfFloor(floor)];
   if (style === 'cave') for (let pass = 0; pass < 2; pass++) { // the grotto has no straight walls
     const more = [];
@@ -96,6 +97,10 @@ export function generate(floor, seed) {
       let ok = true; for (let dy = -2; dy <= 2 && ok; dy++) for (let dx = -2; dx <= 2; dx++) if (tiles[(y + dy) * W + x + dx] !== 1) { ok = false; break; }
       if (ok) tiles[y * W + x] = 0;
     }
+    // Whatever stands alone in the open is either small, and then you walk right over it, or it is big enough to see that you cannot.
+    const outer = new Uint8Array(W * H), group = (from, seen) => { const q = [from]; seen[from] = 1; for (let k = 0; k < q.length; k++) { const cx = q[k] % W, cy = (q[k] / W) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = cx + dx, y = cy + dy, n = y * W + x; if (x >= 0 && y >= 0 && x < W && y < H && !tiles[n] && !seen[n]) { seen[n] = 1; q.push(n); } } } return q; };
+    group(0, outer);
+    for (let i = 0; i < tiles.length; i++) { if (tiles[i] || outer[i]) continue; const g = group(i, outer); if (g.length > 3) continue; const h = (((i % W) * 73856093) ^ (((i / W) | 0) * 19349663)) >>> 0; if (h % 10 < 6) for (const k of g) { tiles[k] = 1; small.push(k); } else big.push(...g); }
   }
   // distances for picking start and exit
   const bfs = (sx, sy) => {
@@ -181,6 +186,7 @@ export function generate(floor, seed) {
     w: W, h: H, tiles, rooms, floor, boss: null, exit: null, up, spawns, props,
     start: { x: Math.floor(startRoom.cx) + 0.5, y: Math.floor(startRoom.cy) + 0.5 },
   };
+  if (wild) { const taken = new Set(props.map((p) => Math.floor(p.y) * W + Math.floor(p.x))); if (up) taken.add(Math.floor(up.y) * W + Math.floor(up.x)); out.small = new Map(small.filter((i) => !taken.has(i)).map((i) => [i, { k: 0 }])); out.big = new Set(big); }
   if (wild) { out.wild = true; out.nature = WILDS[actOfFloor(floor)].nature; out.sky = WILDS[actOfFloor(floor)].sky; }
   if (boss) out.boss = { x: exitRoom.cx, y: exitRoom.cy, type: act.boss, room: exitRoom };
   else out.exit = { x: Math.floor(exitRoom.cx) + 0.5, y: Math.floor(exitRoom.cy) + 0.5 };

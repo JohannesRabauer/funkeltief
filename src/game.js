@@ -278,7 +278,7 @@ function loadMap(map, pal, at) {
     let e = 0;
     const er = map.wild ? 3 : 1; for (let dy = -er; dy <= er && !e; dy++) for (let dx = -er; dx <= er; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < map.w && yy < map.h && map.tiles[yy * map.w + xx]) { e = 1; break; } }
     const fl = (xx, yy) => xx >= 0 && yy >= 0 && map.tiles[yy * map.w + xx] > 0;
-    G.edge[y * map.w + x] = e ? (fl(x - 1, y) || fl(x, y - 1) || fl(x - 1, y - 1) ? 2 : 1) : 0;
+    G.edge[y * map.w + x] = e ? (map.big && map.big.has(y * map.w + x) ? 3 : fl(x - 1, y) || fl(x, y - 1) || fl(x - 1, y - 1) ? 2 : 1) : 0;
   }
   // wall torches: on tall walls that face a floor tile to the south (left face) or east (right face)
   G.torch = new Int8Array(map.w * map.h);
@@ -387,6 +387,23 @@ export const storyBoss = () => G.floor <= CAMPAIGN_FLOORS && isBossFloor(G.floor
 // ------------------------------------------------------------------ map helpers
 function walk(x, y) { const m = G.map, tx = Math.floor(x), ty = Math.floor(y); return tx >= 0 && ty >= 0 && tx < m.w && ty < m.h && m.tiles[ty * m.w + tx] === 1; }
 function canStand(x, y, r) { return walk(x - r, y - r) && walk(x + r, y - r) && walk(x - r, y + r) && walk(x + r, y + r); }
+/** Small growth ducks under whoever walks over it and gets up again. */
+function tickSprouts(dt) {
+  const m = G.map; if (!m.small) return; for (const q of m.small.values()) if (q.k > 0) q.k = Math.max(0, q.k - dt * 2.2);
+  const press = (o, hero) => { if (o.dead) return; const i = Math.floor(o.y) * m.w + Math.floor(o.x), q = m.small.get(i); if (!q || Math.hypot((i % m.w) + 0.5 - o.x, Math.floor(i / m.w) + 0.5 - o.y) > 0.5) return; if (hero && q.k < 0.2) { sfx('tick'); if (m.nature === 'shroom') burst(o.x, o.y, '#c070e0', 5); else dust(o.x, o.y, 0.3, 3); } q.k = 1; };
+  for (const h of heroes()) press(h, true); for (const e of G.enemies) press(e); for (const n of G.minions) press(n);
+}
+function drawSprout(c, it) {
+  const k = it.q.k * it.q.k * (3 - 2 * it.q.k), stiff = G.map.nature === 'rock' || G.map.nature === 'pillar'; c.save(); c.translate(it.x, it.y + 16);
+  if (stiff) c.scale(0.7, 0.5 - k * 0.08); else { c.transform(1, 0, Math.sin(G.t * 1.3 + it.x) * 0.05 + Math.sin(G.t * 16) * 0.2 * k * (1 - k), 1, 0, 0); c.scale(1 + k * 0.25, 1 - k * 0.65); }
+  c.drawImage(G.tiles.sprout, -33, -S.LOW - 17); c.restore();
+}
+/** A hero who runs straight into a single tree or rock is led around it on the shorter side. */
+function roundTree(h, dx, dy, r) {
+  const m = G.map; if (!m.big || !m.big.size) return; const a = Math.abs(dx) > Math.abs(dy) * 3, b = Math.abs(dy) > Math.abs(dx) * 3; if (!a && !b) return;
+  const l = Math.hypot(dx, dy), tx = Math.floor(h.x + (a ? Math.sign(dx) * (r + 0.1) : 0)), ty = Math.floor(h.y + (b ? Math.sign(dy) * (r + 0.1) : 0));
+  for (const o of [0, -1, 1]) { const x = tx + (b ? o : 0), y = ty + (a ? o : 0); if (!m.big.has(y * m.w + x)) continue; const s = a ? Math.sign(h.y - y - 0.5) || 1 : Math.sign(h.x - x - 0.5) || 1; if (a) { if (canStand(h.x, h.y + s * l, r)) h.y += s * l; } else if (canStand(h.x + s * l, h.y, r)) h.x += s * l; return; }
+}
 function moveEnt(e, dx, dy, r) {
   let moved = false;
   if (dx && canStand(e.x + dx, e.y, r)) { e.x += dx; moved = true; }
@@ -1405,7 +1422,7 @@ function updatePlayer(dt) {
   if (wx || wy) {
     const d = Math.hypot(wx, wy);
     const slowAtk = attack ? 0.55 : 1; if (P === lead) stroll(speed * dt);
-    moveEnt(P, (wx / d) * speed * slowAtk * dt, (wy / d) * speed * slowAtk * dt, P.r);
+    const step = speed * slowAtk * dt; if (!moveEnt(P, (wx / d) * step, (wy / d) * step, P.r)) roundTree(P, (wx / d) * step, (wy / d) * step, P.r);
     P.moving = true; P.dirx = wx / d; P.diry = wy / d; if (!attack) faceTo(P, wx, wy);
     const f = curForm(); P.stepT = (P.stepT || 0) - dt;
     if (f && P.stepT <= 0) { if (f === 'panda') { P.stepT = 0.4; if (G.settings.shake) G.waves.push({ x: P.x, y: P.y, t: 0, pow: 0.2, r: 2, sp: 10 }); shake(0.07); rumble(0.12); dust(P.x, P.y, 0.5, 4); sfx('thud'); } else { P.stepT = 0.08; image(P, 'fox', 0.18); if (rnd() < 0.4) fxp({ k: 'dust', x: P.x, y: P.y, vx: -P.dirx, vy: -P.diry, size: 7, dur: 0.4, color: dustCol() }); } }
@@ -1867,7 +1884,7 @@ function update(dt) {
   G.t += dt; P.time = (P.time || 0) + dt;
   for (const s of G.sched) { s.t -= dt; if (s.t <= 0) { s.done = 1; as(mate && s.own === mate ? mate : lead, s.fn); } }
   if (G.sched.some((s) => s.done)) G.sched = G.sched.filter((s) => !s.done);
-  G.streakT -= dt; if (G.map.yard) tickYard(dt); fate.tick(dt); if (G.ink > 0) G.ink -= dt;
+  G.streakT -= dt; if (G.map.yard) tickYard(dt); fate.tick(dt); tickSprouts(dt); if (G.ink > 0) G.ink -= dt;
   for (const h of heroes()) as(h, () => { const ox = h.x, oy = h.y; updatePlayer(dt); if (mate) leash(h, ox, oy, dt); });
   G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.2; reveal(); }
   // cold blood: for everybody else the world runs slower
@@ -1954,7 +1971,8 @@ function draw(dt) {
     if (Math.abs(sx - G.cam.x) > hw || Math.abs(sy - G.cam.y) > hh) continue;
     const up = G.waves.length ? lift(G.waves, x + 0.5, y + 0.5) : 0;
     if (m.tiles[i]) { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1 - up); if (up > 1) slab(c, sx, sy, up, slabCol); if (m.road && m.road.has(i)) S.drawRoad(c, sx, sy, h, P.town); }
-    else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy - up * 0.6, low: G.edge[i] === 2, torch: G.torch[i] });
+    else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy - up * 0.6, low: G.edge[i] === 2, big: G.edge[i] === 3, tx: x, ty: y, torch: G.torch[i] });
+    if (m.small && m.small.has(i)) list.push({ d: x + y + 1, k: 11, x: sx, y: sy - up, q: m.small.get(i) });
   }
   for (const q of G.marks) drawMark(c, q);
   fate.drawFloor(c, x0, x1, y0, y1);
@@ -1984,7 +2002,9 @@ function draw(dt) {
   for (const h of heroes()) list.push({ d: h.x + h.y, k: 6, o: h });
   list.sort((a, b) => a.d - b.d);
   for (const it of list) {
+    if (it.k === 11) { drawSprout(c, it); continue; }
     if (it.k === 0) {
+      if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); c.globalAlpha = hid ? 0.5 : 1; c.drawImage(G.tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; continue; }
       if (it.low) c.drawImage(G.tiles.low, it.x - 33, it.y - S.LOW - 1);
       else { c.drawImage(G.tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x); c.restore(); } }
       continue;

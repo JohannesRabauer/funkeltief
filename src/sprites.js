@@ -144,10 +144,7 @@ export function makeTiles(pal, nature) {
       floor.push(k);
     }
     // open country: instead of walls, things that grow or lie there
-    const nat = (h) => {
-      const k = cv(66, 34 + h), c = k.getContext('2d'), s = h > 20 ? 1 : 0.5;
-      P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], shade(g1, 0.8), shade(g1, 0.8), 1);
-      c.translate(33, h + 17);
+    const plant = (c, s) => {
       E(c, 0, 1, 15 * s, 7 * s, 'rgba(0,0,0,0.3)', null);
       if (nature === 'tree') {
         if (s < 1) { E(c, -4, -6, 9, 6, '#27402c', INK, 1.5); E(c, 5, -8, 8, 6, '#2f4a33', INK, 1.5); }
@@ -165,9 +162,11 @@ export function makeTiles(pal, nature) {
         RR(c, -2, -8 * s, 4, 8 * s, 1, '#2c221c');
         for (let i = 0; i < 3; i++) { const y = (-8 - i * 12) * s, w = (15 - i * 3.5) * s; P(c, [-w, y, 0, y - 18 * s, w, y], '#2f5248'); P(c, [-w * 0.55, y - 7 * s, 0, y - 18 * s, w * 0.55, y - 7 * s, 0, y - 10 * s], '#e8f0f4', null); }
       }
-      return k;
     };
-    return { floor, wall: nat(WH), low: nat(LOW) };
+    // at: [x, y, size] of everything that stands on the tile, from back to front; one small thing gets no ground of its own, because you can walk over it
+    const nat = (h, at, bare) => { const k = cv(66, 34 + h), c = k.getContext('2d'); if (!bare) P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], shade(g1, 0.8), shade(g1, 0.8), 1); c.translate(33, h + 17); for (const [x, y, s] of at) { c.save(); c.translate(x, y); plant(c, s); c.restore(); } return k; };
+    const skirt = [[-17, 1, 0.34], [17, 1, 0.32]], front = [[-8, 8, 0.36], [9, 9, 0.3]];
+    return { floor, wall: nat(WH, [[0, 0, 1]]), big: nat(WH, [...skirt, [0, 0, 1], ...front]), low: nat(LOW, [[1, -6, 0.42], [-16, 0, 0.44], [16, 0, 0.4], [-7, 6, 0.46], [9, 7, 0.38]]), sprout: nat(LOW, [[0, 0, 0.5]], true) };
   }
   return { floor, wall: block(WH), low: block(LOW) };
 }

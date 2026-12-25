@@ -121,6 +121,7 @@ for (let floor = 1; floor <= 46; floor++) {
     ok(map.up && r(map.up.x, map.up.y) && calm(map.up, 1.8), 'a quiet way back up, ' + at); { const d = Math.hypot(map.up.x - map.start.x, map.up.y - map.start.y); ok(d > 1.75 && d < 4.5, 'the way up is near the start, not on it, ' + at); }
     for (const p of map.props) ok(r(p.x, p.y), p.kind + ' reachable, ' + at);
     ok(map.props.filter((p) => p.kind === 'page').length === 1, 'one dream page spot, ' + at);
+    if (map.wild) { for (const i of map.small.keys()) ok(map.tiles[i] === 1, 'small growth can be walked over, ' + at); for (const i of map.big) ok(!map.tiles[i] && !map.small.has(i), 'a big tree blocks, ' + at); for (const p of map.props) ok(!map.small.has(Math.floor(p.y) * map.w + Math.floor(p.x)), 'nothing stands in the growth, ' + at); }
     for (let x = 0; x < map.w; x++) ok(!map.tiles[x] && !map.tiles[(map.h - 1) * map.w + x], 'closed border, ' + at);
     for (let y = 0; y < map.h; y++) ok(!map.tiles[y * map.w] && !map.tiles[y * map.w + map.w - 1], 'closed border, ' + at);
   }
