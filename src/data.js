@@ -362,6 +362,6 @@ export function temper(item, lv) {
   item.ilvl = lv; return item;
 }
 export const temperPrice = (item, lv) => Math.round(itemPrice(item) * 0.6 + 40 * (lv - item.ilvl) + 12 * lv);
-export const orderPrice = (lv) => 300 + 90 * lv;
+export const orderPrice = (lv) => Math.round((500 + 30 * lv + 9 * lv * lv) / 50) * 50;
 export const potionPrice = (maxFloor) => 12 + 4 * Math.max(1, maxFloor);
 export const bagPrice = (level) => 50 + 40 * level;

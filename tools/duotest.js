@@ -43,3 +43,13 @@ window.duoTest = async ({ cls = 'rogue', floors = [1], solo = false, limit = 420
   }
   return (out.done = true, out);
 };
+/** Two heroes of the right level with fitting gear against guardians, with or without their special moves: await duoBoss({ list: [[18, 18], [31, 36]], moves: false }); list holds [level, floor]. */
+window.duoBoss = async ({ list, moves = true, cls = 'monk', limit = 300 }) => {
+  const D = await import('/src/data.js'), res = (window.R = []), iv = setInterval(() => { const b = G.boss; if (b && !moves) { b.mvN = 9; b.mvCd = 1e9; } }, 5);
+  for (const [lv, f] of list) {
+    if (!FT.mate) FT.join(cls, 1);
+    for (const h of FT.heroes()) { h.level = lv; h.xp = 0; h.cocoa = 0; h.potions = 5; h.inv = []; for (const s of D.SLOTS) h.equip[s] = D.rollItem(Math.random, f - 2, h.cls, { slot: s, minRar: 1 }); FT.as(h, () => FT.recalc()); }
+    const r = await window.duoTest({ cls, floors: [f], limit }); res.push([r.floors[0], 'down ' + r.down, 'wiped ' + r.wiped, ...r.errors].join(' | '));
+  }
+  clearInterval(iv); return res;
+};

@@ -67,15 +67,16 @@ function botTick() {
   for (const e of G.enemies) { if (e.dead || e.def.prop) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < nd) { nd = d; near = e; } }
   if (near && near.awake && nd < (ST.rush ? 2.2 : 6)) goal = { e: near };
   if (goal && goal.o && G.near === goal.o) { document.getElementById('prompt').dispatchEvent(new PointerEvent('pointerdown')); if (goal.o.kind !== 'pond' || !(P.q.fish < 4)) goal = null; return; }
-  const stale = !goal || goal.floor !== G.floor || (goal.e ? !alive(goal.e) : goal.p ? !(G.pickups.includes(goal.p) && !goal.p.warned) : goal.o ? (goal.o.open || goal.o.used || goal.o.wave || !G.props.includes(goal.o)) : true) || G.t - goal.t > 40;
+  const stale = !goal || goal.floor !== G.floor || (goal.e ? !alive(goal.e) : goal.p ? !(G.pickups.includes(goal.p) && !goal.p.warned) : goal.o ? (goal.o.open || goal.o.lit || goal.o.used || goal.o.wave || !G.props.includes(goal.o)) : true) || G.t - goal.t > 40;
   if (stale) {
     const p = G.pickups.find((p) => p.kind !== 'heart' && p.kind !== 'potion' && !p.warned && (!p.own || p.own === P)); // with two players, only what is meant for this one
     const want = (p) => ST.quests && ((p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave) || p.kind === 'relic' || (p.kind === 'herb' && P.q.herbs < 6) || (p.kind === 'pond' && P.q.fish < 4));
-    const o = G.props.find(want) || G.props.find((p) => (p.kind === 'chest' && !p.open) || p.kind === 'page' || p.kind === 'light' || (p.kind === 'shrine' && !p.used));
+    const o = G.props.find(want) || G.props.find((p) => (p.kind === 'chest' && !p.open) || (p.kind === 'lamp' && !p.lit) || p.kind === 'page' || p.kind === 'light' || (p.kind === 'shrine' && !p.used));
     if (ST.rush) goal = near && near.awake && nd < 2.6 ? { e: near } : G.boss && !G.boss.dead ? { e: G.boss } : (() => { const l = G.props.find((q) => q.kind === 'light'); return l ? { o: l } : null; })();
     else goal = near && (near.awake || nd < 5) ? { e: near } : p ? { p } : o ? { o } : near ? { e: near } : null;
     if (goal) { goal.floor = G.floor; goal.t = G.t; }
   } else if (goal.floor == null) { goal.floor = G.floor; goal.t = G.t; }
+  if (G.event && G.event.kind === 'chase' && !(near && nd < 1.6)) goal = null; // run for it
   let tx, ty, fight = false, best = goal && goal.e, bd = best ? Math.hypot(best.x - P.x, best.y - P.y) : 1e9;
   if (goal) { const g = goal.e || goal.p || goal.o; tx = g.x; ty = g.y; fight = !!goal.e; }
   else { const s = G.props.find((p) => p.kind === 'stairs') || G.props.find((p) => p.kind === 'portal'); if (!s) return; tx = s.x; ty = s.y; if (G.near === s) { document.getElementById('prompt').dispatchEvent(new PointerEvent('pointerdown')); return; } }
@@ -106,7 +107,7 @@ window.botStyle = async (cls, style, comp = false, untilAct = 5) => {
   ST = window.STYLES[style]; FT.mini.auto = (k) => (k === 'fish' ? Math.random() < 0.8 : true);
   document.getElementById('modalClose').click(); if (!document.querySelector('[data-t=new]')) { document.getElementById('bMenu').click(); document.querySelector('[data-act=title]').click(); }
   document.querySelector('[data-t=new]').click(); const slot = document.querySelector('[data-t^="slot:"]'); if (slot) (document.querySelector('[data-t="slot:2"]') || slot).click();
-  document.querySelector('[data-t="pick:' + cls + '"]').click(); document.querySelector('[data-t=start]').click(); document.getElementById('storySkip').click();
+  document.querySelector('[data-t="pick:' + cls + '"]').click(); document.querySelector('[data-t=start]').click(); document.getElementById('storySkip').click(); if (window.botDiff != null) FT.setDiff(window.botDiff);
   const l0 = log.length, t0 = FT.G.t, acts = [], qs = {}; let at = t0, a = 0, fl = 0, fs = t0, stuck = '', combat = 0, ticks = 0;
   const town = () => {
     const P = FT.P;
@@ -141,10 +142,10 @@ window.botReport = (cls, maxMinutes = 60) => {
 };
 /** How hard the first act is: the usual summary, the lowest health on every floor in percent, and how many potions were left on arriving there. */
 window.botHard = async (cls, style = 'careful', acts = 1) => { const n = log.length, s = await window.botStyle(cls, style, false, acts), l = log.slice(n).join('\n'); return s + ' | lowest ' + [...l.matchAll(/before: (\d+)/g)].map((m) => m[1]).join(',') + ' | potions ' + [...l.matchAll(/potions (\d+)/g)].map((m) => m[1]).join(''); };
-/** Several campaigns in a row: await camps([['sorc', 'careful', 'mix'], ['rogue', 'clumsy', 'random', 1]]) – class, style, what to carry (see botLoad), acts. Also collects loot and creatures that ended up in a wall. */
+/** Several campaigns in a row: await camps([['sorc', 'careful', 'mix'], ['rogue', 'clumsy', 'random', 1]]) – class, style, what to carry (see botLoad), acts, difficulty (0 to 2). Also collects loot and creatures that ended up in a wall. */
 window.camps = async (list) => {
   const out = (window.out = []); window.errs = window.errs || []; window.walled = 0;
   const w = setInterval(() => { const G = FT.G; if (G.floor) for (const q of [...G.pickups.map((p) => ({ x: p.tx ?? p.x, y: p.ty ?? p.y })), ...G.enemies.filter((e) => !e.dead)]) if (!FT.walk(q.x, q.y)) window.walled++; }, 200);
-  for (const [c, st, load, acts] of list) { window.botLoad = load; try { const r = await window.botHard(c, st, acts || 5); out.push(r.replace(/ \| lowest .*/, '').replace(/kills.*?fighting/, '') + ' | ' + FT.P.load.map((i) => i + (FT.P.runes[i] || 0)).join(' ')); } catch (e) { out.push(c + ' ' + e.stack.slice(0, 300)); } }
+  for (const [c, st, load, acts, diff] of list) { window.botLoad = load; window.botDiff = diff; try { const r = await window.botHard(c, st, acts || 5); out.push(r.replace(/ \| lowest .*/, '').replace(/kills.*?fighting/, '') + ' | ' + FT.P.load.map((i) => i + (FT.P.runes[i] || 0)).join(' ')); } catch (e) { out.push(c + ' ' + e.stack.slice(0, 300)); } }
   clearInterval(w); return out;
 };

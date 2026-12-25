@@ -2,7 +2,7 @@
 import { pretendBrowser } from './browser.mjs';
 const web = pretendBrowser(), KEY = 'funkeltief-save-v1';
 const { boot, newGame, continueGame, setSetting, setVol } = await import('../src/game.js');
-const { CLASS_ORDER, CLASSES, MODES, CAMPAIGN_FLOORS, setLang } = { ...(await import('../src/data.js')), ...(await import('../src/i18n.js')) };
+const { CLASS_ORDER, MODES, setLang } = { ...(await import('../src/data.js')), ...(await import('../src/i18n.js')) };
 let checks = 0, bad = 0;
 const ok = (c, msg) => { checks++; if (!c) { bad++; if (bad < 40) console.error('✗ ' + msg); } };
 const attempt = (what, fn) => { try { return fn(); } catch (e) { ok(false, `${what}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); } };
@@ -56,7 +56,7 @@ attempt('chase', () => { const P = hero('rogue', 20, 1); enter(6); ok(G.event &&
 attempt('thief', () => { const P = hero('rogue', 20, 1); enter(3); G.enemies = []; const e = FT.mkEnemy('thief', P.x + 1, P.y); G.enemies.push(e); const n = () => G.pickups.length; FT.hitEnemy(e, e.maxHp * 0.5, {}); ok(n() >= 4, 'the thief loses gold'); const was = n(); FT.hitEnemy(e, 1e9, {}); run(0.2); ok(e.dead && n() + 0 >= was || P.gold > 0, 'and drops the rest'); });
 attempt('difficulty', () => { const hp = MODES.map((m, i) => { hero('knight', 10, i); G.floor = 10; return FT.mkEnemy('hopshroom', 5, 5).hp; }); ok(hp[0] < hp[1] && hp[1] < hp[2], 'enemies get stronger: ' + hp); hero('knight', 10, 1); enter(10); const e = G.enemies.find((q) => !q.def.prop), h = e.maxHp; FT.setDiff(2); ok(e.maxHp > h, 'changes at once'); FT.setDiff(1); ok(Math.abs(e.maxHp - h) <= 1, 'and back'); });
 attempt('yard', () => { const P = hero('monk', 10, 1), g = P.gold; FT.enterYard(); quiet(); const e = G.enemies.find((q) => q.def.yard); for (let i = 0; i < 10; i++) { FT.hitEnemy(e, 50, {}); run(0.3); } ok(G.yard.dps > 50, 'the yard counts damage'); ok(P.gold === g, 'and pays nothing'); });
-attempt('windows', () => { hero('druid' in CLASSES ? 'druid' : CLASS_ORDER[4], 30, 1); for (const l of ['de', 'en']) { setLang(l); for (const w of ['menu', 'bag', 'skills', 'book']) { FT.ui.open(w); FT.ui.close(); } } });
+attempt('windows', () => { hero(CLASS_ORDER[4], 30, 1); for (const l of ['de', 'en']) { setLang(l); for (const w of ['menu', 'bag', 'skills', 'book']) { FT.ui.open(w); FT.ui.close(); } } });
 ok(!web.odd.length, 'broken texts on screen: ' + [...new Set(web.odd)].slice(0, 5).join(' // '));
 
 if (bad) { console.error(`${bad} of ${checks} checks failed`); process.exit(1); }

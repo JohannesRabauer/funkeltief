@@ -598,10 +598,13 @@ function applyEl(e, el, pow) {
 /** The more people come along, the more the Dark puts up against them. */
 /** The difficulty of the running game. */
 export const mode = () => MODES[lead?.diff ?? 1] || MODES[1];
+/** What the difficulty does to health ('hp') or damage ('dmg') on floor f. The hardest level only bares its teeth after a few floors, when the hero has something to answer with. */
+const modeOf = (m, k, f) => (m[k] > 1 ? 1 + (m[k] - 1) * Math.min(1, 0.2 + f / 12) : m[k]);
+const tough = (k, f) => modeOf(mode(), k, f);
 /** Can be changed at any time; whoever is still standing changes along with it. */
 export function setDiff(n) {
   const was = mode(); lead.diff = n; const now = mode(); kept.clear();
-  if (!G.map?.yard) for (const e of G.enemies) if (!e.dead && !e.def.prop) { const k = now.hp / was.hp; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e.dmg *= now.dmg / was.dmg; }
+  if (!G.map?.yard) for (const e of G.enemies) if (!e.dead && !e.def.prop) { const f = G.floor, k = modeOf(now, 'hp', f) / modeOf(was, 'hp', f); e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e.dmg *= modeOf(now, 'dmg', f) / modeOf(was, 'dmg', f); }
   sfx('ui'); save();
 }
 const crowd = (boss) => 1 + (boss ? 0.06 : 0.12) * (P && P.comp ? P.comp.length : 0) + (mate ? (boss ? HARD.duoBoss : HARD.duoHp) : 0);
@@ -617,15 +620,15 @@ function mkEnemy(type, x, y, elite, champ) {
 }
 function mkEnemy0(type, x, y, elite, champ) {
   const d = ENEMIES[type], f = Math.max(1, G.floor);
-  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd() * (d.yard ? 1 : mode().hp)) * (champ ? 10 : elite ? 3.5 : 1)), duo = mate ? HARD.duoDmg : 1;
-  return { many: crowd(), duo, type, def: d, champ: !!champ, x, y, hx0: x, hy0: y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * duo * mode().dmg * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
+  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd() * (d.yard ? 1 : tough('hp', f))) * (champ ? 10 : elite ? 3.5 : 1)), duo = mate ? HARD.duoDmg : 1;
+  return { many: crowd(), duo, type, def: d, champ: !!champ, x, y, hx0: x, hy0: y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * duo * tough('dmg', f) * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 // measured with nine bot campaigns: the first four guardians were too tame, the last one a wall
 const BOSS_DMG = [1.3, 1.35, 1.35, 1.25, 0.86];
 function mkBoss(type, x, y) {
   const d = BOSSES[type], f = G.floor, a = actOfFloor(f), main = f <= CAMPAIGN_FLOORS;
-  const hp = Math.round(d.hp * 6.4 * HARD.bossHp * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(true) * mode().hp), duo = mate ? HARD.duoDmg : 1;
-  return { many: crowd(true), duo, type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * HARD.bossDmg * duo * mode().dmg * dmgScale(f) * (main ? BOSS_DMG[a] : 1), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
+  const hp = Math.round(d.hp * 6.4 * HARD.bossHp * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(true) * tough('hp', f)), duo = mate ? HARD.duoDmg : 1;
+  return { many: crowd(true), duo, type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * HARD.bossDmg * duo * tough('dmg', f) * dmgScale(f) * (main ? BOSS_DMG[a] : 1), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
 }
 function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face = s > 0 ? 1 : -1; }
 /** Straight ahead, for backing off. Everything that wants to arrive somewhere uses nav(). */
