@@ -1,4 +1,4 @@
-// Funkeltief – what a hero can learn: eight skills to choose four from, a rune for each of them (skills.js), and three
+// Glimmerdeep – what a hero can learn: eight skills to choose four from, a rune for each of them (skills.js), and three
 // passives of five ranks each. Ranks belong to the four slots, not to the skills, so trying something else costs nothing.
 import { CLASSES } from './data.js';
 import { EXTRA, RUNES, runeLevel } from './skills.js';

@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🏮 Funkeltief · Glimmerdeep
+# 🏮 Glimmerdeep
 
 **Unter der Laterne wartet das Dunkel. / Beneath the lantern, the Dark is waiting.**
 
@@ -28,11 +28,11 @@ PC, Tablet, Handy / phone · 🇩🇪 🇬🇧 · keine Werbung, keine Käufe / 
 
 ## Deutsch
 
-Funkeltief ist ein düsteres Action-Rollenspiel in schräger 2,5D-Ansicht. Es läuft ohne Installation im Browser und ist für Kinder ab etwa 10, für Jugendliche und für Erwachsene gedacht. Vom Ton her liegt es zwischen Torchlight und Diablo, mit trockenem Humor und ohne Splatter.
+Glimmerdeep ist ein düsteres Action-Rollenspiel in schräger 2,5D-Ansicht. Es läuft ohne Installation im Browser und ist für Kinder ab etwa 10, für Jugendliche und für Erwachsene gedacht. Vom Ton her liegt es zwischen Torchlight und Diablo, mit trockenem Humor und ohne Splatter.
 
 ### Worum geht es?
 
-Unter dem Dorf Laternenau liegt das Funkeltief, und dort unten schläft etwas. Fünf Flammen in der Großen Laterne halten es im Schlaf. Vor einem Monat kam nachts etwas aus dem Brunnen und nahm die Flammen mit. Seitdem verdirbt das Korn, aus den Kellern kriecht Ungeziefer, und immer wieder verschwindet jemand. Du gehörst zur Laternenwacht und steigst hinab, um die Flammen zurückzuholen.
+Unter dem Dorf Laternenau liegt das Glimmerdeep, und dort unten schläft etwas. Fünf Flammen in der Großen Laterne halten es im Schlaf. Vor einem Monat kam nachts etwas aus dem Brunnen und nahm die Flammen mit. Seitdem verdirbt das Korn, aus den Kellern kriecht Ungeziefer, und immer wieder verschwindet jemand. Du gehörst zur Laternenwacht und steigst hinab, um die Flammen zurückzuholen.
 
 Sie haben sich in die hineingebrannt, die sie gefunden haben. Einige davon kennt das Dorf gut: den Gärtner, den Steiger, den Archivar. Die ganze Geschichte steht in [docs/LORE.md](docs/LORE.md) (Achtung, sie verrät alles) und im Spiel in der Chronik.
 

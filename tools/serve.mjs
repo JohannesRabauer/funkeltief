@@ -21,4 +21,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end('not found');
   }
-}).listen(port, '127.0.0.1', () => console.log(`Funkeltief: http://127.0.0.1:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Glimmerdeep: http://127.0.0.1:${port}`));

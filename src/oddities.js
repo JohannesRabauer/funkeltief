@@ -1,4 +1,4 @@
-// Funkeltief – how the stranger skills look: coffins, anvils, drawbridges, frogs with a diploma, teeth without an owner.
+// Glimmerdeep – how the stranger skills look: coffins, anvils, drawbridges, frogs with a diploma, teeth without an owner.
 import * as S from './sprites.js';
 const { ell: E, poly: P, glow, INK, iso, shade } = S, TAU = Math.PI * 2;
 const RX = 45, RY = 22.5; // one step on the floor, in pixels

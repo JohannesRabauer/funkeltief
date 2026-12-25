@@ -1,4 +1,4 @@
-// Funkeltief – interface strings. Every entry is [German, English].
+// Glimmerdeep – interface strings. Every entry is [German, English].
 let lang = 'de';
 export const setLang = (l) => { lang = l === 'en' ? 'en' : 'de'; };
 export const getLang = () => lang;
@@ -6,7 +6,7 @@ export const getLang = () => lang;
 export const L = (o) => (o ? o[lang] ?? o.de : '');
 
 export const UI = {
-  title: ['Funkeltief', 'Glimmerdeep'],
+  title: ['Glimmerdeep', 'Glimmerdeep'],
   tagline: ['Unter der Laterne wartet das Dunkel', 'Beneath the lantern, the Dark is waiting'],
   continue: ['Weiterspielen', 'Continue'],
   newgame: ['Neues Spiel', 'New Game'],
@@ -25,7 +25,7 @@ export const UI = {
   yes: ['Ja', 'Yes'],
   no: ['Noch nicht', 'Not yet'],
   town: ['Laternenau', 'Lanternbrook'],
-  town_sub: ['Das Dorf über dem Funkeltief', 'The village above the Glimmerdeep'],
+  town_sub: ['Das Dorf über dem Glimmerdeep', 'The village above the Glimmerdeep'],
   depths: ['Der Abgrund', 'The Abyss'],
   floor: ['Ebene {n}', 'Floor {n}'],
   act: ['Akt {n}', 'Act {n}'],

@@ -1,4 +1,4 @@
-// Funkeltief – game data: acts, classes, skills, enemies, bosses, items.
+// Glimmerdeep – game data: acts, classes, skills, enemies, bosses, items.
 // Pure data and formulas, no DOM access, so Node can test it.
 
 export const INK = '#1c2444';

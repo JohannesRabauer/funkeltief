@@ -1,4 +1,4 @@
-// Funkeltief – side content: followers, missing people, side quests. Pure data, testable in Node.
+// Glimmerdeep – side content: followers, missing people, side quests. Pure data, testable in Node.
 const t = (de, en) => ({ de, en });
 
 // ------------------------------------------------------------------ followers

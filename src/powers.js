@@ -1,4 +1,4 @@
-// Funkeltief – what the stranger skills do. game.js hands in its tools (K) and calls these by the skill's `type`.
+// Glimmerdeep – what the stranger skills do. game.js hands in its tools (K) and calls these by the skill's `type`.
 // c = { s: the skill with its rune, i: slot, aim, m: strength of the slot, k: damage per 1.0 of mult, dmg: k * mult }.
 // Bosses and champions can't be charmed, thrown or swallowed; every skill hurts them instead, so none is useless against them.
 import { INSULTS, JOKES } from './skills.js';

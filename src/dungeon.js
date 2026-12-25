@@ -1,4 +1,4 @@
-// Funkeltief – procedural dungeon generation (pure, testable in Node).
+// Glimmerdeep – procedural dungeon generation (pure, testable in Node).
 import { HOMES } from './quests.js';
 import { ACTS, WAYS, WILDS, isWild, actOfFloor, isBossFloor, CAMPAIGN_FLOORS, FLOORS_PER_ACT, tierOf } from './data.js';
 

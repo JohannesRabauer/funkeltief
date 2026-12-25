@@ -1,4 +1,4 @@
-// Funkeltief – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
+// Glimmerdeep – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
 import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';

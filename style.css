@@ -229,7 +229,7 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; back
   background: radial-gradient(ellipse at 50% 108%, rgba(200, 90, 20, 0.35) 0, transparent 55%), radial-gradient(circle at 50% 34%, #2c1a22 0, #140e18 45%, #060408 100%); color: var(--text); text-align: center; }
 .screen::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.75) 100%); }
 .screen > * { position: relative; }
-.logo h1 { margin: 0; font-size: clamp(42px, 11vw, 96px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+.logo h1 { margin: 0; font-size: clamp(28px, 9.6vw, 96px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
   background: linear-gradient(#fff0c0 10%, #f0b040 45%, #9a4a10 90%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 28px rgba(240, 140, 40, 0.55)); animation: ember 4s infinite; }
 @keyframes ember { 0%, 100% { filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 28px rgba(240, 140, 40, 0.55)); } 47% { filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 40px rgba(240, 140, 40, 0.8)); } 52% { filter: drop-shadow(0 4px 0 #1a0c06) drop-shadow(0 0 16px rgba(240, 140, 40, 0.35)); } }
 .logo p { margin: 6px 0 0; font-size: clamp(13px, 3vw, 18px); font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: #c9b9a0; }

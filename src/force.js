@@ -1,4 +1,4 @@
-// Funkeltief – how the world looks when something heavy happens to it: rippling ground, cracks, scorch marks,
+// Glimmerdeep – how the world looks when something heavy happens to it: rippling ground, cracks, scorch marks,
 // stone and ice breaking out of the floor, dust, wind and after-images. Only drawing and arithmetic; the game decides when.
 import * as S from './sprites.js';
 

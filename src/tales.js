@@ -1,10 +1,10 @@
-// Funkeltief – the small stories: cutscenes, village tales, campfire talk, things the village builds. Pure data, testable in Node.
+// Glimmerdeep – the small stories: cutscenes, village tales, campfire talk, things the village builds. Pure data, testable in Node.
 const l = (who, de, en) => ({ who, de, en });
 const p = (scene, de, en, o = {}) => ({ scene, de, en, ...o });
 
 // ------------------------------------------------------------------ cutscenes (scene names are painted in scenes.js)
 export const INTRO = [
-  p('village', 'Unter dem Dorf Laternenau liegt das Funkeltief. Dort unten schläft etwas, sagen die Alten. Was es ist, sagen sie nicht.', 'The village of Lanternbrook sits on top of the Glimmerdeep. The old folk say there’s something asleep down there. Nobody asks what.'),
+  p('village', 'Unter dem Dorf Laternenau liegt das Glimmerdeep. Dort unten schläft etwas, sagen die Alten. Was es ist, sagen sie nicht.', 'The village of Lanternbrook sits on top of the Glimmerdeep. The old folk say there’s something asleep down there. Nobody asks what.'),
   p('lantern', 'Mitten im Dorf steht die Große Laterne. Darin brennen fünf Flammen, seit es das Dorf gibt. Solange sie brennen, wacht das Dunkel nicht auf.', 'The Great Lantern stands in the middle of the village. Its five flames are as old as the village itself. As long as they burn, the Dark stays asleep.'),
   p('theft', 'Vor einem Monat kam nachts etwas aus dem Brunnen. Am Morgen stand die Laterne offen, und die Flammen waren fort. Nur ein Rest Glut lag noch darin.', 'One night a month ago, something came out of the well. In the morning the lantern stood open and empty, apart from one last ember.'),
   p('dark', 'Seitdem steigt das Dunkel herauf. Erst verdarb das Korn, dann kamen die Ratten, und inzwischen verschwinden Leute. Auf den Feldern wachsen nur noch Rüben. Denen ist alles egal.', 'The Dark has been rising ever since. First the grain spoiled. Then came the rats. Then people started to go missing. The turnips are fine. The turnips are always fine.'),

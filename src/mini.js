@@ -1,4 +1,4 @@
-// Funkeltief – the three mini-games: picking a lock, fishing, and a dice game called Pig.
+// Glimmerdeep – the three mini-games: picking a lock, fishing, and a dice game called Pig.
 // Each one opens over the game, pauses it, and reports back through a callback. One button is enough for all of them.
 import { tr } from './i18n.js';
 import { sfx } from './audio.js';

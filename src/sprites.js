@@ -1,4 +1,4 @@
-// Funkeltief – everything is drawn with canvas shapes, no image files.
+// Glimmerdeep – everything is drawn with canvas shapes, no image files.
 // All sprites are drawn with the origin at the feet.
 import { ACTS } from './data.js';
 

@@ -1,4 +1,4 @@
-# Die Welt von Funkeltief · The World of Glimmerdeep
+# Die Welt von Glimmerdeep · The World of Glimmerdeep
 
 The exact wording used in the game lives in `src/story.js` (main plot), `src/tales.js` (cutscenes, village tales, campfires) and `src/quests.js` (side quests, people). This page is the overview. It contains the whole plot, including the ending.
 
@@ -10,7 +10,7 @@ The exact wording used in the game lives in `src/story.js` (main plot), `src/tal
 
 ### Der Anfang
 
-Als die ersten Siedler ihren Brunnen gruben, stießen sie auf etwas, das besser weitergeschlafen hätte: **das Dunkel**. Zuschütten ließ sich das Loch nicht. Also ließen sie es als Brunnen offen, bauten eine Laterne daneben und entzündeten fünf Flammen. Solange alle fünf in der **Großen Laterne** brennen, schläft das Dunkel. Das Dorf um die Laterne heißt **Laternenau**, die Tiefe darunter wegen des Kristalls im Fels **Funkeltief**.
+Als die ersten Siedler ihren Brunnen gruben, stießen sie auf etwas, das besser weitergeschlafen hätte: **das Dunkel**. Zuschütten ließ sich das Loch nicht. Also ließen sie es als Brunnen offen, bauten eine Laterne daneben und entzündeten fünf Flammen. Solange alle fünf in der **Großen Laterne** brennen, schläft das Dunkel. Das Dorf um die Laterne heißt **Laternenau**, die Tiefe darunter wegen des Kristalls im Fels **Glimmerdeep**.
 
 Jede Flamme gibt dem Dorf etwas. In der Laterne halten sie einander die Waage. Außerhalb kennt keine ein Maß: Sie brennt sich in den hinein, der sie findet, und gibt ihm zu viel von dem, was sie gibt.
 
@@ -34,7 +34,7 @@ Das Dunkel hinter dem Tor sprach mit Wolfram. Es war das Einzige, was in hundert
 
 Auf dem Weg hinab zog ihm das Dunkel vier davon aus den Händen. Jede fiel in eine andere Tiefe. Die fünfte, die Wachflamme, ließ es ihm, damit er wach bleibt.
 
-### Das Funkeltief
+### Das Glimmerdeep
 
 Fünf Tiefen liegen unter dem Land. Die Gänge verschieben sich, sobald keiner hinsieht. Jede Tiefe hat ihren eigenen Zugang: Von Laternenau führen das Feldtor (Faulfelder, Fäulniskeller), der Waldweg (Pilzwald, Sporengrotte) und der Landungssteg (Ertrunkenes Ufer, Versunkenes Archiv) hinaus, von Graustein die Minenstraße (Scherbenhang, Scherbenminen) und der Passweg (Frostpass, Wachtfeste). Der Brunnen in der Dorfmitte geht senkrecht bis in den Abgrund. Benutzbar ist er erst am Ende, wenn Wolfram verrät, wo die Sprossen sind. Die vierhundertzwölf Stufen aus dem Wachbuch sind etwas anderes: Das ist die Treppe der Wachtfeste, über die man Wolfram am Ende hinaufträgt.
 

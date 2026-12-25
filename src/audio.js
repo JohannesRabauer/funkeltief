@@ -1,4 +1,4 @@
-// Funkeltief – synthesized sound effects and a dark generated ambience. No audio files.
+// Glimmerdeep – synthesized sound effects and a dark generated ambience. No audio files.
 let ac = null, master = null, musicGain = null;
 export const audio = { sound: true, music: true };
 let musicTimer = null, step = 0, root = 0;

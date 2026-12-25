@@ -1,11 +1,11 @@
-// Funkeltief – optional backup of the saved games in the player's own Google Drive.
+// Glimmerdeep – optional backup of the saved games in the player's own Google Drive.
 // The game asks for one permission only (drive.appdata): a hidden folder that belongs to this game. It cannot see any other file.
 // Nothing is loaded from Google before the player opens the backup page or has switched the backup on.
 import { merge, choose, SLOTS } from './merge.js';
 
 // public by design: Google only accepts it from the game's own web address
 export const CLIENT_ID = '196182038823-gv02bttt1nke5rm2jc68ptoh7h6sjkrg.apps.googleusercontent.com';
-const SCOPE = 'https://www.googleapis.com/auth/drive.appdata', KEY = 'funkeltief-cloud', FILE = 'funkeltief-save.json';
+const SCOPE = 'https://www.googleapis.com/auth/drive.appdata', KEY = 'funkeltief-cloud', FILE = 'funkeltief-save.json'; // the game's old name, kept so existing backups are found
 const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
 const EVERY = 60e3; // at most one upload a minute while playing
 

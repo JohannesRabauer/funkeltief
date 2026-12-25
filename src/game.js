@@ -1,4 +1,4 @@
-// Funkeltief – game loop, combat, AI, input and rendering.
+// Glimmerdeep – game loop, combat, AI, input and rendering.
 import { HARD,
   ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
@@ -21,7 +21,7 @@ import { ui, initUI } from './ui.js';
 import { readPads, BTN } from './pads.js';
 import { cloud, guest } from './cloud.js';
 
-const KEY = 'funkeltief-save-v1';
+const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
 const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls'];
 export const INV_MAX = 24, POTION_MAX = 5;

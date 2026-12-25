@@ -1,4 +1,4 @@
-// Funkeltief – painted, animated scenes for the title screen, the intro and the cutscenes.
+// Glimmerdeep – painted, animated scenes for the title screen, the intro and the cutscenes.
 import { drawHero, drawNpc, drawProp, drawCreature, ell as E, poly as P, drawStar as star, glow, INK } from './sprites.js';
 import { ACTS, CLASS_ORDER } from './data.js';
 const NAMES = ['Anselm', 'Greta', 'Till', 'Hanne', 'Nils', 'Jost', 'Odila', 'Emmerich', 'Ruven', 'Alma', 'Lene', 'Kuno', 'Birte', 'Wim', 'Elsbeth', 'Arno'];

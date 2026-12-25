@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "funkeltief",
+      "name": "glimmerdeep",
       "runtimeExecutable": "node",
       "runtimeArgs": ["tools/serve.mjs", "8791"],
       "port": 8791

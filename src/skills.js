@@ -1,4 +1,4 @@
-// Funkeltief – the second half of every hero's skills, and the runes. Pure data, testable in Node.
+// Glimmerdeep – the second half of every hero's skills, and the runes. Pure data, testable in Node.
 // Every hero knows eight skills and carries four. Every skill takes one of four runes, and a rune does not polish
 // a skill, it turns it into something else: set = replace values, mul = multiply, add = add. `type` and `v` decide
 // which piece of code in powers.js (or the big switch in game.js) runs it.
