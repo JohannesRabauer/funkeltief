@@ -125,6 +125,7 @@ for (let floor = 1; floor <= 46; floor++) {
     for (let y = 0; y < map.h; y++) ok(!map.tiles[y * map.w] && !map.tiles[y * map.w + map.w - 1], 'closed border, ' + at);
   }
 }
+{ const y = (await import('../src/dungeon.js')).yardMap(), r = reach(y, y.start.x, y.start.y); for (const s of [...y.spawns, ...y.props]) ok(r(s.x, s.y), 'the training yard can be walked: ' + (s.type || s.kind)); for (const w of [0, 1]) { const m = townMap(w, 5), d = m.props.find((p) => p.kind === 'dummy'); ok(d && reach(m, m.start.x, m.start.y)(d.x, d.y), 'the straw man can be reached'); } }
 const a = generate(4, 123), b = generate(4, 123);
 ok(a.tiles.join() === b.tiles.join(), 'same seed gives the same dungeon');
 const Q = await import('../src/quests.js');

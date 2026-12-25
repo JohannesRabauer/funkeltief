@@ -566,6 +566,14 @@ const SHAPES = {
     P(c, [15, -6, 15, -34 - h], null, INK, 4, false); P(c, [15, -6, 15, -34 - h], null, WOOD, 1.8, false); P(c, [12, -33 - h, 15, -42 - h, 18, -33 - h], '#cdd4e0', INK, 1.3);
   },
   // urn
+  dummy(c, col, t) { // straw on a post, with a face somebody regrets
+    shadow(c, 13); P(c, [0, 0, 0, -44], null, INK, 7, false); P(c, [0, 0, 0, -44], null, '#6a4a30', 4, false); P(c, [-19, -31, 19, -31], null, INK, 7, false); P(c, [-19, -31, 19, -31], null, '#6a4a30', 4, false);
+    for (const s of [-1, 1]) for (let i = -1; i < 2; i++) P(c, [s * 17, -31, s * 25, -31 + i * 4], null, col, 1.8, false);
+    P(c, [-9, -9, -11, -24, -8, -36, 8, -36, 11, -24, 9, -9], col, INK, 2); for (const y of [-14, -30]) P(c, [-10, y, 10, y], null, '#7a3a2a', 2.6, false); for (let i = -2; i < 3; i++) P(c, [i * 3.4, -9, i * 4.4, -3], null, shade(col, 0.8), 1.8, false);
+    E(c, 0, -22, 6, 6, '#e8e0cc', INK, 1.2); E(c, 0, -22, 3.4, 3.4, '#a8302a', null); E(c, 0, -22, 1.2, 1.2, '#e8e0cc', null);
+    E(c, 0, -45, 9, 9, shade(col, 1.08), INK, 2); for (const s of [-1, 1]) { P(c, [s * 5.4, -48, s * 2, -44.6], null, INK, 1.6, false); P(c, [s * 2, -48, s * 5.4, -44.6], null, INK, 1.6, false); } P(c, [-4, -40.4, -2, -41.6, 0, -40.4, 2, -41.6, 4, -40.4], null, INK, 1.4, false);
+    P(c, [-13, -50, 13, -50], null, INK, 4.6, false); P(c, [-13, -50, 13, -50], null, '#5a4030', 2.4, false); P(c, [-7, -51, -5, -60, 5, -60, 7, -51], '#5a4030', INK, 1.6);
+  },
   pot(c, col) {
     const d = grim(col, 0.5, 0.6);
     P(c, [-7, -1, -10, -9, -7, -17, 7, -17, 10, -9, 7, -1], d); E(c, 0, -18, 6.5, 2.5, shade(d, 0.6)); P(c, [-9, -11, 9, -11], null, shade(d, 1.4), 1.5, false); P(c, [-3, -14, -1, -9, -4, -5], null, shade(d, 0.5), 1, false);
@@ -837,6 +845,7 @@ export function drawTaleMark(c, t) { const y = -62 + Math.sin(t * 2.4) * 3; glow
 // ---------------------------------------------------------------- props
 export function drawProp(c, p, t, G) {
   switch (p.kind) {
+    case 'dummy': SHAPES.dummy(c, '#d8b868', t); break;
     case 'chest':
       shadow(c, 15);
       RR(c, -13, -15, 26, 15, 2, '#4a3424'); P(c, [-13, -9, 13, -9], null, '#2a1c14', 1.2, false);

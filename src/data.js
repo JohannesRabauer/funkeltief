@@ -102,6 +102,9 @@ export const ENEMIES = {
   scribe: { name: { de: 'Ertrunkener Schreiber', en: 'Drowned Scribe' }, shape: 'scribe', color: '#5a6a9a', r: 0.36, hp: 32, dmg: 8, speed: 1.9, ai: 'cast', xp: 10 },
   hound: { name: { de: 'Schattenhund', en: 'Shadow Hound' }, shape: 'hound', color: '#b78cff', r: 0.38, hp: 36, dmg: 7, speed: 3.8, ai: 'chase', xp: 10 },
   eye: { name: { de: 'Wachauge', en: 'Watching Eye' }, shape: 'eye', color: '#e0a83e', r: 0.34, hp: 26, dmg: 8, speed: 1.8, ai: 'shoot', pcol: '#ffd84d', fly: 1, xp: 10 },
+  // the training yard: the big ones never give in, the rats fall over and get up again
+  dummy: { name: { de: 'Strohmann', en: 'Straw Man' }, shape: 'dummy', color: '#d8b868', r: 0.46, hp: 9000, dmg: 0, speed: 0, ai: 'dummy', xp: 0, yard: 1 },
+  strawrat: { name: { de: 'Strohratte', en: 'Straw Rat' }, shape: 'rat', color: '#d8b868', r: 0.36, hp: 24, dmg: 0, speed: 0, ai: 'dummy', xp: 0, yard: 1 },
   pot: { name: { de: 'Urne', en: 'Urn' }, shape: 'pot', color: '#c98a52', r: 0.3, hp: 1, dmg: 0, speed: 0, ai: 'none', xp: 0, prop: 1 },
 };
 

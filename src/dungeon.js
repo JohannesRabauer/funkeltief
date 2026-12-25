@@ -249,6 +249,14 @@ function openWays(map, acts) {
   });
   return map;
 }
+/** The training yard: a round meadow with straw men, and a way back. */
+export function yardMap() {
+  const W = 23, H = 23, tiles = new Uint8Array(W * H), c = 11.5, props = [{ kind: 'portal', x: 11.5, y: 18.5 }], spawns = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Math.hypot(x + 0.5 - c, y + 0.5 - c) < 8.6 + Math.sin(x * 2.1 + y * 1.3) * 0.5) tiles[y * W + x] = 1;
+  for (const [x, y] of [[8.5, 8.5], [11.5, 7], [14.5, 8.5]]) spawns.push({ type: 'dummy', x, y });
+  for (const [x, y] of [[5.5, 11.5], [6.3, 12.7], [5.2, 13.6], [17.5, 11.5], [16.7, 12.7], [17.8, 13.6]]) spawns.push({ type: 'strawrat', x, y });
+  return { w: W, h: H, tiles, rooms: [], floor: 1, wild: true, nature: 'tree', yard: true, spawns, props, start: { x: 11.5, y: 14.5 }, exit: null, boss: null };
+}
 export function townMap(which = 0, acts = 5) {
   const people = HOMES.map(([x, y], i) => ({ kind: 'npc', id: 'v' + i, x, y, saved: i })).filter((p) => (p.saved < 5 ? 0 : 1) === which);
   const TOWN = which ? TOWN2 : TOWN1;
@@ -269,6 +277,7 @@ export function townMap(which = 0, acts = 5) {
     if (c === 'K') props.push({ kind: 'brazier', x: x + 0.5, y: y + 0.5 });
     if (c === 'H' && TOWN[y - 1][x] !== 'H' && TOWN[y][x - 1] !== 'H') props.push({ kind: 'house', x: x + 1, y: y + 1, v: hi++ });
   }
+  props.push(which ? { kind: 'dummy', x: 14.5, y: 12.5 } : { kind: 'dummy', x: 17.5, y: 13.5 });
   if (which) {
     props.push({ kind: 'npc', id: 'mara', x: 19.5, y: 8.6 }, { kind: 'npc', id: 'wirt', x: 10.5, y: 14.6 }, { kind: 'npc', id: 'brakka', x: 6.5, y: 10.5 });
     props.push(...people);

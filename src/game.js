@@ -4,7 +4,7 @@ import { HARD,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
   rollItem, itemName, itemPrice, potionPrice, bagPrice, temper, temperPrice, orderPrice,
 } from './data.js';
-import { generate, townMap } from './dungeon.js';
+import { generate, townMap, yardMap } from './dungeon.js';
 import { FOLLOWERS, MAX_COMPANY, PEOPLE, QUESTS, questDef, rescueOf, TALK } from './quests.js';
 import * as TALES from './tales.js';
 import { mini, lockGame, fishGame, pigGame } from './mini.js';
@@ -249,7 +249,7 @@ export function give(item) {
 
 /** Remembers the floor that is being left. Creatures go back to their places, a guardian recovers. */
 function keepFloor() {
-  const f = G.floor; if (!f || !G.map || G.map.town) return;
+  const f = G.floor; if (!f || !G.map || G.map.town || G.map.yard) return;
   if (G.boss && G.boss.dead && storyBoss() && !G.props.some((p) => p.kind === 'light')) { const a = actOfFloor(f); G.props.push({ kind: 'light', x: G.boss.x, y: G.boss.y, color: ACTS[a].light, act: a }); }
   const alive = G.enemies.filter((e) => !e.dead && e.hp > 0);
   for (const e of alive) { settle(e, true); if (e.boss) { e.hp = e.maxHp; e.x = G.map.boss.x; e.y = G.map.boss.y; } }
@@ -306,12 +306,13 @@ function loadMap(map, pal, at) {
 export function enterTown(first) {
   if (P !== lead) return as(lead, () => enterTown(first));
   keepFloor();
-  const back = G.floor && G.floor <= CAMPAIGN_FLOORS ? WAYS[actOfFloor(G.floor)] : null;
+  const yard = G.map && G.map.yard, back = !yard && G.floor && G.floor <= CAMPAIGN_FLOORS ? WAYS[actOfFloor(G.floor)] : null;
   G.floor = 0; G.lights = P.acts;
   if (P.acts < 2) P.town = 0;
   const tm = townMap(P.town || 0, P.acts); tm.town = true;
   // whoever comes home walks in through the gate they left by
   if (back && back.town === (P.town || 0)) tm.start = back.ax === 'x' ? { x: back.x, y: 3.2 } : { x: back.x < 12 ? 3 : tm.w - 3, y: back.y };
+  if (yard) { const d = tm.props.find((p) => p.kind === 'dummy'); tm.start = { x: d.x, y: d.y + 1.3 }; }
   loadMap(tm, P.town ? TOWN2_PAL : TOWN_PAL);
   G.explored.fill(1); countRescued();
   G.props = G.props.filter((p) => (p.act == null || P.acts > p.act) && (p.saved == null || P.saved.includes(p.saved)));
@@ -324,6 +325,24 @@ export function enterTown(first) {
   if (P.town && !P.flags.grey) { P.flags.grey = 1; G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(TALK.grey) }); }
   else if (!P.town && P.acts >= 2 && !P.flags.carter) { P.flags.carter = 1; G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(TALK.carter) }); }
   if (!first) { ui.banner(tr(P.town ? 'town1' : 'town'), tr(P.town ? 'town1_sub' : 'town_sub')); save(); }
+}
+/** Behind the village: straw men to try out skills, runes and gear on. No experience, no loot, no danger. */
+export function enterYard() {
+  if (P !== lead) return as(lead, enterYard);
+  G.floor = Math.max(1, P.maxFloor - (isBossFloor(P.maxFloor) ? 1 : 0));
+  const map = yardMap(); loadMap(map, WILDS[0].pal); G.explored.fill(1);
+  for (const s of map.spawns) { const e = mkEnemy(s.type, s.x, s.y); e.home = s; G.enemies.push(e); }
+  G.yard = { sum: [], dps: 0, t: 0 }; spawnCompany(); setMusicKey(0); sfx('stairs'); ui.banner(tr('yard'), tr('yard_sub'));
+}
+/** Straw men stay where they are and rats get up again; counts what the heroes deal. */
+function tickYard(dt) {
+  const y = G.yard; y.t += dt; y.sum = y.sum.filter((q) => y.t - q.t < 5); const span = y.sum.length ? Math.max(1, y.t - y.sum[0].t) : 1; y.dps = Math.round(y.sum.reduce((a, q) => a + q.d, 0) / span);
+  for (const e of G.enemies) {
+    if (e.dead) { if ((e.goneT = (e.goneT || 0) + dt) > 3) { const k = mkEnemy(e.type, e.home.x, e.home.y); k.home = e.home; G.enemies.push(k); e.home = null; burst(k.x, k.y, '#d8b868', 6, false); } continue; }
+    if (e.type === 'dummy' && !(e.liftT > 0)) { e.kx = e.ky = 0; e.x += (e.home.x - e.x) * Math.min(1, dt * 6); e.y += (e.home.y - e.y) * Math.min(1, dt * 6); }
+    e.calm = (e.calm || 0) + dt; if (e.calm > 4) e.hp = e.maxHp;
+  }
+  G.enemies = G.enemies.filter((e) => !e.dead || e.home);
 }
 /** `from`: 'below' when climbing back up, 'fresh' to forget how the act was left. */
 export function enterFloor(f, from) {
@@ -793,6 +812,7 @@ function hitEnemy(e, dmg, o = {}) {
   e.hx = nx; e.hy = ny; e.hpow = Math.min(3, (dmg / Math.max(1, e.maxHp)) * 3 + Math.abs(o.knock || 0) + (crit ? 0.6 : 0));
   if (e.debt) { if (e.debt.dull) dmg = Math.max(1, Math.round(dmg * e.debt.dull)); e.debt.sum += Math.min(dmg, e.hp); }
   if (P.loop) P.loop.sum += Math.min(dmg, e.hp);
+  if (e.def.yard) { G.yard?.sum.push({ t: G.yard.t, d: Math.min(dmg, e.type === 'dummy' ? 1e9 : e.hp) }); e.calm = 0; if (e.type === 'dummy') e.hp = Math.max(e.hp, e.maxHp * 0.3 + dmg); }
   e.hp -= dmg; e.by = P; e.flash = 1; if (direct) e.sq = 1;
   if (e.voodoo > 0 && !o.vd) { let n = 0; for (const q of G.enemies) if (q !== e && !q.dead && !q.def.prop && n < 7 && dist(q, e) < 3.8) { n++; if (rnd() < 0.5) fxp({ k: 'bolt', x: e.x, y: e.y, x2: q.x, y2: q.y, color: EL.curse, dur: 0.14, seed: rnd() * 99 }); hitEnemy(q, dmg * 0.6, { dot: true, vd: 1, col: EL.curse, fx: e.x, fy: e.y }); } }
   if (!e.awake) wake(e);
@@ -843,6 +863,7 @@ function kill(e) {
   if (e.boss || e.elite) flash(e.x, e.y, e.boss ? 420 : 160, e.boss ? e.def.pcol : '#ffd84d', e.boss ? 0.8 : 0.3);
   sfx(e.def.prop ? 'break' : 'poof');
   if (e.def.prop) { P.urns = (P.urns || 0) + 1; urnJoke(); if (rnd() < 0.5) dropGold(e.x, e.y, 1); else if (rnd() < 0.12) drop('heart', e.x, e.y); return; }
+  if (e.def.yard) { relic.kill(e); if (pv('lifeOnKill')) heal(P.maxHp * pv('lifeOnKill')); return; }
   P.kills++; relic.kill(e); qEvent('kill', e.type); if (e.champ) qEvent('champ');
   if (e.elite && rnd() < 0.3) banter();
   G.freeze = Math.max(G.freeze, e.boss ? 0.14 : e.elite ? 0.09 : 0.04); shake(e.elite ? 0.3 : 0.1);
@@ -891,7 +912,7 @@ function updateCorpses(dt) {
   }
   if (G.corpses.length && G.corpses[0].t > 16) G.corpses.shift();
 }
-function dropGold(x, y, mult) { drop('gold', x, y, { val: Math.max(1, Math.round((1.5 + rnd() * 3) * (1 + tierOf(G.floor) * 0.2) * mult * (1 + P.s.gold / 100))) }); }
+function dropGold(x, y, mult) { if (G.map.yard) return; drop('gold', x, y, { val: Math.max(1, Math.round((1.5 + rnd() * 3) * (1 + tierOf(G.floor) * 0.2) * mult * (1 + P.s.gold / 100))) }); }
 const itemCol = (it) => legendOf(it)?.col || RARITY[it.rar].color;
 /** The legendary items a hero has already. */
 const haves = (h) => [...h.inv, ...Object.values(h.equip)].filter((q) => q && q.leg != null).map((q) => q.slot + q.leg);
@@ -1281,7 +1302,7 @@ export function dodge() {
 export function usePotion() {
   if (!P || P.dead || G.paused) return;
   if (P.potions <= 0 || P.potCd > 0 || P.hp >= P.maxHp) { sfx('no'); return; }
-  if (P === lead) learn('pot'); P.potions--; P.potCd = 4; heal(P.maxHp * 0.5); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.5), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3); relic.potion();
+  if (P === lead) learn('pot'); if (!G.map.yard) P.potions--; P.potCd = 4; heal(P.maxHp * 0.5); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.5), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3); relic.potion();
 }
 
 // ------------------------------------------------------------------ update
@@ -1702,7 +1723,7 @@ function pickup(p, dt) {
 const LEAVE = (p) => p.kind === 'stairs' || p.kind === 'up' || p.kind === 'portal';
 /** The button that also strikes must not send anybody down the stairs in the middle of a fight. */
 const fighting = (h) => !!h.near && LEAVE(h.near) && G.enemies.some((e) => e.awake && !e.dead && !e.def.prop && dist(e, h) < 6.5);
-const USABLE = (p) => p.kind === 'npc' || p.kind === 'well' || p.kind === 'way' || LEAVE(p) || p.kind === 'cart' || p.kind === 'board' || p.kind === 'pond' || (p.kind === 'camp' && !p.used) || (p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave);
+const USABLE = (p) => p.kind === 'npc' || p.kind === 'well' || p.kind === 'way' || LEAVE(p) || p.kind === 'cart' || p.kind === 'dummy' || p.kind === 'board' || p.kind === 'pond' || (p.kind === 'camp' && !p.used) || (p.kind === 'cage' && !p.open) || (p.kind === 'wagon' && !p.wave);
 function updateProps(dt) {
   for (const p of G.props) as(nearHero(p), () => touchProp(p, dt));
   if (G.props.some((p) => p.gone)) G.props = G.props.filter((p) => !p.gone);
@@ -1778,6 +1799,7 @@ function touch() {
   else if (p.kind === 'cart') { if (P.acts < 2) ui.toast('🛒 ' + tr('cart_closed')); else { P.town = P.town ? 0 : 1; sfx('stairs'); enterTown(); } }
   else if (p.id === 'mara') { if (!P.flags.mara) { P.flags.mara = 1; ui.dialog(TALK.mara, () => ui.open('shop')); } else ui.open('shop'); }
   else if (p.kind === 'board') ui.open('board');
+  else if (p.kind === 'dummy') enterYard();
   else if (p.kind === 'pond') goFishing(p);
   else if (p.kind === 'cage') openCage(p);
   else if (p.kind === 'wagon') { p.wave = 1; ui.banner(tr('wave', { n: 1 }), tr('wagon_go')); ambush(p, 5, 1); }
@@ -1797,6 +1819,7 @@ export function promptText() {
   if (p.kind === 'portal') return '🏠 ' + tr('p_portal');
   if (p.kind === 'cart') return '🛒 ' + tr(P.town ? 'p_cart0' : 'p_cart1');
   if (p.kind === 'board') return '📌 ' + tr('p_board');
+  if (p.kind === 'dummy') return '🎯 ' + tr('p_yard');
   if (p.kind === 'camp') return '🔥 ' + tr('p_camp');
   if (p.kind === 'npc' && taleOf(p.id)) return '✦ ' + L(STORY.NPCS[p.id]) + ' ' + tr('p_tale');
   if (p.kind === 'pond') return '🎣 ' + tr('p_pond');
@@ -1812,6 +1835,7 @@ export function questText() {
     if (st >= 5) return tr('q_endless');
     return WAYS[st].town === (P.town || 0) ? L(WAYS[st].to) + ': ' + L(ACTS[st].name) : tr(P.town ? 'q_ride0' : 'q_ride1');
   }
+  if (G.map.yard) return tr('q_yard', { n: G.yard.dps.toLocaleString(getLang()) });
   if (G.props.some((p) => p.kind === 'light')) return tr('q_light');
   if (G.boss && !G.boss.dead) return tr('q_boss', { s: L(G.boss.def.short) });
   if (G.map.boss) return G.props.some((p) => p.kind === 'stairs') ? tr('q_stairs') : tr('q_home');
@@ -1822,7 +1846,7 @@ function update(dt) {
   G.t += dt; P.time = (P.time || 0) + dt;
   for (const s of G.sched) { s.t -= dt; if (s.t <= 0) { s.done = 1; as(mate && s.own === mate ? mate : lead, s.fn); } }
   if (G.sched.some((s) => s.done)) G.sched = G.sched.filter((s) => !s.done);
-  G.streakT -= dt;
+  G.streakT -= dt; if (G.map.yard) tickYard(dt);
   for (const h of heroes()) as(h, () => { const ox = h.x, oy = h.y; updatePlayer(dt); if (mate) leash(h, ox, oy, dt); });
   G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.2; reveal(); }
   // cold blood: for everybody else the world runs slower
@@ -2404,7 +2428,7 @@ export function boot() {
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   document.addEventListener('visibilitychange', () => { if (document.hidden && P) { save(); cloud.push().catch(() => {}); guest.push(); } });
   // developer hook for testing: open the page with ?debug
-  if (location.search.includes('debug')) window.FT = { HARD, paint: () => draw(0.02), hordeMax, hordeCount, impact, eff, effOf, setSkill, setRune, SKILLS, RUNES, runeOn, fillSlots, migrate, pw, hitEnemy, mkEnemy, heroOf: () => P, cloud, guest, joinGuest, save, toTitle, recalc, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, kept, clearSpot, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
+  if (location.search.includes('debug')) window.FT = { HARD, paint: () => draw(0.02), hordeMax, hordeCount, impact, eff, effOf, setSkill, setRune, SKILLS, RUNES, runeOn, fillSlots, migrate, pw, hitEnemy, mkEnemy, heroOf: () => P, cloud, guest, joinGuest, save, toTitle, recalc, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, kept, clearSpot, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, enterYard, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
   cloud.init({
     read: () => { const x = loadRaw(); return { heroes: x.heroes, gone: x.gone || {} }; },
     write: (x) => store(Object.assign(loadRaw(), { heroes: x.heroes, gone: x.gone })),
