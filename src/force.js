@@ -51,7 +51,7 @@ export function drawMark(c, m) {
   }
   c.restore();
 }
-const SPIKE = { rock: ['#6b6158', '#4a423c', '#9a8d7e'], ice: ['#a8dcf6', '#6fb2dc', '#f2fcff'], bone: ['#dcd3bb', '#a89c80', '#fffaea'], root: ['#4b3a26', '#2f2418', '#6f8a3a'] };
+const SPIKE = { rock: ['#6b6158', '#4a423c', '#9a8d7e'], ice: ['#a8dcf6', '#6fb2dc', '#f2fcff'], bone: ['#dcd3bb', '#a89c80', '#fffaea'], root: ['#4b3a26', '#2f2418', '#6f8a3a'], iron: ['#565c6c', '#3a3e4a', '#b8c0d0'] };
 /** Something that shoots up out of the floor, stands for a moment and sinks back. Origin at its foot. */
 export function drawSpike(c, f) {
   const up = Math.min(1, f.t / 0.09), down = Math.min(1, (f.dur - f.t) / 0.3), h = f.h * up * down, w = f.w, l = f.lean || 0, C = SPIKE[f.mat]; if (h < 1) return;

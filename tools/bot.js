@@ -27,6 +27,16 @@ window.STYLES = {
   quester: { quests: 1, dodge: 1, skills: 1 }, // does everything on the board
 };
 let ST = {};
+/** What the bot carries. null: whatever the game hands out. 'random': something else on every level.
+ *  'mix': one random set of eight skills in order of preference and one rune each, kept for the whole campaign. Or { load: [ids], runes: { id: n } }. */
+window.botLoad = null;
+const shuffled = (l) => l.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+function outfit(P) {
+  const all = FT.SKILLS[P.cls]; if (window.botLoad === 'mix' && !P.botMix) P.botMix = { load: shuffled(all.map((s) => s.id)), runes: Object.fromEntries(all.map((s) => [s.id, Math.ceil(Math.random() * 4)])) };
+  const w = window.botLoad === 'random' ? { load: shuffled(all.map((s) => s.id)), runes: Object.fromEntries(all.map((s) => [s.id, Math.floor(Math.random() * 5)])) } : window.botLoad === 'mix' ? P.botMix : window.botLoad;
+  for (const s of all) { let n = w.runes[s.id] || 0; while (n && FT.runeOn({ ...P, runes: { [s.id]: n } }, s.id) !== n) n--; FT.setRune(s.id, n); }
+  const l = [...w.load, ...all.map((s) => s.id)].filter((id, i, a) => a.indexOf(id) === i && all.find((s) => s.id === id).unlock <= P.level); l.slice(0, 4).forEach((id, i) => { if (P.ranks[i]) FT.setSkill(i, id); });
+}
 const qlog = (window.botQuests = {});
 let lastFloor = -1, minHp = 1, bossT = 0, bossMin = 1, goal = null;
 function botTick() {
@@ -46,7 +56,8 @@ function botTick() {
   // gear and skills
   for (const it of [...P.inv]) { const cur = P.equip[it.slot]; const pw = (x) => Object.entries(x.aff).reduce((a, [k, v]) => a + v * (W8[k] || 1), 0); if (!cur || pw(it) > pw(cur)) { document.getElementById('bBag').click(); document.querySelector(`[data-act="sel:${it.id}"]`).click(); document.querySelector('[data-act=equip]').click(); document.getElementById('modalClose').click(); return; } }
   if (P.inv.length > 18) { document.getElementById('bBag').click(); for (const a of ['bulkon', 'group:r0', 'bulkask', 'bulkyes', 'bulkoff']) { const b = document.querySelector(`[data-act="${a}"]`); if (b && !b.disabled) b.click(); } const first = document.querySelector('.grid [data-act^=sel]'); if (first) { first.click(); const s = document.querySelector('[data-act=sell]'); if (s) s.click(); } document.getElementById('modalClose').click(); return; }
-  if (P.points > 0) { document.getElementById('bSkills').click(); const b = document.querySelector('[data-act^=pick]') || document.querySelector('[data-act^=rank]') || document.querySelector('[data-act^=pas]'); if (b) b.click(); document.getElementById('modalClose').click(); if (!b) P.points = 0; return; }
+  if (P.points > 0) { document.getElementById('bSkills').click(); const b = document.querySelector('[data-act^=rank]') || document.querySelector('[data-act^=pas]'); if (b) b.click(); document.getElementById('modalClose').click(); if (!b) P.points = 0; return; }
+  if (window.botLoad && P.botLv !== P.level) { P.botLv = P.level; outfit(P); }
   if (ST.idle && (G.t % 7) / 7 < ST.idle) { FT.joy.on = false; FT.input.atk = false; return; } // looking around, reading, scratching
   if (ST.dodge && P.dodgeCd <= 0 && G.warns.some((w) => !w.friendly && w.t > w.delay * 0.4 && Math.hypot(w.x - P.x, w.y - P.y) < w.r + 0.2)) FT.dodge();
   if (P.hp < P.maxHp * (ST.potion || 0.4)) document.getElementById('bPot').dispatchEvent(new PointerEvent('pointerdown'));
@@ -130,3 +141,10 @@ window.botReport = (cls, maxMinutes = 60) => {
 };
 /** How hard the first act is: the usual summary, the lowest health on every floor in percent, and how many potions were left on arriving there. */
 window.botHard = async (cls, style = 'careful', acts = 1) => { const n = log.length, s = await window.botStyle(cls, style, false, acts), l = log.slice(n).join('\n'); return s + ' | lowest ' + [...l.matchAll(/before: (\d+)/g)].map((m) => m[1]).join(',') + ' | potions ' + [...l.matchAll(/potions (\d+)/g)].map((m) => m[1]).join(''); };
+/** Several campaigns in a row: await camps([['sorc', 'careful', 'mix'], ['rogue', 'clumsy', 'random', 1]]) – class, style, what to carry (see botLoad), acts. Also collects loot and creatures that ended up in a wall. */
+window.camps = async (list) => {
+  const out = (window.out = []); window.errs = window.errs || []; window.walled = 0;
+  const w = setInterval(() => { const G = FT.G; if (G.floor) for (const q of [...G.pickups.map((p) => ({ x: p.tx ?? p.x, y: p.ty ?? p.y })), ...G.enemies.filter((e) => !e.dead)]) if (!FT.walk(q.x, q.y)) window.walled++; }, 200);
+  for (const [c, st, load, acts] of list) { window.botLoad = load; try { const r = await window.botHard(c, st, acts || 5); out.push(r.replace(/ \| lowest .*/, '').replace(/kills.*?fighting/, '') + ' | ' + FT.P.load.map((i) => i + (FT.P.runes[i] || 0)).join(' ')); } catch (e) { out.push(c + ' ' + e.stack.slice(0, 300)); } }
+  clearInterval(w); return out;
+};

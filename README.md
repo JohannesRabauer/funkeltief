@@ -99,7 +99,7 @@ Bonecaller (raises dead watchmen), Iron Warden (blade and shield), Fist Monk (un
 - Stairs lead back up, too: a floor you leave stays as it was, including anything still lying there (until the game is closed)
 - Skills with weight: the floor ripples and cracks, walls hurt, wind makes torches gutter, bodies are swept aside; controllers and phones vibrate along (can be switched off)
 - The Bonecaller commands a horde that grows from one warden to sixteen
-- Skill tree: every skill up to rank 10, one of two masteries at rank 5, plus three traits per class
+- 56 skills with four runes each: every class learns eight skills and carries four of them, and a rune turns a skill into something else entirely. Swapping costs nothing: ranks belong to the button, not to the skill. Plus three traits per class
 - Weighty combat: knockback, stumbling enemies, flying corpses, fire, poison, frost, curse and lightning
 - The flame bearers survive their defeat and find their way back to the village
 - Every floor is randomly generated: rooms, tunnels, enemies, chests, urns
@@ -140,6 +140,9 @@ runs the checks for texts, data and dungeon generation.
 |---|---|
 | `src/force.js` | how the world reacts to a blow: rippling floor, cracks, debris, wind |
 | `src/data.js` | acts, classes, skills, enemies, bosses, items, balance formulas |
+| `src/skills.js` | the second four skills of every class and all 224 runes, in both languages |
+| `src/tree.js` | traits, and how a rune changes a skill |
+| `src/powers.js`, `src/oddities.js` | what the stranger skills do, and how they look |
 | `src/story.js` | lore, dialogs and chronicle pages in both languages |
 | `src/i18n.js` | interface texts in both languages |
 | `src/dungeon.js` | dungeon and village generation |
@@ -147,10 +150,11 @@ runs the checks for texts, data and dungeon generation.
 | `src/game.js` | game loop, combat, enemy behaviour, input, rendering |
 | `src/ui.js` | HUD, menus, dialogs, title screen |
 | `src/audio.js` | sound effects and music |
-| `tools/bot.js` | a playtest bot that plays the story by itself (open the game with `?debug`) |
+| `tools/bot.js` | a playtest bot that plays the story by itself, with random skills and runes if you like (open the game with `?debug`) |
 | `tools/pathtest.js`, `tools/deathtest.js` | measure on real floors whether anybody gets stuck, and whether anybody still hunts the hero after a death (also with `?debug`) |
 - `tools/fakegoogle.js`: a pretend Google Drive with several accounts, for testing the backup and the guest hero of player 2
 - `tools/duotest.js`: two players at once, the second one by a pretend controller (`tools/pads.js`): `await duoTest({ cls: 'rogue', floors: [1, 9, 20] })`
+| `tools/runes.js` | tries every skill with every rune: errors, damage and pictures (`tryRunes`, `tryWhole`, `runeSheet`, also with `?debug`) |
 | `tools/gallery.js` | a dressing room: every hero with every piece of equipment side by side (also with `?debug`) |
 
 ### Deployment

@@ -3,7 +3,8 @@ import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait, itemIcon } from './sprites.js';
-import { UPS, PASSIVES, PICK_RANK, PASSIVE_MAX } from './tree.js';
+import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn } from './tree.js';
+import { RUNES, SLOT_LEVEL, runeLevel } from './skills.js';
 import { sfx, unlockAudio } from './audio.js';
 import { FOLLOWERS, MAX_COMPANY } from './quests.js';
 import { mini } from './mini.js';
@@ -21,6 +22,7 @@ let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 
 let who = false, joinCls = null, joinDev = null, joinOwn = false, joinHero = null; // whose bag is open, and what the second player has chosen
 /** Two players: which of them opened what is on the screen (true = the second). Only their device runs it; null = everybody may, as with story scenes. */
 let opener = null, hand = null;
+let skSlot = 0, skSel = null, skFresh = 99; // skill book: the slot and the skill in hand, and the level it was last looked at
 let claimed = null, toastT = 0, frameN = 0, animT = 0;
 const cache = new Map();
 function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
@@ -47,7 +49,7 @@ export const ui = {
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
   asleep(cb) { opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name, second, dev) { opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name, second, dev) { opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
   escape() { if (ui.blocking() && !ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu', A.kbSecond()); },
   advance() { if (!ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
@@ -143,21 +145,21 @@ function endStory() { const cb = st.cb; st = null; $('story').hidden = true; if 
 function nextStory() { const len = L(st.pages[st.i]).length; if (typed < len) { typed = len; return typeOn(); } sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
 
 // ------------------------------------------------------------------ hud
-const BUFF_ICON = { shrine: '🔥', rest: '🏕️', lid: '🛡️', luck: '🎯', breath: '🌀', smoke: '💨' };
+const BUFF_ICON = { shrine: '🔥', rest: '🏕️', carpet: '🟥', tea: '🫖' }, FORM_ICON = { fox: '🦊', panda: '🐼', bone: '💀' };
+const buffIcon = (b, h) => (b.id === 'form' ? FORM_ICON[b.form] : BUFF_ICON[b.id] || (skillOf(h.cls, b.id) || {}).icon) || '✨';
 function hud(G, P, M) {
   frameN++; plate(0, G, M && P); plate(1, G, M);
   set($('hpFill'), 'height', pct(P.hp / P.maxHp)); set($('resFill'), 'height', pct(P.res / P.maxRes));
   const low = P.hp < P.maxHp * 0.35 ? 'orb hp low' : 'orb hp'; if (cache.get('orbc') !== low) { cache.set('orbc', low); $('orbHp').className = low; } set($('xpFill'), 'width', pct(P.xp / xpNeed(P.level)));
   set($('hpText'), 'text', String(Math.ceil(P.hp)));
   set($('lvl'), 'text', tr('level', { n: P.level })); set($('gold'), 'text', '🪙 ' + P.gold);
-  const c = CLASSES[P.cls];
   const btns = $('actions').querySelectorAll('.sk');
   for (let i = 0; i < 4; i++) {
-    const s = A.eff(i), b = btns[i], rank = P.ranks[i];
+    const s = A.eff(i), b = btns[i], rank = s && P.ranks[i], it = s ? s.icon : '🔒'; if (cache.get('ski' + i) !== it) { cache.set('ski' + i, it); b.children[0].textContent = it; b.title = s ? L(s.name) : ''; }
     set(b.children[1], 'height', rank ? pct(P.cds[i] / (s.cd * (1 - P.s.cdr / 100))) : '0%');
     const cls = 'sk' + (!rank ? ' locked' : P.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : '');
     if (cache.get('skc' + i) !== cls) { cache.set('skc' + i, cls); b.className = cls; }
-    const horde = s.horde && rank ? A.hordeCount() + '/' + A.hordeMax() : ''; if (cache.get('hrd' + i) !== horde) { cache.set('hrd' + i, horde); b.dataset.n = horde; }
+    const horde = rank && s.horde ? A.hordeCount() + '/' + A.hordeMax() : ''; if (cache.get('hrd' + i) !== horde) { cache.set('hrd' + i, horde); b.dataset.n = horde; }
   }
   set($('potN'), 'text', String(P.potions));
   const dw = P.dodgeCd > 0 ? 'wait' : ''; if (cache.get('dodgec') !== dw) { cache.set('dodgec', dw); $('bDodge').className = dw; }
@@ -169,18 +171,17 @@ function hud(G, P, M) {
   if (frameN % 12 === 0) {
     set($('placeName'), 'text', !G.floor ? tr(P.town ? 'town1' : 'town') : (G.floor > CAMPAIGN_FLOORS ? tr('depths') : L(zoneName(G.floor))) + ' · ' + tr('floor', { n: G.floor }));
     set($('quest'), 'text', '⭐ ' + A.questText());
-    const icons = { ...BUFF_ICON, form: A.curForm() === 'fox' ? '🦊' : '🐼' };
-    set($('buffs'), 'html', P.buffs.map((b) => `<span>${icons[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join(''));
+    set($('buffs'), 'html', P.buffs.map((b) => `<span>${buffIcon(b, P)} ${Math.ceil(b.t)}</span>`).join(''));
     set($('bHome'), 'hidden', !G.floor);
   }
   if (ui.dirty || frameN % 90 === 0) {
     ui.dirty = false;
     $('bagDot').hidden = !P.inv.some((it) => isBetter(it, P));
-    $('skDot').hidden = !(P.points > 0 || P.ranks.some((r, i) => r >= PICK_RANK && !P.picks[i]));
+    $('skDot').hidden = !A.skillNews(P);
     drawPortrait($('face'), 'hero', P.cls, 0, P.equip);
     const pads = document.body.classList.contains('pad') && P.aim === 'pad';
     $('bPot').lastElementChild.textContent = pads ? 'LT' : 'Q'; $('bDodge').lastElementChild.textContent = pads ? 'B' : 'SPACE';
-    btns.forEach((b, i) => { b.lastElementChild.textContent = pads ? BTN_NAME[i] : i + 1; b.children[0].textContent = c.skills[i].icon; b.title = L(c.skills[i].name); });
+    btns.forEach((b, i) => { b.lastElementChild.textContent = pads ? BTN_NAME[i] : i + 1; });
   }
 }
 // ------------------------------------------------------------------ two players: one plate each, the same size, left and right
@@ -204,17 +205,17 @@ function plate(n, G, h) {
   put('orb', p.orb, 'className', 'porb hp' + (!h.dead && h.hp < h.maxHp * 0.35 ? ' low' : ''));
   put('hp', p.hp, 'height', pct(h.hp / h.maxHp)); put('hpT', p.hpT, 'textContent', String(Math.ceil(h.hp))); put('res', p.res, 'height', pct(h.res / h.maxRes)); put('xp', p.xp, 'width', pct(h.xp / xpNeed(h.level)));
   for (let i = 0; i < 4; i++) A.as(second, () => {
-    const s = A.eff(i), r = h.ranks[i], b = p.sk[i];
+    const s = A.eff(i), r = s && h.ranks[i], b = p.sk[i]; put('ic' + i, b.children[0], 'textContent', s ? s.icon : '🔒'); put('ti' + i, b, 'title', s ? L(s.name) : '');
     put('cd' + i, b.children[1], 'height', r ? pct(h.cds[i] / (s.cd * (1 - h.s.cdr / 100))) : '0%');
     put('sc' + i, b, 'className', 'ps' + (!r ? ' locked' : h.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : ''));
-    const horde = s.horde && r ? A.hordeCount() + '/' + A.hordeMax() : ''; if (p.was.get('n' + i) !== horde) { p.was.set('n' + i, horde); b.dataset.n = horde; }
+    const horde = r && s.horde ? A.hordeCount() + '/' + A.hordeMax() : ''; if (p.was.get('n' + i) !== horde) { p.was.set('n' + i, horde); b.dataset.n = horde; }
   });
   put('potn', p.pot.children[1], 'textContent', String(h.potions)); put('roll', p.roll, 'className', 'ps roll' + (h.dodgeCd > 0 ? ' wait' : ''));
-  if (frameN % 12 === 0) { const f = A.as(second, () => A.curForm()); put('buffs', p.buffs, 'innerHTML', h.buffs.filter((b) => b.id !== 'up').map((b) => `<span>${b.id === 'form' ? (f === 'fox' ? '🦊' : '🐼') : BUFF_ICON[b.id] || '✨'} ${Math.ceil(b.t)}</span>`).join('')); }
+  if (frameN % 12 === 0) put('buffs', p.buffs, 'innerHTML', h.buffs.filter((b) => b.id !== 'up').map((b) => `<span>${buffIcon(b, h)} ${Math.ceil(b.t)}</span>`).join(''));
   if (frameN % 20 && !ui.dirty) return;
-  const pad = h.aim === 'pad', better = h.inv.some((it) => isBetter(it, h)), pts = h.points > 0 || h.ranks.some((r, i) => r >= PICK_RANK && !h.picks[i]);
+  const pad = h.aim === 'pad', better = h.inv.some((it) => isBetter(it, h)), pts = A.skillNews(h);
   put('name', p.name, 'textContent', tr('p' + (n + 1)) + ' · ' + L(c.name)); put('lvl', p.lvl, 'textContent', tr('level', { n: h.level }) + (pts ? ' ✨' : '') + (better ? ' 🎒' : '')); put('gold', p.gold, 'textContent', '🪙 ' + h.gold);
-  p.sk.forEach((b, i) => { put('ic' + i, b.children[0], 'textContent', c.skills[i].icon); put('key' + i, b.children[2], 'textContent', pad ? BTN_NAME[i] : String(i + 1)); put('ti' + i, b, 'title', L(c.skills[i].name)); });
+  p.sk.forEach((b, i) => put('key' + i, b.children[2], 'textContent', pad ? BTN_NAME[i] : String(i + 1)));
   put('kp', p.pot.lastElementChild, 'textContent', pad ? 'LT' : 'Q'); put('kr', p.roll.lastElementChild, 'textContent', pad ? 'B' : 'SPACE');
   if (ui.dirty || frameN % 60 === 0) drawPortrait(p.face, 'hero', h.cls, 0, h.equip);
 }
@@ -322,23 +323,25 @@ const PANELS = {
     return [tr('bag'), `${whose('bag')}<div class="bagcols"><div><div class="eq">${eq}</div>${stats}${adj}<div class="grid">${grid}</div></div><div id="bagSide">${bagSide(P)}</div></div><p class="padhelp">${tr(bulk ? 'pad_bulk' : A.getMate() ? 'pad_bag2' : 'pad_bag')}</p>`];
   },
   skills(P) {
-    const c = CLASSES[P.cls];
-    const rows = c.skills.map((s0, i) => {
-      const s = A.eff(i), r = P.ranks[i], pk = P.picks[i], ups = UPS[P.cls][i];
-      const rk = r ? `<span class="rk"><i style="width:${(r / MAX_RANK) * 100}%"></i><em>${r} / ${MAX_RANK}</em></span>` : '🔒 ' + tr('locked', { n: s.unlock });
-      const can = P.points > 0 && r > 0 && r < MAX_RANK;
-      let up = '';
-      if (r >= PICK_RANK && !pk) up = `<div class="ups"><small>${tr('pick_one')}</small>${ups.map((u, n) => `<button class="btn up" data-act="pick:${i}:${n + 1}"><b>${L(u.name)}</b><span>${L(u.desc)}</span></button>`).join('')}</div>`;
-      else if (pk) up = `<div class="ups got"><b>◆ ${L(ups[pk - 1].name)}</b> <span>${L(ups[pk - 1].desc)}</span></div>`;
-      else if (r) up = `<div class="ups dim"><small>${tr('pick_at', { n: PICK_RANK })}: ${ups.map((u) => L(u.name)).join(' / ')}</small></div>`;
-      return `<div class="skrow${r ? '' : ' dim'}"><div class="skic">${s.icon}<small>${i + 1}</small></div><div class="sktx"><b>${L(s.name)}</b> ${rk}<p>${L(s.desc)}</p>${s.horde && r ? `<p class="horde">💀 ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small>${up}</div>${can ? `<button class="btn go plus" data-act="rank:${i}">+</button>` : ''}</div>`;
+    const c = CLASSES[P.cls], all = SKILLS[P.cls], open = (s) => P.level >= s.unlock, slotAt = (id) => P.load.indexOf(id);
+    if (!P.ranks[skSlot]) skSlot = 0; if (!all.some((s) => s.id === skSel)) skSel = P.load[skSlot];
+    const bar = (r, m) => `<span class="rk"><i style="width:${(r / m) * 100}%"></i><em>${r} / ${m}</em></span>`, keys = document.body.classList.contains('pad') && P.aim === 'pad' ? BTN_NAME : [1, 2, 3, 4], fresh = (lv) => lv > skFresh && lv <= P.level;
+    const slots = P.load.map((id, i) => {
+      const s = id && P.ranks[i] ? A.effOf(id) : null, r = P.ranks[i], n = s && runeOn(P, id);
+      if (!s) return `<div class="sslot dim"><div class="skic">🔒</div><small>${tr('locked', { n: SLOT_LEVEL[i] })}</small></div>`;
+      return `<div class="sslot${skSlot === i ? ' on' : ''}"><button class="sbig" data-act="slot:${i}" title="${L(s.name)}"><span class="skic">${s.icon}<small>${keys[i]}</small></span><b>${L(s.name)}</b><em>${n ? '◆ ' + L(RUNES[id][n - 1].name) : '&nbsp;'}</em></button>${bar(r, MAX_RANK)}${P.points > 0 && r < MAX_RANK ? `<button class="btn go plus" data-act="rank:${i}" aria-label="+">+</button>` : ''}</div>`;
     }).join('');
+    const pool = all.map((s) => { const at = slotAt(s.id), news = fresh(s.unlock) || RUNES[s.id].some((r, n) => fresh(runeLevel(s, n + 1))); return `<button class="skb${s.id === skSel ? ' on' : ''}${open(s) ? '' : ' dim'}${at >= 0 ? ' in' : ''}" data-act="skill:${s.id}"><span>${open(s) ? s.icon : '🔒'}</span><b>${L(s.name)}</b>${at >= 0 ? `<small>${keys[at]}</small>` : ''}${news ? '<i class="dot"></i>' : ''}</button>`; }).join('');
+    const s0 = all.find((s) => s.id === skSel), s = A.effOf(skSel), at = slotAt(skSel), n = runeOn(P, skSel);
+    const rune = (r, k) => { const lv = k ? runeLevel(s0, k) : 0, ok = P.level >= Math.max(lv, s0.unlock); return `<button class="rune${n === k && open(s0) ? ' on' : ''}${ok ? '' : ' dim'}" data-act="rune:${skSel}:${k}"><b>${k ? '◆' : '◇'} ${k ? L(r.name) : tr('rune_none')}${ok ? '' : ` <small>🔒 ${tr('locked', { n: lv || s0.unlock })}</small>`}${k && fresh(lv) ? ' <i class="dot"></i>' : ''}</b><span>${k ? L(r.desc) : L(s0.desc)}</span></button>`; };
+    const put = !open(s0) ? `<p class="hint">🔒 ${tr('locked', { n: s0.unlock })}</p>` : at === skSlot ? `<p class="onkey">✓ ${tr('on_key', { n: keys[at] })}</p>` : `<button class="btn go wide" data-act="put:${skSel}">${tr(at >= 0 ? 'swap_key' : 'put_key', { n: keys[skSlot], s: L(all.find((q) => q.id === P.load[skSlot]).name) })}</button>`;
+    const side = `<div class="skhead"><div class="skic">${s0.icon}</div><div><b>${L(s0.name)}</b><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div></div>${put}${skSel === 'buddy' && at >= 0 ? `<p class="horde">💀 ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<h3 class="treeh">${tr('runes')}</h3><div class="runes">${rune(null, 0)}${RUNES[skSel].map((r, k) => rune(r, k + 1)).join('')}</div>`;
     const pas = PASSIVES[P.cls].map((q, j) => {
       const r = P.pas[j], can = P.points > 0 && r < PASSIVE_MAX;
-      return `<div class="skrow pas"><div class="skic">${q.icon}</div><div class="sktx"><b>${L(q.name)}</b> <span class="rk"><i style="width:${(r / PASSIVE_MAX) * 100}%"></i><em>${r} / ${PASSIVE_MAX}</em></span><p>${L(q.desc)}</p></div>${can ? `<button class="btn go plus" data-act="pas:${j}">+</button>` : ''}</div>`;
+      return `<div class="skrow pas"><div class="skic">${q.icon}</div><div class="sktx"><b>${L(q.name)}</b> ${bar(r, PASSIVE_MAX)}<p>${L(q.desc)}</p></div>${can ? `<button class="btn go plus" data-act="pas:${j}" aria-label="+">+</button>` : ''}</div>`;
     }).join('');
     const spent = P.ranks.some((r) => r > 1) || P.pas.some((r) => r > 0);
-    return [tr('skills'), `${whose('skills')}<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p>${rows}<h3 class="treeh">${tr('passives')}</h3>${pas}<p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
+    return [tr('skills'), `${whose('skills')}<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p><div class="sslots">${slots}</div><div class="skcols"><div><h3 class="treeh">${tr('all_skills')}</h3><div class="pool">${pool}</div><div class="widepas"><h3 class="treeh">${tr('passives')}</h3>${pas}</div></div><div id="skSide">${side}</div></div><div class="slimpas"><h3 class="treeh">${tr('passives')}</h3>${pas}</div><p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
   },
   book(P) {
     const tabs = ['quests', 'pages', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
@@ -418,7 +421,10 @@ function act1(a) {
     case 'rank': A.rankUp(+arg); break;
     case 'hire': A.hire(arg); break;
     case 'build': { const b = A.build(arg); if (b) ui.toast(b.icon + ' ' + L(b.done)); break; }
-    case 'pick': A.pick(+arg, +arg2); break;
+    case 'slot': skSlot = +arg; skSel = P.load[skSlot]; sfx('ui'); break;
+    case 'skill': skSel = arg; { const at = P.load.indexOf(arg); if (at >= 0) skSlot = at; } sfx('ui'); render(); if (innerWidth < 900) $('skSide').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
+    case 'put': A.setSkill(skSlot, arg); break;
+    case 'rune': A.setRune(arg, +arg2); break;
     case 'pas': A.pasUp(+arg); break;
     case 'respec': A.respec(); break;
     case 'tab': bookTab = arg; sfx('ui'); break;
@@ -472,7 +478,7 @@ function renderTitle() {
   } else {
     const cards = CLASS_ORDER.map((c) => `<button class="ccard${pickCls === c ? ' on' : ''}" data-t="pick:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b></button>`).join('');
     const c = pickCls && CLASSES[pickCls];
-    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${c.skills.map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${heroes[pickSlot] ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
+    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${SKILLS[pickCls].map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${heroes[pickSlot] ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
     t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}${back}`;
   }
 }

@@ -40,6 +40,24 @@ for (const id of CLASS_ORDER) {
   for (const s of c.skills) { both(s.name, 'skill ' + s.id); both(s.desc, 'skill desc ' + s.id); ok(s.cost > 0 && s.cd > 0, 'skill numbers ' + s.id); if (s.minion) ok(MINIONS[s.minion], 'minion ' + s.minion); if (s.form) ok(c.forms[s.form], 'form ' + s.form); }
   ok(c.weapons.length > 0, id + ' has weapon names');
 }
+// --- skills and runes ------------------------------------------------------
+{
+  const { SKILLS, runeOn, newAt, effSkill } = await import('../src/tree.js'), { RUNES, SLOT_LEVEL, runeLevel, INSULTS, JOKES } = await import('../src/skills.js'), { POW } = (await import('../src/powers.js')).powers({ G: {}, EL: {}, MINIONS });
+  const OLD = ['raise', 'nova', 'shot', 'melee', 'dash', 'leap', 'blink', 'buff', 'heal', 'minion', 'zone', 'meteor', 'form', 'warns', 'rain'], src = (await import('node:fs')).readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ids = new Set();
+  ok(SLOT_LEVEL.length === 4 && SLOT_LEVEL[0] === 1, 'four slots, one from the start');
+  for (const id of CLASS_ORDER) {
+    ok(SKILLS[id].length === 8, id + ' can learn eight skills'); ok(SLOT_LEVEL.every((lv, i) => SKILLS[id].filter((s) => s.unlock <= lv).length > i), id + ' has something for every slot when it opens');
+    for (const s of SKILLS[id]) {
+      ok(!ids.has(s.id), 'skill id used once: ' + s.id); ids.add(s.id); both(s.name, 'skill ' + s.id); both(s.desc, 'skill desc ' + s.id);
+      const known = (q, w) => ok(POW[q.type] || src.includes(`case '${q.type}'`), `type ${q.type} of ${w}`); known(s, s.id);
+      ok(RUNES[s.id] && RUNES[s.id].length === 4, s.id + ' has four runes'); ok(new Set(RUNES[s.id].map((r) => r.name.de)).size === 4, 'rune names of ' + s.id);
+      RUNES[s.id].forEach((r, n) => { const w = `rune ${n + 1} of ${s.id}`; both(r.name, w); both(r.desc, w + ' desc'); const e = effSkill(s, r); known(e, w); ok(JSON.stringify(e) !== JSON.stringify(s), w + ' changes something'); ok(e.cost >= 0 && e.cd > 0 && Object.values(e).every((v) => typeof v !== 'number' || Number.isFinite(v)), w + ' numbers'); if (e.minion) ok(MINIONS[e.minion], w + ' minion'); if (e.form && e.type === 'form') ok(CLASSES[id].forms[e.form], w + ' form');
+        ok(!runeOn({ cls: id, level: runeLevel(s, n + 1) - 1, runes: { [s.id]: n + 1 } }, s.id) && runeOn({ cls: id, level: runeLevel(s, n + 1), runes: { [s.id]: n + 1 } }, s.id) === n + 1, w + ' opens in time'); });
+    }
+    let total = 0; for (let l = 1; l <= 40; l++) total += newAt(id, l).length; ok(total === 40, id + ' learns everything by level 40'); for (let l = 2; l <= 8; l++) ok(newAt(id, l).length, `${id} learns something on level ${l}`);
+  }
+  ok(Object.keys(RUNES).length === 56, 'runes for 56 skills'); for (const l of [INSULTS, JOKES]) l.forEach((x, i) => both(x, 'one-liner ' + i));
+}
 ok(hordeSize(1, 1) === 1 && hordeSize(2, 1) === 2 && hordeSize(3, 1) === 3, 'the horde starts with one and grows with the first levels');
 for (let l = 1; l < 80; l++) for (let r = 1; r <= 10; r++) { const n = hordeSize(l, r); ok(n >= 1 && n <= HORDE_MAX && hordeSize(l + 1, r) >= n && hordeSize(l, r + 1) >= n, `horde at ${l}/${r}`); ok(n === HORDE_MAX || (n + 1) * headShare(n + 1) > n * headShare(n), 'one more is always better'); }
 ok(CLASSES.shifter.forms.panda, 'the shapeshifter can become a panda');

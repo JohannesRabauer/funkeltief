@@ -132,6 +132,7 @@ export const CLASSES = {
     blurb: { de: 'Weckt die toten Wächter von einst und lässt sie für sich kämpfen. Hält selbst lieber Abstand.', en: 'Wakes the dead watchmen of old and lets them do the fighting. Prefers to stay well back herself.' },
     hp: 85, res: 110, dmg: 9, speed: 3.5,
     basic: { type: 'shot', rate: 0.48, range: 7.5, speed: 10, vis: 'bone', color: '#f4f0e0' },
+    forms: { bone: { basic: { type: 'melee', rate: 0.85, range: 2.3, arc: 2.4, mult: 1, slam: { radius: 2, mult: 3, knock: 1.5, stun: 0.4 } }, buff: { shield: 0.45, speed: -0.15 } } },
     skills: [
       sk({ id: 'buddy', icon: '💀', unlock: 1, cost: 25, cd: 3, type: 'summon', minion: 'skelly', max: 0, mult: 0.6, horde: 1,
         name: { de: 'Gebeinwächter', en: 'Bone Warden' }, desc: { de: 'Holt deine ganze Schar auf einmal aus der Erde, am liebsten aus den Leichen, die herumliegen. Anfangs folgt dir ein einziger Wächter, mit Stufe und Rang werden es immer mehr. Stehen schon alle, schickst du sie auf dein Ziel.', en: 'Raise your whole horde at once, from any corpses lying around if it can. You start with a single warden and get more with every level and rank. If they are all standing already, this sends them at your target.' } }),
@@ -181,16 +182,16 @@ export const CLASSES = {
   sorc: {
     name: { de: 'Sturmmagierin', en: 'Storm Mage' }, icon: '✨', color: '#4aa8ff',
     blurb: { de: 'Wirft mit Blitz, Feuer, Frost und Sternen. Auf Abstand verheerend, aus der Nähe schnell umgepustet.', en: 'Lightning, fire, frost and falling stars. Devastating at range, fragile up close.' },
-    hp: 85, grow: 16, res: 130, dmg: 13.5, speed: 3.5,
-    basic: { type: 'shot', rate: 0.45, range: 8, speed: 11, vis: 'spark', color: '#9be0ff', el: 'shock', elc: 0.14 },
+    hp: 90, grow: 17.5, res: 130, dmg: 13.5, speed: 3.5,
+    basic: { type: 'shot', rate: 0.45, range: 8, speed: 11, vis: 'spark', color: '#9be0ff', el: 'shock', elc: 0.14, mult: 1.2 },
     skills: [
       sk({ id: 'fire', icon: '🔥', unlock: 1, cost: 22, cd: 2.2, type: 'shot', el: 'burn', mult: 2.1, speed: 9, explode: 1.7, size: 0.32, vis: 'fire', color: '#ff8a3a', ground: 1, recoil: 0.3,
         name: { de: 'Feuerball', en: 'Fireball' }, desc: { de: 'Ein Feuerball mit Rückstoß. Wo er einschlägt, fliegen Trümmer, und der Boden brennt noch eine Weile weiter.', en: 'A fireball with a kick to it. Debris flies where it hits, and the ground keeps burning for a while.' } }),
-      sk({ id: 'frost', icon: '❄️', unlock: 2, cost: 28, cd: 8, type: 'nova', radius: 3.2, mult: 1.4, slow: 4, freeze: 1.6, color: '#9be0ff',
+      sk({ id: 'frost', icon: '❄️', unlock: 2, cost: 28, cd: 8, type: 'nova', radius: 3.2, mult: 1.8, slow: 4, freeze: 1.6, color: '#9be0ff',
         name: { de: 'Frostnova', en: 'Frost Nova' }, desc: { de: 'Eis bricht rings um dich aus dem Boden. Gegner erstarren, und auf der Eisfläche kommt danach kaum einer voran.', en: 'Ice breaks out of the ground all around you. Enemies freeze solid, and hardly anyone gets far on the sheet of ice it leaves behind.' } }),
-      sk({ id: 'blink', icon: '🌟', unlock: 5, cost: 20, cd: 5, type: 'blink', range: 6, line: { mult: 1.4, el: 'shock' },
+      sk({ id: 'blink', icon: '🌟', unlock: 5, cost: 20, cd: 5, type: 'blink', range: 6, line: { mult: 1.9, el: 'shock' },
         name: { de: 'Blitzsprung', en: 'Lightning Step' }, desc: { de: 'Du wirst zum Blitz und schlägst woanders wieder ein. Durch alles, was dazwischen steht, fährst du hindurch.', en: 'You turn into lightning and strike somewhere else. You go straight through anything standing in between.' } }),
-      sk({ id: 'meteor', icon: '🌠', unlock: 8, cost: 50, cd: 12, type: 'zone', range: 7, radius: 2.6, dur: 3.5, mult: 1.1, vis: 'stars', el: 'burn',
+      sk({ id: 'meteor', icon: '🌠', unlock: 8, cost: 50, cd: 12, type: 'zone', range: 7, radius: 2.6, dur: 3.5, mult: 1.45, vis: 'stars', el: 'burn',
         name: { de: 'Sternenfall', en: 'Starfall' }, desc: { de: 'Reißt Sterne vom Himmel. Jeder schlägt einen Krater, und an der Stelle bleibt kaum ein Stein auf dem anderen.', en: 'Pull stars out of the sky. Each one leaves a crater, and there is not much left of the spot afterwards.' } }),
     ],
     weapons: [{ de: 'Sturmstab', g: 'm', en: 'Storm Staff' }, { de: 'Runenzepter', g: 'n', en: 'Rune Sceptre' }],
@@ -219,7 +220,7 @@ export const CLASSES = {
   rogue: {
     name: { de: 'Schurkin', en: 'Rogue' }, icon: '🎯', color: '#3fb8a0',
     blurb: { de: 'Handarmbrust, Krähenfüße und ein loses Mundwerk. Schießt aus der Ferne und ist weg, bevor jemand zurückschlägt.', en: 'Hand crossbow, caltrops and a big mouth. Hits what she likes and is gone before it can hit back.' },
-    hp: 90, res: 100, dmg: 9, speed: 3.9,
+    hp: 95, grow: 18.5, res: 100, dmg: 9.8, speed: 3.9,
     basic: { type: 'shot', rate: 0.32, range: 8, speed: 13, vis: 'pebble', color: '#d9d2c0' },
     skills: [
       sk({ id: 'fan', icon: '🎯', unlock: 1, cost: 20, cd: 3, type: 'shot', count: 5, spread: 0.7, mult: 1.3, speed: 12, vis: 'pebble', color: '#ffe9a8', knock: 0.9, recoil: 0.7,
@@ -258,6 +259,10 @@ export const MINIONS = {
   archer: { hp: 0.32, speed: 4.0, r: 0.26, rate: 1.0, range: 6, shot: 1 },
   bonegiant: { hp: 1.6, speed: 3.3, r: 0.5, rate: 1.2, range: 1.7, slam: 1 },
   shadow: { hp: 0.6, speed: 4.6, r: 0.3, rate: 0.4, range: 1.3, blink: 1 },
+  shade: { hp: 0.8, speed: 4.4, r: 0.3, rate: 0.7, range: 1.3 },
+  tiger: { hp: 0.28, speed: 5.4, r: 0.36, rate: 0.55, range: 1.4 },
+  fox: { hp: 0.4, speed: 5.6, r: 0.28, rate: 0.5, range: 1.2 },
+  decoy: { hp: 1, speed: 0, r: 0.34, rate: 9, range: 0, taunt: 1, pull: 3, still: 1 }, // stands there and is hated
 };
 
 // ---------------------------------------------------------------- items
