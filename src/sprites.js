@@ -1,6 +1,7 @@
 // Glimmerdeep – everything is drawn with canvas shapes, no image files.
 // All sprites are drawn with the origin at the feet.
 import { ACTS } from './data.js';
+import { legendOf } from './relics.js';
 
 export const TW = 64, TH = 32, WH = 38, LOW = 10;
 export const iso = (x, y) => [(x - y) * 32, (x + y) * 16];
@@ -194,7 +195,7 @@ const ELEMENT = { dmg: '#ff7a3a', hp: '#7ee58a', armor: '#c3cad8', crit: '#ffe86
 /** The colour a weapon (or any item) glows in; null for plain gear. */
 export function itemGlow(it) {
   if (!it || !it.rar) return null;
-  if (it.leg != null) return it.slot === 'weapon' ? ['#ff6a2a', '#7ad8ff'][it.leg % 2] : ['#ffcf5a', '#b78cff'][it.leg % 2];
+  const leg = legendOf(it); if (leg) return leg.col;
   return ELEMENT[it.adj] || RAR_GLOW[it.rar];
 }
 
@@ -1015,6 +1016,10 @@ export function drawPickup(c, p, t) {
     const col = p.color;
     const g = c.createLinearGradient(0, y, 0, y - 80); g.addColorStop(0, rgba(col, 0.55)); g.addColorStop(1, rgba(col, 0));
     const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(-4, y - 80, 8, 80); c.globalCompositeOperation = op;
+    if (p.item && p.item.rar === 3) { // seen from the other end of the hall
+      const h = c.createLinearGradient(0, y, 0, y - 260); h.addColorStop(0, rgba(col, 0.8)); h.addColorStop(1, rgba(col, 0)); c.globalCompositeOperation = 'lighter'; c.fillStyle = h; const w = 7 + Math.sin(t * 5) * 2; c.fillRect(-w, y - 260, w * 2, 260); c.globalCompositeOperation = op;
+      for (let i = 0; i < 4; i++) { const k = (t * 0.5 + i / 4) % 1; star(c, Math.sin(i * 9 + t * 2) * 13, y - k * 90, 3.4 * (1 - k), col, null); } glow(c, 0, y, 34, col, 0.5);
+    }
     glow(c, 0, y, 16, col, 0.5);
     P(c, [-7, y + 5, -6, y - 4, 0, y - 8, 6, y - 4, 7, y + 5], '#4a3a2c'); P(c, [-6, y - 4, 0, y - 1, 6, y - 4], null, col, 1.6, false); E(c, 0, y - 1, 1.8, 1.8, col, INK, 1);
   }
@@ -1025,6 +1030,7 @@ export function drawShot(c, s, t) {
   const r = s.r * 30, ang = Math.atan2(((s.vx || 0) + (s.vy || 0)) * 16, ((s.vx || 0) - (s.vy || 0)) * 32);
   switch (s.vis) {
     case 'bone': c.rotate(ang); P(c, [-r - 3, -2, r + 4, 0, -r - 3, 2, -r, 0], s.color, INK, 1.3); glow(c, 0, 0, r + 7, '#7af0c0', 0.4); break;
+    case 'coin': E(c, 0, 0, (r + 2) * Math.abs(Math.cos(t * 16)) + 1, r + 2, '#e0b030', INK, 1.4); glow(c, 0, 0, r + 9, '#ffd84d', 0.4); break;
     case 'star': glow(c, 0, 0, r + 6, s.color, 0.35); star(c, 0, 0, r + 4, '#cdd4e0', INK, 4, t * 22); E(c, 0, 0, 1.4, 1.4, INK, null); break;
     case 'leaf': c.rotate(ang); P(c, [-r - 3, -1.5, r + 4, 0, -r - 3, 1.5], shade(s.color, 0.7), INK, 1.2); glow(c, 0, 0, r + 6, s.color, 0.35); break;
     case 'pebble': c.rotate(ang); P(c, [-r - 7, 0, r + 2, 0], null, INK, 3.5, false); P(c, [-r - 7, 0, r + 2, 0], null, '#8a6a4a', 1.6, false); P(c, [r, -2.5, r + 6, 0, r, 2.5], '#cdd4e0', INK, 1); break;

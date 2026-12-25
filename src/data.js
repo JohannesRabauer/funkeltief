@@ -1,5 +1,6 @@
 // Glimmerdeep – game data: acts, classes, skills, enemies, bosses, items.
 // Pure data and formulas, no DOM access, so Node can test it.
+import { legendOf, legCount } from './relics.js';
 
 export const INK = '#1c2444';
 export const FLOORS_PER_ACT = 9;
@@ -279,12 +280,7 @@ export const BASES = {
   armor: [{ de: 'Lederwams', g: 'n', en: 'Leather Jerkin' }, { de: 'Kettenhemd', g: 'n', en: 'Chain Mail' }, { de: 'Wachmantel', g: 'm', en: 'Watch Cloak' }, { de: 'Plattenharnisch', g: 'm', en: 'Plate Cuirass' }],
   charm: [{ de: 'Amulett', g: 'n', en: 'Amulet' }, { de: 'Siegelring', g: 'm', en: 'Signet Ring' }, { de: 'Talisman', g: 'm', en: 'Talisman' }, { de: 'Runenstein', g: 'm', en: 'Rune Stone' }],
 };
-export const LEGENDS = {
-  weapon: [{ de: 'Eidbrecher', en: 'Oathbreaker' }, { de: 'Letzte Schicht', en: 'The Last Shift' }],
-  hat: [{ de: 'Krone der Hundertjährigen Wache', en: 'Crown of the Hundred-Year Watch' }, { de: 'Haube des Ertrunkenen', en: "The Drowned Man’s Cowl" }],
-  armor: [{ de: 'Mantel des Abgelösten', en: 'Mantle of the Relieved' }, { de: 'Scherbenhaut', en: 'Shardskin' }],
-  charm: [{ de: 'Zahn der Aasmutter', en: "The Carrion Mother’s Fang" }, { de: 'Letzte Glut', en: 'The Last Ember' }],
-};
+export { LEGENDS, SIGNATURE, legendOf } from './relics.js';
 // affixes: value(ilvl) and weight for the "power" number
 export const AFFIX = {
   dmg: { v: (l) => 3 + 1.2 * l, w: 1, unit: '%', name: { de: 'Schaden', en: 'Damage' }, adj: { de: 'Wuchtig', en: 'Savage' } },
@@ -324,12 +320,12 @@ export function rollItem(rng, ilvl, cls, opts = {}) {
   const nBase = slot === 'weapon' ? CLASSES[cls].weapons.length : BASES[slot].length;
   item.base = Math.floor(rng() * nBase);
   item.cls = cls;
-  if (rar === 3) item.leg = Math.floor(rng() * LEGENDS[slot].length);
+  if (rar === 3) { const have = opts.have || [], l = Array.from({ length: legCount(slot) }, (_, i) => i), fresh = l.filter((i) => !have.includes(slot + i)); item.leg = (fresh.length ? fresh : l)[Math.floor(rng() * (fresh.length || l.length))]; } // rather one the hero hasn't got yet
   else item.adj = first;
   return item;
 }
 export function itemName(item, lang) {
-  if (item.leg != null) return LEGENDS[item.slot][item.leg][lang];
+  const leg = legendOf(item); if (leg) return leg[lang];
   const b = item.slot === 'weapon' ? CLASSES[item.cls].weapons[item.base] : BASES[item.slot][item.base];
   const adj = item.adj ? AFFIX[item.adj].adj : { de: 'Schlicht', en: 'Plain' };
   if (lang === 'en') return adj.en + ' ' + b.en;
@@ -341,5 +337,13 @@ export function itemPower(item) {
   return Math.round(p);
 }
 export const itemPrice = (item) => Math.round((3 + item.ilvl * 1.5) * [1, 2, 4, 8][item.rar]);
+/** An item brought up to another level keeps what it is; only the numbers grow. */
+export function temper(item, lv) {
+  const base = PRIMARY[item.slot];
+  for (const k in item.aff) { const f = base && base[0] === k ? base[1] : AFFIX[k].v; item.aff[k] = Math.max(item.aff[k], Math.round((item.aff[k] * f(lv)) / f(item.ilvl))); }
+  item.ilvl = lv; return item;
+}
+export const temperPrice = (item, lv) => Math.round(itemPrice(item) * 0.6 + 40 * (lv - item.ilvl) + 12 * lv);
+export const orderPrice = (lv) => 300 + 90 * lv;
 export const potionPrice = (maxFloor) => 12 + 4 * Math.max(1, maxFloor);
 export const bagPrice = (level) => 50 + 40 * level;

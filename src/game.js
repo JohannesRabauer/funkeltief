@@ -2,7 +2,7 @@
 import { HARD,
   ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
-  rollItem, itemName, itemPrice, potionPrice, bagPrice,
+  rollItem, itemName, itemPrice, potionPrice, bagPrice, temper, temperPrice, orderPrice,
 } from './data.js';
 import { generate, townMap } from './dungeon.js';
 import { FOLLOWERS, MAX_COMPANY, PEOPLE, QUESTS, questDef, rescueOf, TALK } from './quests.js';
@@ -11,6 +11,7 @@ import { mini, lockGame, fishGame, pigGame } from './mini.js';
 import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn, newAt, effSkill } from './tree.js';
 import { RUNES, SLOT_LEVEL, runeLevel } from './skills.js';
 import { powers } from './powers.js';
+import { relics, legendOf } from './relics.js';
 import { drawThing, drawOdd, drawLook, FLAT } from './oddities.js';
 import * as S from './sprites.js';
 import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.js';
@@ -111,7 +112,7 @@ export function recalc() {
   P.pv = pvv;
   for (const k of ['armor', 'crit', 'haste', 'move', 'cdr', 'gold']) s[k] += pvv[k] || 0;
   s.cdr = Math.min(50, s.cdr);
-  P.s = s;
+  P.s = s; P.lg = new Set(Object.values(P.equip).map((it) => legendOf(it)?.id).filter(Boolean));
   P.maxHp = Math.round((c.hp + (c.grow || 14) * (P.level - 1) + s.hp) * (1 + (pvv.hp || 0)));
   P.maxRes = c.res + (pvv.res || 0);
   P.dmg = c.dmg * (1 + 0.08 * (P.level - 1)) * (1 + s.dmg / 100) * (1 + (pvv.dmg || 0));
@@ -774,7 +775,7 @@ function hitEnemy(e, dmg, o = {}) {
   const direct = !o.dot;
   let crit = false;
   if (direct && !e.def.prop && rnd() * 100 < P.crit) { dmg *= 2 + pv('critDmg'); crit = true; }
-  dmg *= 1 + 0.15 * (P.cocoa || 0);
+  dmg *= 1 + 0.15 * (P.cocoa || 0); dmg *= relic.dmg(e); if (direct && P.lg.size) { o = { ...o }; dmg *= relic.first(e, o); }
   if (direct && !e.def.prop && P.buffs.length) {
     const st = P.buffs.find((b) => b.stealth); if (st) { if (st.used == null) { st.used = G.t; st.t = Math.min(st.t, 0.12); } dmg *= st.stealth; }
     if (B('gamble')) { const q = rnd(); if (q < 0.35) { dmg *= 0.05; o = { ...o, col: '#8a8f9c' }; } else if (q > 0.65) { dmg *= 3; o = { ...o, col: '#ff5a6e' }; } }
@@ -798,7 +799,7 @@ function hitEnemy(e, dmg, o = {}) {
   if (!e.def.prop) {
     text(e.x, e.y, dmg, o.col || (crit ? '#ffe14d' : '#ffffff'), crit);
     if (direct || G.t - (G.dotSfx || 0) > 0.14) { sfx(crit ? 'crit' : direct ? 'hit' : 'tick'); if (!direct) G.dotSfx = G.t; }
-    if (P.s.leech && direct) heal(P.s.leech);
+    if (P.s.leech && direct) heal(P.s.leech); if (direct) relic.hit(e, dmg, crit);
     if (direct) {
       // impact: a beat of hitstop, sparks flying on along the blow, a white cross where it landed
       if (G.t - (G.hsT ?? -1) > 0.1) { G.hsT = G.t; G.freeze = Math.max(G.freeze, crit ? 0.07 : 0.03); }
@@ -842,7 +843,7 @@ function kill(e) {
   if (e.boss || e.elite) flash(e.x, e.y, e.boss ? 420 : 160, e.boss ? e.def.pcol : '#ffd84d', e.boss ? 0.8 : 0.3);
   sfx(e.def.prop ? 'break' : 'poof');
   if (e.def.prop) { P.urns = (P.urns || 0) + 1; urnJoke(); if (rnd() < 0.5) dropGold(e.x, e.y, 1); else if (rnd() < 0.12) drop('heart', e.x, e.y); return; }
-  P.kills++; qEvent('kill', e.type); if (e.champ) qEvent('champ');
+  P.kills++; relic.kill(e); qEvent('kill', e.type); if (e.champ) qEvent('champ');
   if (e.elite && rnd() < 0.3) banter();
   G.freeze = Math.max(G.freeze, e.boss ? 0.14 : e.elite ? 0.09 : 0.04); shake(e.elite ? 0.3 : 0.1);
   // what is left of it
@@ -891,11 +892,14 @@ function updateCorpses(dt) {
   if (G.corpses.length && G.corpses[0].t > 16) G.corpses.shift();
 }
 function dropGold(x, y, mult) { drop('gold', x, y, { val: Math.max(1, Math.round((1.5 + rnd() * 3) * (1 + tierOf(G.floor) * 0.2) * mult * (1 + P.s.gold / 100))) }); }
+const itemCol = (it) => legendOf(it)?.col || RARITY[it.rar].color;
+/** The legendary items a hero has already. */
+const haves = (h) => [...h.inv, ...Object.values(h.equip)].filter((q) => q && q.leg != null).map((q) => q.slot + q.leg);
 /** With two players every find belongs to one of them from the start. `opts.each`: something for everybody. */
 function dropItem(x, y, opts = {}) {
   let who = heroes();
   if (mate && !opts.each) { const d = (lead.found || 0) - (mate.found || 0); who = [d > 0 ? mate : d < 0 ? lead : who[Math.floor(rnd() * 2)]]; who[0].found = (who[0].found || 0) + 1; }
-  for (const h of who) { const it = rollItem(rnd, Math.round(tierOf(G.floor)), h.cls, opts); drop('item', x, y, { item: it, color: RARITY[it.rar].color, own: mate ? h : null }); }
+  for (const h of who) { const it = rollItem(rnd, Math.round(tierOf(G.floor)), h.cls, { ...opts, have: haves(h) }); if (it.rar === 3) { sfx('streak'); flash(x, y, 260, itemCol(it), 0.7); ring(x, y, 2.4, itemCol(it), 0.8); shake(0.15); } drop('item', x, y, { item: it, color: itemCol(it), own: mate ? h : null }); }
 }
 function loot(e) {
   if (e.boss) { for (let i = 0; i < 3; i++) dropItem(e.x, e.y, { minRar: i ? 1 : 2, luck: 0.4, each: 1 }); for (let i = 0; i < 6; i++) dropGold(e.x, e.y, 2.5); drop('potion', e.x, e.y); return; }
@@ -936,13 +940,14 @@ export function hurtPlayer(dmg, src) {
   if (P.soak) { const e = P.soak.e; if (e.dead || !G.enemies.includes(e)) P.soak = null; else { G.fx.push({ k: 'bolt', x: P.x, y: P.y, x2: e.x, y2: e.y, color: EL.curse, t: 0, dur: 0.2, seed: rnd() * 99 }); hitEnemy(e, dmg * P.soak.k * 2, { dot: true, col: EL.curse }); dmg *= 1 - P.soak.k; } }
   if (B('mirror')) { const k = B('mirror'); sfx('shatter'); for (let i = 0; i < 9; i++) playerShot((i / 9) * TAU + rnd() * 0.3, { speed: 10, dmg: P.dmg * k, range: 4.5, vis: 'plate', color: '#dff4ff', size: 0.16, knock: 0.3, pierce: 1 }); }
   for (const b of P.buffs) { if (b.burst) { b.got = Math.min(P.maxHp, (b.got || 0) + dmg); dust(P.x, P.y, 0.5, 3); rumble(0.3); } if (b.shield) dmg *= b.shield; }
-  dmg = Math.max(1, Math.round(dmg));
+  dmg = Math.max(1, Math.round(relic.hurt(dmg)));
   P.hp -= dmg; P.hurtT = 0.25;
   text(P.x, P.y, '-' + dmg, '#ff5a5a', false); shake(0.28); sfx('hurt'); G.hurtFlash = 1;
   const el = src && (src.el || (src.mod && ELITE_MODS[src.mod].el) || (src.def && src.def.el));
   if (el === 'burn') { P.burnT = 3; P.burnD = dmg * 0.1; } else if (el === 'poison') { P.poisT = 5; P.poisD = dmg * 0.07; } else if (el === 'chill') P.chillT = 2.5;
   gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 4);
   if (G.touch && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(dmg > P.maxHp * 0.15 ? 60 : 25);
+  if (P.hp <= 0 && relic.save()) return;
   const again = P.hp <= 0 && P.buffs.find((b) => b.second);
   if (again) { P.buffs = P.buffs.filter((b) => b !== again); P.hp = Math.round(P.maxHp * 0.5); addBuff('up', 1.5, { invuln: 1 }); sfx('win'); flash(P.x, P.y, 320, '#ffe9a8', 0.6); novaAt(P.x, P.y, 3.4, P.dmg * 3, { color: '#ffe9a8', knock: 2.2, big: 1, weight: 1 }); text(P.x, P.y, '⏪', '#ffe9a8', true); return; }
   if (P.hp <= 0) {
@@ -1014,11 +1019,13 @@ function basicAttack(aim) {
   P.basicCd = b.rate / (1 + P.s.haste / 100 + B('haste'));
   P.atk = 1; faceAim(aim.a);
   const dmg = P.dmg * (b.mult || 1) * (1 + B('dmg'));
+  if (form) relic.basic(aim.a, dmg, null);
   if (form === 'panda') return paw(aim.a, b, dmg);
   if (form === 'bone') { P.slamT = 0.42; sfx('swing'); G.sched.push({ own: P, t: 0.16, fn: () => { if (P.dead || curForm() !== 'bone') return; novaAt(P.x + Math.cos(aim.a) * 1.2, P.y + Math.sin(aim.a) * 1.2, b.slam.radius, dmg * b.slam.mult, { knock: b.slam.knock, stun: b.slam.stun, color: '#7af0c0', big: 1, weight: 0.7 }); } }); return; }
   if (form === 'fox') return bite(aim, b, dmg);
-  if (b.type === 'melee') { sfx('swing'); meleeHit(aim.a, b.range, b.arc, dmg, b.knock || 0.25); }
-  else { sfx('shoot'); playerShot(aim.a, { speed: b.speed, dmg, range: b.range, vis: b.vis, color: b.color, el: b.el, elc: b.elc }); }
+  const shot = b.type === 'melee' ? null : { speed: b.speed, dmg, range: b.range, vis: b.vis, color: b.color, el: b.el, elc: b.elc };
+  if (!shot) { sfx('swing'); meleeHit(aim.a, b.range, b.arc, dmg, b.knock || 0.25); } else { sfx('shoot'); playerShot(aim.a, shot); }
+  relic.basic(aim.a, dmg, shot);
 }
 /** The panda: left, right, then both paws into the ground. */
 function paw(a, b, dmg) {
@@ -1045,18 +1052,19 @@ export const effOf = (id) => { const n = runeOn(P, id); return effSkill(skillOf(
 export const eff = (i) => (P.ranks[i] && P.load[i] ? effOf(P.load[i]) : null);
 const slotOf = (id) => P.load.indexOf(id);
 const pw = powers({ G, rnd, TAU, EL, MINIONS, L, dist, walk, canStand, los, moveEnt, bodyR, freeBody, text, ring, burst, shake, flash, rumble, kick, fxp, dust, debris, spike, mark, crack, gust, impact, sweep, scare, image, along, addBuff, heal, applyEl, freeze, hitEnemy, novaAt, playerShot, nearestEnemy, drop, dropGold, sfx, wake, wave, heroes, as, getAim, pv, friend, get P() { return P; }, fire: (s, i, m, aim) => fire(s, i, m, aim, 1) });
+const relic = relics({ G, rnd, TAU, L, dist, los, text, ring, burst, flash, sfx, fxp, addBuff, heal, applyEl, hitEnemy, novaAt, playerShot, getAim, curForm, foes: pw.foes, spawn: pw.spawn, get P() { return P; }, fire: (s, i, m, aim) => fire(s, i, m, aim, 1) });
 export function cast(i) {
   if (!P || P.dead || G.paused || !G.floor || P.held > 0) return;
   const s = eff(i), rank = P.ranks[i];
   if (!s) { ui.toast('🔒 ' + tr('locked', { n: SLOT_LEVEL[i] })); sfx('no'); return; }
   if (P.cds[i] > 0) return;
-  if (P.res < s.cost) { ui.toast(tr('nores')); sfx('no'); return; }
+  const cost = relic.cost(s.cost); if (P.res < cost) { ui.toast(tr('nores')); sfx('no'); return; }
   if (P.dash || P.leap) return;
   if (P === lead) learn('skill');
-  P.res -= s.cost; P.cds[i] = s.cd * (1 - P.s.cdr / 100);
+  P.res -= cost; P.cds[i] = s.cd * (1 - P.s.cdr / 100);
   if (s.type !== 'loop') P.lastCast = { s, i };
   const m = rankMult(rank); for (const q of G.minions) if (q.own === P && q.mimic && !(q.rise > 0)) { q.atk = 1; novaAt(q.x, q.y, 1.7, P.dmg * q.mimic * m, { color: '#8a7ac0', knock: 0.3 }); }
-  fire(s, i, m, getAim());
+  fire(s, i, m, getAim()); relic.cast(s, i, m);
 }
 /** Several blows of the same kind one after the other, wherever the hero happens to be by then. */
 function peal(s, dmg) { for (let k = 0; k < s.peal; k++) G.sched.push({ own: P, t: k * s.gap, fn: () => { if (P.dead) return; P.atk = 1; sfx(s.id === 'gong' ? 'clang' : 'thud'); wave(P.x, P.y, 0.3, s.radius + 0.5); if (s.id === 'quake') for (let q = 0; q < 4; q++) spike(P.x + Math.cos(q * 1.6 + k) * s.radius * 0.7, P.y + Math.sin(q * 1.6 + k) * s.radius * 0.7, 'rock', 12 + rnd() * 10, 5, 0.6); novaAt(P.x, P.y, s.radius, dmg, { knock: s.knock, stun: s.stun, el: s.el, color: s.color || (s.id === 'gong' ? '#ffe86a' : '#ffb060') }); } }); }
@@ -1268,12 +1276,12 @@ export function dodge() {
   if (!autoAim() && !(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight)) { const [wx, wy] = toWorld(mouse.x, mouse.y), d = Math.hypot(wx - P.x, wy - P.y) || 1; dx = (wx - P.x) / d; dy = (wy - P.y) / d; }
   if (P === lead) learn('dodge');
   const bear = curForm() === 'panda'; // half a ton of panda does not dodge, it rolls over people
-  P.dash = { dx, dy, left: curForm() === 'fox' ? 4 : 3.2, dmg: bear ? P.dmg * 1.4 * (1 + B('dmg')) : 0, knock: 1.6, hit: new Set(), inv: true, roll: 1 }; dust(P.x, P.y, bear ? 1 : 0.5, bear ? 9 : 5); if (bear) impact(P.x, P.y, 0.3); P.dodgeCd = B('ball') ? 0.12 : 1.5 * (1 - pv('dodge')); faceTo(P, dx, dy); sfx('swing');
+  const ox = P.x, oy = P.y; P.dash = { dx, dy, left: curForm() === 'fox' ? 4 : 3.2, dmg: bear ? P.dmg * 1.4 * (1 + B('dmg')) : 0, knock: 1.6, hit: new Set(), inv: true, roll: 1 }; dust(P.x, P.y, bear ? 1 : 0.5, bear ? 9 : 5); if (bear) impact(P.x, P.y, 0.3); P.dodgeCd = B('ball') ? 0.12 : 1.5 * (1 - pv('dodge')); faceTo(P, dx, dy); sfx('swing'); relic.dodge(ox, oy);
 }
 export function usePotion() {
   if (!P || P.dead || G.paused) return;
   if (P.potions <= 0 || P.potCd > 0 || P.hp >= P.maxHp) { sfx('no'); return; }
-  if (P === lead) learn('pot'); P.potions--; P.potCd = 4; heal(P.maxHp * 0.5); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.5), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3);
+  if (P === lead) learn('pot'); P.potions--; P.potCd = 4; heal(P.maxHp * 0.5); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.5), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3); relic.potion();
 }
 
 // ------------------------------------------------------------------ update
@@ -1288,7 +1296,7 @@ function updatePlayer(dt) {
   if (P.held > 0) P.held -= dt; if (P.zT > 0) P.zT -= dt; if (P.soak && ((P.soak.t -= dt) <= 0 || P.soak.e.dead)) P.soak = null;
   if (P.slamT > 0) P.slamT -= dt; if (P.whirl) { P.whirl.t -= dt; if (P.whirl.t <= 0) P.whirl = null; }
   if (P.buffs.some((b) => b.t <= 0)) { if (P.buffs.some((b) => b.t <= 0 && b.form)) burst(P.x, P.y, '#ffffff', 10, false); P.buffs = P.buffs.filter((b) => b.t > 0); }
-  P.crit = P.s.crit + B('crit');
+  P.crit = P.s.crit + B('crit'); relic.tick(dt);
   P.res = Math.min(P.maxRes, P.res + 9 * dt);
   if (!P.dead) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (0.008 + B('regen') / 100) * dt);
   if (P.burnT > 0 || P.poisT > 0) { P.dotT = (P.dotT || 0) - dt; if (P.dotT <= 0) { P.dotT = 0.5; const d = Math.round(((P.burnT > 0 ? P.burnD : 0) + (P.poisT > 0 ? P.poisD : 0)) * 0.5 + 0.5); if (!P.dead && d > 0) { P.hp = Math.max(1, P.hp - d); text(P.x, P.y, '-' + d, P.burnT > 0 ? EL.burn : EL.poison); } } }
@@ -1682,7 +1690,7 @@ function pickup(p, dt) {
     const magnet = p.kind === 'gold' || (p.kind === 'heart' && P.hp < P.maxHp) || (p.kind === 'potion' && P.potions < POTION_MAX);
     if (magnet && d < 2.6) { p.x += ((P.x - p.x) / d) * 9 * dt; p.y += ((P.y - p.y) / d) * 9 * dt; }
     if (d > 0.6 || P.dead) return;
-    if (p.kind === 'gold') { earn(p.val); sfx('gold'); text(P.x, P.y, '+' + p.val, '#ffd84d'); p.got = 1; }
+    if (p.kind === 'gold') { earn(p.val); relic.coin(); sfx('gold'); text(P.x, P.y, '+' + p.val, '#ffd84d'); p.got = 1; }
     else if (p.kind === 'heart') { if (P.hp < P.maxHp) { heal(P.maxHp * 0.2); sfx('potion'); p.got = 1; } }
     else if (p.kind === 'potion') { if (P.potions < POTION_MAX) { P.potions++; sfx('potion'); p.got = 1; ui.toast('🧪 ' + tr('gotpotion')); } }
     else if (p.kind === 'item') {
@@ -1841,7 +1849,7 @@ function update(dt) {
   for (let i = 0; i < crowdOf.length; i++) for (let j = i + 1; j < crowdOf.length; j++) { const a = crowdOf[i], b = crowdOf[j]; let dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) + Math.abs(dy) < 0.01) { dx = Math.cos(j * 2.4) * 0.02; dy = Math.sin(j * 2.4) * 0.02; } const d = Math.hypot(dx, dy), min = (a.r + b.r) * 0.95; if (d < min) { const p = ((min - d) / d) * 0.5; moveEnt(a, -dx * p, -dy * p, a.r * 0.8); moveEnt(b, dx * p, dy * p, b.r * 0.8); } }
   for (const m of G.minions) if (m.ally && m.hp <= 0) { m.hp = 1; m.downT = 12; burst(m.x, m.y, '#ffffff', 6, false); ui.toast('💫 ' + tr('ally_down', { s: L(m.f.name) })); }
   G.banterT = (G.banterT ?? 20) - dt; if (G.banterT <= 0) banter();
-  for (const m of G.minions) if (m.hp <= 0 || m.life <= 0) { if (m.onEnd) as(heroes().includes(m.own) ? m.own : lead, () => m.onEnd(m)); if (m.def.still) dust(m.x, m.y, 0.5, 5); else if (m.type === 'shadow' || m.type === 'shade') dust(m.x, m.y, 0.6, 7, '#3a3c52', 0.5); else if (m.type === 'tiger' || m.type === 'fox') burst(m.x, m.y, m.type === 'fox' ? '#ffb070' : '#fff6ea', 9, false); else { debris(m.x, m.y, m.def.slam ? 18 : 6, m.def.slam ? 1.1 : 0.7, '#e2d9c2'); dust(m.x, m.y, 0.5, 4); if (m.def.slam) impact(m.x, m.y, 0.7); } if (m.boom) { novaAt(m.x, m.y, 1.9, m.dmg * m.boom, { color: '#fff7d6', knock: 1 }); sfx('poof'); } }
+  for (const m of G.minions) if (m.hp <= 0 || m.life <= 0) { if (m.hp <= 0 && heroes().includes(m.own)) as(m.own, () => relic.lost(m)); if (m.onEnd) as(heroes().includes(m.own) ? m.own : lead, () => m.onEnd(m)); if (m.def.still) dust(m.x, m.y, 0.5, 5); else if (m.type === 'shadow' || m.type === 'shade') dust(m.x, m.y, 0.6, 7, '#3a3c52', 0.5); else if (m.type === 'tiger' || m.type === 'fox') burst(m.x, m.y, m.type === 'fox' ? '#ffb070' : '#fff6ea', 9, false); else { debris(m.x, m.y, m.def.slam ? 18 : 6, m.def.slam ? 1.1 : 0.7, '#e2d9c2'); dust(m.x, m.y, 0.5, 4); if (m.def.slam) impact(m.x, m.y, 0.7); } if (m.boom) { novaAt(m.x, m.y, 1.9, m.dmg * m.boom, { color: '#fff7d6', knock: 1 }); sfx('poof'); } }
   G.minions = G.minions.filter((m) => m.hp > 0 && m.life > 0);
   updateThings(dt); updateShots(dt); updateZones(dt); updatePickups(dt); updateProps(dt); updateCorpses(dt);
   for (const w of G.waves) w.t += dt; if (G.waves.length) G.waves = G.waves.filter((w) => w.t * w.sp < w.r + 1.1);
@@ -2258,9 +2266,24 @@ export function buyBag(slot) {
   if (P.inv.length >= INV_MAX) return ui.toast('🎒 ' + tr('bagfull'));
   if (P.gold < price) { sfx('no'); return ui.toast(tr('nogold')); }
   P.gold -= price;
-  const it = rollItem(rnd, Math.round(tierOf(P.maxFloor)), P.cls, { slot, luck: 0.6 });
+  const it = rollItem(rnd, Math.round(tierOf(P.maxFloor)), P.cls, { slot, luck: 0.6, have: haves(P) });
   P.inv.push(it); sfx('chest'); save();
   return it;
+}
+/** What Krimm keeps under the counter: a legendary item for the slot the hero names. */
+export const orderOpen = () => P.maxFloor > FLOORS_PER_ACT;
+export const tierNow = () => Math.round(tierOf(Math.max(1, P.maxFloor)));
+export function buyOrder(slot) {
+  const lv = tierNow(), price = orderPrice(lv); if (!orderOpen()) return;
+  if (P.inv.length >= INV_MAX) return ui.toast('🎒 ' + tr('bagfull'));
+  if (P.gold < price) { sfx('no'); return ui.toast(tr('nogold')); }
+  P.gold -= price; const it = rollItem(rnd, lv, P.cls, { slot, minRar: 3, have: haves(P) }); P.inv.push(it); sfx('streak'); save(); return it;
+}
+/** Brings a legendary item the hero wears up to today's level. */
+export function buyTemper(slot) {
+  const it = P.equip[slot], lv = tierNow(); if (!it || it.rar !== 3 || it.ilvl >= lv) return;
+  const price = temperPrice(it, lv); if (P.gold < price) { sfx('no'); return ui.toast(tr('nogold')); }
+  P.gold -= price; temper(it, lv); recalc(); sfx('clang'); save(); return it;
 }
 export function setSetting(k, v) { G.settings[k] = v; audio.sound = G.settings.sound; audio.music = G.settings.music; save(); }
 export function changeLang(l) { setLang(l); document.documentElement.lang = l; save(); }
@@ -2322,7 +2345,7 @@ export function boot() {
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ hint, learn, hordeMax, hordeCount, slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill, setRune, skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  initUI({ buyOrder, buyTemper, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill, setRune, skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
   const mouseUsed = () => { document.body.classList.remove('pad', 'keys'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.own(null); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {

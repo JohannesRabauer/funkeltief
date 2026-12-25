@@ -83,6 +83,16 @@ for (let i = 0; i < 3000; i++) {
   for (const lang of ['de', 'en']) { const n = itemName(it, lang); ok(n && !n.includes('undefined'), 'item name ' + n); }
   ok(itemPower(it) > 0 && itemPrice(it) > 0, 'item power and price');
 }
+{ // legendary items: all texts are there, all of them can drop, old saved ones still mean the same
+  const { LEGENDS, SIGNATURE, legendOf, legCount } = await import('../src/relics.js'), { temper } = await import('../src/data.js'), ids = new Set();
+  const all = [...Object.values(LEGENDS).flat(), ...CLASS_ORDER.map((c) => SIGNATURE[c])];
+  for (const g of all) { ok(!ids.has(g.id), 'legend id used once: ' + g.id); ids.add(g.id); both(g, 'legend ' + g.id); both(g.desc, 'legend desc ' + g.id); both(g.say, 'legend saying ' + g.id); }
+  ok(['oath', 'shift', 'crown', 'drown', 'relief', 'shard', 'fang', 'ember'].every((id, i) => LEGENDS[SLOTS[i >> 1]][i % 2].id === id), 'legendary items in old saves keep their names');
+  const got = new Set(); for (let i = 0; i < 4000; i++) { const it = rollItem(rnd, 1 + (i % 20), CLASS_ORDER[i % 7], { minRar: 3 }), g = legendOf(it); ok(g, 'a legendary item is one'); got.add(g.id); const p = itemPower(it); temper(it, 21); ok(itemPower(it) >= p && it.ilvl === 21, 'reworking never makes it worse'); }
+  ok(got.size === all.length, 'every legendary item can drop');
+  const have = SLOTS.flatMap((s) => Array.from({ length: legCount(s) }, (_, i) => s + i)).filter((k) => k !== 'hat3');
+  ok(rollItem(rnd, 5, 'monk', { slot: 'hat', minRar: 3, have }).leg === 3, 'rather one the hero has not got yet');
+}
 ok(seenRar.size === 4, 'all rarities drop');
 ok(rollItem(rnd, 5, 'monk', { slot: 'hat', minRar: 2 }).rar >= 2, 'minimum rarity is respected');
 

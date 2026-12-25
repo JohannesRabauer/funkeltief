@@ -1,5 +1,5 @@
 // Glimmerdeep – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, xpNeed } from './data.js';
+import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait, itemIcon } from './sprites.js';
@@ -12,6 +12,7 @@ import { BUILDS } from './tales.js';
 import { paintScene } from './scenes.js';
 import { BTN, BTN_NAME } from './pads.js';
 import { cloud, guest } from './cloud.js';
+import { legendOf } from './relics.js';
 
 let A;
 const pic = (it, c = 'pic') => `<img class="${c}" src="${itemIcon(it)}" alt="">`, slotPic = (s, cls) => pic({ slot: s, base: 0, rar: 0, cls }, 'pic inl');
@@ -36,7 +37,7 @@ export const ui = {
   loot(item, nr) {
     const P = A.getP(), better = isBetter(item, P);
     const d = document.createElement('div'); d.style.color = RARITY[item.rar].color; d.innerHTML = pic(item, 'pic inl'); d.append((better ? ' ⬆ ' : ' ') + A.nameOf(item) + (nr ? ' · ' + tr('p' + nr) : ''));
-    const log = $(nr === 2 ? 'lootlog2' : 'lootlog'); log.appendChild(d); while (log.children.length > 6) log.firstChild.remove(); setTimeout(() => d.remove(), 4000);
+    const log = $(nr === 2 ? 'lootlog2' : 'lootlog'); log.appendChild(d); while (log.children.length > 6) log.firstChild.remove(); setTimeout(() => d.remove(), 4000); if (item.rar === 3) ui.toast('✦ ' + tr('leg_found', { s: A.nameOf(item) }));
   },
   /** Whose hand is on the thing that opens a dialogue or a mini-game right now (null: nobody's in particular). */
   hand(second) { hand = second; },
@@ -286,6 +287,8 @@ function bulkBox(P) {
   return `<p class="hint">${tr('sell_pick')}</p><div class="row wrap chips">${chips}</div><div class="row"><button class="btn go" data-act="bulkask"${n ? '' : ' disabled'}>${tr('sell')}: ${n} · +${sum} 🪙</button><button class="btn" data-act="bulkoff">${tr('sell_back')}</button></div>`;
 }
 function findItem(P, id) { return P.inv.find((q) => q.id === id) || SLOTS.map((s) => P.equip[s]).find((q) => q && q.id === id); }
+/** What a legendary item does, and what people say about it. */
+const legText = (it) => { const g = legendOf(it); return g ? `<p class="leg">✦ ${L(g.desc)}</p><p class="legsay">${L(g.say)}</p>` : ''; };
 function detail(P) {
   const it = sel && findItem(P, sel);
   if (!it) return `<p class="hint">${tr('bag_hint')}</p>`;
@@ -300,7 +303,7 @@ function detail(P) {
   return `<div class="detail" style="--rc:${RARITY[it.rar].color}"><h3>${pic(it, 'pic big')} ${A.nameOf(it)}</h3>
     <p class="sub">${L(RARITY[it.rar].name)} · ${tr('slot_' + it.slot)} · ${tr('floor', { n: it.ilvl })}</p>
     <p class="pw">${tr('power')}: <b>${pw}</b> ${cur && pd ? `<em class="${pd > 0 ? 'pos' : 'neg'}">${pd > 0 ? '⬆ +' : '⬇ '}${pd}</em>` : ''}</p>
-    <ul>${rows}</ul>
+    ${legText(it)}<ul>${rows}</ul>
     <div class="row">${eq ? `<span class="tag">${tr('equipped')}</span>` : `<button class="btn go" data-act="equip">${tr('equip')}</button><button class="btn" data-act="sell">${tr('sell')} +${itemPrice(it)} 🪙</button>${A.getMate() ? `<button class="btn" data-act="give">${tr('give', { p: tr(who ? 'p1' : 'p2') })}</button>` : ''}`}</div></div>`;
 }
 const reward = (r) => ['🪙 ' + r.gold, r.point ? '✨ ' + tr('rew_point') : '', r.item ? '🎁 ' + tr('rew_item') : '', r.potions ? '🧪' : ''].filter(Boolean).join(' · ');
@@ -312,6 +315,12 @@ function questRow(P, id, board) {
 const whose = (page) => { if (!A.getMate()) return ''; const h = A.getP(); return `<p class="whose">${tr(who ? 'p2' : 'p1')} · ${L(CLASSES[h.cls].name)} · ${tr('level', { n: h.level })}</p>${page ? `<div class="tabs">${['bag', 'skills'].map((k) => `<button class="tab${page === k ? ' on' : ''}" data-act="go:${k}">${k === 'bag' ? '🎒' : '✨'} ${tr(k)}</button>`).join('')}</div>` : ''}`; };
 const bagSide = (P) => (bulk ? bulkBox(P) : detail(P) + (P.inv.length ? `<button class="btn wide" data-act="bulkon">🪙 ${tr('sell_many')}</button>` : ''));
 const devName = (d) => (d.id === 'kb' ? '⌨️ ' + tr('dev_kb') : '🎮 ' + tr('dev_pad', { n: d.n }));
+/** Under the counter: legendary items to order, and old ones made as good as new. */
+function counter(P) {
+  const lv = A.tierNow(), old = SLOTS.map((s) => P.equip[s]).filter((it) => it && it.rar === 3 && it.ilvl < lv);
+  const order = A.orderOpen() ? `<p>${tr('order_d')}</p><div class="row wrap">${SLOTS.map((s) => `<button class="btn" data-act="order:${s}"${P.gold < orderPrice(lv) ? ' disabled' : ''}>${slotPic(s, P.cls)} ${tr('slot_' + s)}</button>`).join('')}</div>` : `<p>🔒 ${tr('order_lock')}</p>`;
+  return `<div class="shoprow col"><div><b>✦ ${tr('order')}${A.orderOpen() ? ` – ${orderPrice(lv)} 🪙` : ''}</b>${order}</div></div>${old.map((it) => `<div class="shoprow"><div><b>🔨 ${tr('temper')}: ${A.nameOf(it)}</b><p>${tr('temper_d', { a: itemPower(it), b: itemPower(A.tempered(it, lv)) })}</p></div><button class="btn go" data-act="temper:${it.slot}">${temperPrice(it, lv)} 🪙</button></div>`).join('')}`;
+}
 const PANELS = {
   join(P) {
     const dev = A.devices(), mates = P.mates || {}; if (!dev.some((d) => d.id === joinDev)) joinDev = dev.length ? dev.filter((d) => d.id !== 'kb').pop().id : null;
@@ -392,11 +401,11 @@ const PANELS = {
   shop(P) {
     const bp = bagPrice(P.level), pp = potionPrice(P.maxFloor);
     const bags = SLOTS.map((s) => `<button class="btn" data-act="bag:${s}">${slotPic(s, P.cls)} ${tr('slot_' + s)}</button>`).join('');
-    const got = shopGot ? `<div class="got" style="--rc:${RARITY[shopGot.rar].color}">${tr('you_got')} ${pic(shopGot, 'pic big')} <b>${A.nameOf(shopGot)}</b> (${L(RARITY[shopGot.rar].name)}, ${tr('power')} ${itemPower(shopGot)})</div>` : '';
+    const got = shopGot ? `<div class="got" style="--rc:${RARITY[shopGot.rar].color}">${tr('you_got')} ${pic(shopGot, 'pic big')} <b>${A.nameOf(shopGot)}</b> (${L(RARITY[shopGot.rar].name)}, ${tr('power')} ${itemPower(shopGot)})${legText(shopGot)}</div>` : '';
     const quip = tr((P.town ? 'mara' : 'krimm') + (Math.floor(P.kills / 7 + P.gold) % 7)), [q1, q2] = getLang() === 'de' ? '„“' : '“”';
     return [tr(P.town ? 'shop1' : 'shop'), `${whose()}<p class="quip">${q1}${quip}${q2}</p><p class="points">🪙 <b>${P.gold}</b></p>
       <div class="shoprow"><div><b>🧪 ${tr('buy_potion')}</b><p>${tr('buy_potion_d', { n: P.potions, m: 5 })}</p></div><button class="btn go" data-act="potion">${pp} 🪙</button></div>
-      <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr(P.town ? 'buy_bag_d1' : 'buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div>${P.inv.length ? `<button class="btn wide" data-act="opsell">🪙 ${tr('sell_many')}</button>` : ''}<p class="hint">${tr('shop_sell')}</p>`];
+      <div class="shoprow col"><div><b>📦 ${tr('buy_bag')} – ${bp} 🪙</b><p>${tr(P.town ? 'buy_bag_d1' : 'buy_bag_d')}</p></div><div class="row wrap">${bags}</div>${got}</div>${counter(P)}${P.inv.length ? `<button class="btn wide" data-act="opsell">🪙 ${tr('sell_many')}</button>` : ''}<p class="hint">${tr('shop_sell')}</p>`];
   },
   way(P) {
     const i = A.G.way, a = ACTS[i], first = i * FPA + 1;
@@ -460,6 +469,8 @@ function act1(a) {
     case 'title': ui.close(); return A.toTitle();
     case 'potion': A.buyPotion(); break;
     case 'bag': shopGot = A.buyBag(arg) || shopGot; break;
+    case 'order': shopGot = A.buyOrder(arg) || shopGot; break;
+    case 'temper': A.buyTemper(arg); break;
     case 'floor': ui.close(); return A.enterFloor(+arg, +arg === P.maxFloor ? '' : 'fresh');
     case 'home': ui.close(); return A.enterTown();
   }
