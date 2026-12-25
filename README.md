@@ -4,13 +4,13 @@
 
 **Unter der Laterne wartet das Dunkel. / Beneath the lantern, the Dark is waiting.**
 
-[![Test and deploy](https://github.com/JohannesRabauer/funkeltief/actions/workflows/pages.yml/badge.svg)](https://github.com/JohannesRabauer/funkeltief/actions/workflows/pages.yml)
+[![Test and deploy](https://github.com/JohannesRabauer/glimmerdeep/actions/workflows/pages.yml/badge.svg)](https://github.com/JohannesRabauer/glimmerdeep/actions/workflows/pages.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-d9a441)](LICENSE)
 ![No dependencies](https://img.shields.io/badge/dependencies-0-4a7a5a)
 
-<a href="https://johannesrabauer.github.io/funkeltief/"><img src="docs/screenshots/title.jpg" width="820" alt="Title screen: seven heroes in front of the Great Lantern of Lanternbrook at night"></a>
+<a href="https://johannesrabauer.github.io/glimmerdeep/"><img src="docs/screenshots/title.jpg" width="820" alt="Title screen: seven heroes in front of the Great Lantern of Lanternbrook at night"></a>
 
-## [▶ Jetzt spielen / Play now](https://johannesrabauer.github.io/funkeltief/)
+## [▶ Jetzt spielen / Play now](https://johannesrabauer.github.io/glimmerdeep/)
 
 PC, Tablet, Handy / phone · 🇩🇪 🇬🇧 · keine Werbung, keine Käufe / no ads, no purchases
 
@@ -67,7 +67,7 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 
 **🎮 Drumherum**
 - Zu zweit am selben Bildschirm, mit zwei Controllern oder Controller und Tastatur; ein- und aussteigen geht jederzeit
-- Drei Spielstände im Browser, auf Wunsch zusätzlich in deinem eigenen Google Drive ([Datenschutz](https://johannesrabauer.github.io/funkeltief/privacy.html))
+- Drei Spielstände im Browser, auf Wunsch zusätzlich in deinem eigenen Google Drive ([Datenschutz](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
 ### Steuerung
 
@@ -126,7 +126,7 @@ Every class learns eight skills and carries four of them. Every skill has four r
 
 **🎮 Everything else**
 - Two players on one screen, with two controllers or a controller and the keyboard; join and leave at any time
-- Three save slots in the browser, and in your own Google Drive if you like ([privacy](https://johannesrabauer.github.io/funkeltief/privacy.html))
+- Three save slots in the browser, and in your own Google Drive if you like ([privacy](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
 ### Controls
 
