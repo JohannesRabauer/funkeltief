@@ -1,5 +1,5 @@
 // Glimmerdeep – game loop, combat, AI, input and rendering.
-import { HARD, MODES,
+import { HARD, MODES, eventOf,
   ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
   rollItem, itemName, itemPrice, potionPrice, bagPrice, temper, temperPrice, orderPrice,
@@ -12,6 +12,7 @@ import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn, newAt, effSkill } from 
 import { RUNES, SLOT_LEVEL, runeLevel } from './skills.js';
 import { powers } from './powers.js';
 import { relics, legendOf } from './relics.js';
+import { events } from './events.js';
 import { drawThing, drawOdd, drawLook, FLAT } from './oddities.js';
 import * as S from './sprites.js';
 import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.js';
@@ -253,7 +254,7 @@ function keepFloor() {
   if (G.boss && G.boss.dead && storyBoss() && !G.props.some((p) => p.kind === 'light')) { const a = actOfFloor(f); G.props.push({ kind: 'light', x: G.boss.x, y: G.boss.y, color: ACTS[a].light, act: a }); }
   const alive = G.enemies.filter((e) => !e.dead && e.hp > 0);
   for (const e of alive) { settle(e, true); if (e.boss) { e.hp = e.maxHp; e.x = G.map.boss.x; e.y = G.map.boss.y; } }
-  kept.set(f, { map: G.map, pal: G.pal, enemies: alive, pickups: G.pickups.filter((p) => !p.got), props: G.props, boss: G.boss, explored: G.explored });
+  kept.set(f, { map: G.map, pal: G.pal, enemies: alive, pickups: G.pickups.filter((p) => !p.got), props: G.props, boss: G.boss, explored: G.explored, event: G.event && G.event.kind === 'chase' ? null : G.event });
   for (const k of kept.keys()) if (Math.abs(k - f) > FLOORS_PER_ACT) kept.delete(k);
 }
 /** A free place near (x, y), at least `min` steps of space away from it and from everything in `from`. */
@@ -291,7 +292,7 @@ function loadMap(map, pal, at) {
   const along = G.minions.filter((m) => !m.ally && !m.def.still && m.hp > 0 && m.life > 0 && heroes().includes(m.own));
   G.enemies = []; G.shots = []; G.minions = along; G.pickups = []; G.zones = []; G.warns = []; G.fx = []; G.texts = []; G.sched = []; G.decals = []; G.flashes = []; G.corpses = []; G.waves = []; G.marks = []; G.gusts = []; G.things = []; G.streak = 0;
   G.props = map.props.map((p) => ({ ...p }));
-  G.boss = null; G.near = null;
+  G.boss = null; G.near = null; G.event = null; G.ink = 0;
   for (const h of heroes()) {
     if (h.dead) standUp(h, 0.5);
     h.x = (at || map.start).x; h.y = (at || map.start).y; h.dash = h.leap = h.order = h.whirl = null; h.moveTo = null; h.near = null; h.cocoa = 0; h.buffs = h.buffs.filter((b) => !b.form); letGo(h);
@@ -362,13 +363,14 @@ export function enterFloor(f, from) {
   if (map.exit) G.props.push({ kind: 'stairs', x: map.exit.x, y: map.exit.y });
   if (map.up) G.props.push({ kind: 'up', x: map.up.x, y: map.up.y, home: (f - 1) % FLOORS_PER_ACT === 0 });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); G.enemies.push(G.boss); }
-  arrive(f);
+  fate.start(eventOf(f), !map.boss && f > 2 && (f === 5 && !P.flags.thief || rnd() < 0.16)); if (f === 5) P.flags.thief = 1;
+  arrive(f); const ev = G.event; if (ev) { ui.banner(tr('ev_' + ev.kind), tr('ev_' + ev.kind + '_d')); }
 }
 function backTo(f, from) {
   const k = kept.get(f), down = k.props.find((p) => p.kind === 'stairs'); G.floor = f; P.maxFloor = Math.max(P.maxFloor, f);
   loadMap(k.map, k.pal);
   if (from === 'below' && down) { const at = clearSpot(down.x, down.y, 2); for (const h of heroes()) { h.x = at.x; h.y = at.y; } if (mate) beside(mate, lead); for (const m of G.minions) { m.x = m.own.x; m.y = m.own.y; m.px = m.x; m.py = m.y; } const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy; }
-  G.enemies = k.enemies; G.pickups = k.pickups; G.props = k.props; G.boss = k.boss; G.explored = k.explored;
+  G.enemies = k.enemies; G.pickups = k.pickups; G.props = k.props; G.boss = k.boss; G.explored = k.explored; G.event = k.event; if (k.event) G.torch.fill(0);
   for (const p of G.pickups) if (p.own && !heroes().includes(p.own)) p.own = null;
   for (const e of G.enemies) { e.prey = e.by = null; toughen(e); }
   spawnCompany(); reveal(); arrive(f);
@@ -527,10 +529,10 @@ const GORE = { puff: '#4a4450', blob: null, crystal: null, book: '#c8bc9a', ghos
 function gore(e, n, big) {
   const g = GORE[e.def.shape], col = g === null ? e.def.color : g || '#8a1420', bleeds = g === undefined;
   for (let i = 0; i < n; i++) { const a = rnd() * TAU, sp = 1 + rnd() * 3.5; G.fx.push({ k: 'p', x: e.x, y: e.y, z: 10 + rnd() * 12, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 30 + rnd() * 70, t: 0, dur: 0.45 + rnd() * 0.3, color: bleeds && i % 3 === 0 ? '#c0202e' : col, size: 2 + rnd() * 2.5 }); }
-  if (bleeds && (big || rnd() < 0.35)) decal(e.x + (rnd() - 0.5) * 0.8, e.y + (rnd() - 0.5) * 0.8, big ? 0.34 + rnd() * 0.2 : 0.12 + rnd() * 0.12, '#5a0c14');
-  else if (big && g !== 'pot') decal(e.x, e.y, 0.3, col);
+  if (bleeds && (big || rnd() < 0.2)) decal(e.x + (rnd() - 0.5) * 0.8, e.y + (rnd() - 0.5) * 0.8, big ? 0.17 + rnd() * 0.1 : 0.06 + rnd() * 0.06, '#5a0c14');
+  else if (big && g !== 'pot') decal(e.x, e.y, 0.18, col);
 }
-function decal(x, y, r, color) { if (!walk(x, y)) return; G.decals.push({ x, y, r, color, a: 0.55 + rnd() * 0.2, s: rnd() }); if (G.decals.length > 110) G.decals.shift(); }
+function decal(x, y, r, color) { if (!walk(x, y)) return; G.decals.push({ x, y, r, color, a: 0.55 + rnd() * 0.2, s: rnd() }); if (G.decals.length > 60) G.decals.shift(); }
 
 // ------------------------------------------------------------------ buffs / stats
 function B(k) { let v = 0; for (const b of P.buffs) if (b[k]) v += b[k]; return v; }
@@ -721,7 +723,8 @@ function updateEnemy1(e, dt) {
   if (gone && tgt === P) { if (e.awake && !e.boss) { e.state = 'idle'; e.wt = (e.wt || 0) - dt; if (e.wt <= 0) { e.wt = 0.5 + rnd(); e.wa = rnd() * TAU; } faceTo(e, Math.cos(e.wa), Math.sin(e.wa)); moveEnt(e, Math.cos(e.wa) * e.speed * 0.5 * dt, Math.sin(e.wa) * e.speed * 0.5 * dt, bodyR(e)); } return; }
   if (!e.awake) { if (dist(e, P) < 7 && (e.boss || los(e.x, e.y, P.x, P.y) || dist(e, P) < 3.5)) wake(e); else return; }
   // too far behind for too long: it gives up
-  if (!e.boss && !e.wag) { const far = dist(e, P) > 16 || stepsTo(e, P.x, P.y) > 32; e.farT = far ? (e.farT || 0) + dt : 0; if (e.farT > 4) return settle(e); }
+  if (e.type === 'inkcopy' && (e.out -= dt) <= 0) { e.dead = true; burst(e.x, e.y, '#2a2a4a', 14, false); return; }
+  if (!e.boss && !e.wag && e.ai !== 'thief' && e.ai !== 'bomb') { const far = dist(e, P) > 16 || stepsTo(e, P.x, P.y) > 32; e.farT = far ? (e.farT || 0) + dt : 0; if (e.farT > 4) return settle(e); }
   e.cd -= dt;
   if (e.mod === 'storm') { e.mt = (e.mt ?? 2.5) - dt; if (e.mt <= 0) { e.mt = 4.5; for (let i = 0; i < 6; i++) enemyShot(e, e.t + (i * TAU) / 6, 4, e.dmg * 0.6, EL.shock); sfx('shoot'); } }
   if (e.mod === 'swift') e.cd -= dt * 0.5;
@@ -751,6 +754,8 @@ function updateEnemy1(e, dt) {
       if (!melee(e, tgt, d, dt) && (d > 2.2 || !sees)) go();
       break;
     case 'boss': bossAI(e, tgt, d, dt, sp); break;
+    case 'thief': fate.thief(e, dt, sp); break;
+    case 'bomb': if (e.warn && e.warn.t > e.warn.delay - 1) e.sq = 0.6 + Math.sin(e.t * 30) * 0.4; if (e.warn && e.warn.t >= e.warn.delay - 0.03) { e.dead = true; burst(e.x, e.y, '#b060d8', 14, false); sfx('slam'); } break;
   }
 }
 function wake(e) {
@@ -761,7 +766,7 @@ function wake(e) {
   if (storyBoss() && !P.flags['pre' + e.type]) { P.flags['pre' + e.type] = 1; ui.dialog(STORY.BOSS_PRE[e.type]); }
 }
 function bossAI(e, tgt, d, dt, sp) {
-  const def = e.def;
+  const def = e.def; if (e.state === 'idle' && fate.boss(e, dt)) return;
   if (e.state === 'cwind') { e.st -= dt; if (e.st <= 0) { e.state = 'dash'; e.st = 0.6; e.hitP = false; } return; }
   if (e.state === 'dash') {
     const ok = moveEnt(e, e.dx * 11 * dt, e.dy * 11 * dt, 0.4);
@@ -818,9 +823,11 @@ function hitEnemy(e, dmg, o = {}) {
   e.hx = nx; e.hy = ny; e.hpow = Math.min(3, (dmg / Math.max(1, e.maxHp)) * 3 + Math.abs(o.knock || 0) + (crit ? 0.6 : 0));
   if (e.debt) { if (e.debt.dull) dmg = Math.max(1, Math.round(dmg * e.debt.dull)); e.debt.sum += Math.min(dmg, e.hp); }
   if (P.loop) P.loop.sum += Math.min(dmg, e.hp);
+  if (e.shell && !e.dead) dmg = Math.max(1, Math.round(fate.shell(e, dmg)));
   if (e.def.yard) { G.yard?.sum.push({ t: G.yard.t, d: Math.min(dmg, e.type === 'dummy' ? 1e9 : e.hp) }); e.calm = 0; if (e.type === 'dummy') e.hp = Math.max(e.hp, e.maxHp * 0.3 + dmg); }
   e.hp -= dmg; e.by = P; e.flash = 1; if (direct) e.sq = 1;
   if (e.voodoo > 0 && !o.vd) { let n = 0; for (const q of G.enemies) if (q !== e && !q.dead && !q.def.prop && n < 7 && dist(q, e) < 3.8) { n++; if (rnd() < 0.5) fxp({ k: 'bolt', x: e.x, y: e.y, x2: q.x, y2: q.y, color: EL.curse, dur: 0.14, seed: rnd() * 99 }); hitEnemy(q, dmg * 0.6, { dot: true, vd: 1, col: EL.curse, fx: e.x, fy: e.y }); } }
+  if (e.type === 'thief') fate.thiefHit(e);
   if (!e.awake) wake(e);
   if (!e.def.prop) {
     text(e.x, e.y, dmg, o.col || (crit ? '#ffe14d' : '#ffffff'), crit);
@@ -869,6 +876,7 @@ function kill(e) {
   if (e.boss || e.elite) flash(e.x, e.y, e.boss ? 420 : 160, e.boss ? e.def.pcol : '#ffd84d', e.boss ? 0.8 : 0.3);
   sfx(e.def.prop ? 'break' : 'poof');
   if (e.def.prop) { P.urns = (P.urns || 0) + 1; urnJoke(); if (rnd() < 0.5) dropGold(e.x, e.y, 1); else if (rnd() < 0.12) drop('heart', e.x, e.y); return; }
+  if (e.warn) { e.warn.friendly = 1; e.warn.t = e.warn.delay; }
   if (e.def.yard) { relic.kill(e); if (pv('lifeOnKill')) heal(P.maxHp * pv('lifeOnKill')); return; }
   P.kills++; relic.kill(e); qEvent('kill', e.type); if (e.champ) qEvent('champ');
   if (e.elite && rnd() < 0.3) banter();
@@ -929,6 +937,7 @@ function dropItem(x, y, opts = {}) {
   for (const h of who) { const it = rollItem(rnd, Math.round(tierOf(G.floor)), h.cls, { ...opts, luck: (opts.luck || 0) + mode().luck, have: haves(h) }); if (it.rar === 3) { sfx('streak'); flash(x, y, 260, itemCol(it), 0.7); ring(x, y, 2.4, itemCol(it), 0.8); shake(0.15); } drop('item', x, y, { item: it, color: itemCol(it), own: mate ? h : null }); }
 }
 function loot(e) {
+  if (e.type === 'thief') return fate.thiefLoot(e);
   if (e.boss) { for (let i = 0; i < 3; i++) dropItem(e.x, e.y, { minRar: i ? 1 : 2, luck: 0.4, each: 1 }); for (let i = 0; i < 6; i++) dropGold(e.x, e.y, 2.5); drop('potion', e.x, e.y); return; }
   if (e.champ) { dropItem(e.x, e.y, { minRar: 2, luck: 0.5, each: 1 }); dropItem(e.x, e.y, { minRar: 1, luck: 0.3 }); for (let i = 0; i < 4; i++) dropGold(e.x, e.y, 3); drop('potion', e.x, e.y); return; }
   if (e.elite) { dropItem(e.x, e.y, { minRar: 1, luck: 0.3 }); dropGold(e.x, e.y, 3); return; }
@@ -991,6 +1000,7 @@ export function hurtPlayer(dmg, src) {
       for (const h of heroes()) h.cocoa = Math.min(6, (h.cocoa || 0) + 1); ui.toast('🔥 ' + tr('cocoa', { n: P.cocoa })); flash(P.x, P.y, 260, '#ff8a3a', 0.8);
       if (G.boss && !G.boss.dead) { G.boss.hp = G.boss.maxHp; settle(G.boss); G.boss.x = G.map.boss.x; G.boss.y = G.map.boss.y; }
       for (const e of G.enemies) if (!e.boss && !e.def.prop) settle(e, true);
+      fate.fell(); G.ink = 0; if (G.boss) { G.boss.move = null; G.boss.shell = 0; G.boss.mvN = 0; } G.enemies = G.enemies.filter((e) => e.type !== 'sporecap' && e.type !== 'inkcopy');
       G.zones = []; P.moveTo = null; mouse.l = mouse.r = false; input.atk = false;
     });
   }
@@ -1079,6 +1089,7 @@ export const effOf = (id) => { const n = runeOn(P, id); return effSkill(skillOf(
 export const eff = (i) => (P.ranks[i] && P.load[i] ? effOf(P.load[i]) : null);
 const slotOf = (id) => P.load.indexOf(id);
 const pw = powers({ G, rnd, TAU, EL, MINIONS, L, dist, walk, canStand, los, moveEnt, bodyR, freeBody, text, ring, burst, shake, flash, rumble, kick, fxp, dust, debris, spike, mark, crack, gust, impact, sweep, scare, image, along, addBuff, heal, applyEl, freeze, hitEnemy, novaAt, playerShot, nearestEnemy, drop, dropGold, sfx, wake, wave, heroes, as, getAim, pv, friend, get P() { return P; }, fire: (s, i, m, aim) => fire(s, i, m, aim, 1) });
+const fate = events({ G, rnd, TAU, dist, walk, canStand, los, nav, fieldTo, clearSpot, mkEnemy, enemyShot, hurtPlayer, heroes, as, ring, burst, flash, shake, sfx, text, dust, fxp, heal, drop, dropGold, dropItem, tr, S, toast: (s) => ui.toast(s), banner: (a, b) => ui.banner(a, b), get P() { return P; } });
 const relic = relics({ G, rnd, TAU, L, dist, los, text, ring, burst, flash, sfx, fxp, addBuff, heal, applyEl, hitEnemy, novaAt, playerShot, getAim, curForm, foes: pw.foes, spawn: pw.spawn, get P() { return P; }, fire: (s, i, m, aim) => fire(s, i, m, aim, 1) });
 export function cast(i) {
   if (!P || P.dead || G.paused || !G.floor || P.held > 0) return;
@@ -1749,7 +1760,7 @@ function touchProp(p, dt) {
       ring(p.x, p.y, 2.6, EL.curse, 0.5); flash(p.x, p.y, 220, EL.curse, 0.5); shake(0.3); sfx('boss'); ui.toast('☠️ ' + tr('trap' + Math.floor(rnd() * 4)));
       dropItem(p.x, p.y, { minRar: 1, luck: 0.5, each: 1 });
     }
-    if (p.kind === 'chest' && !p.open && d < 1) { p.open = true; sfx('chest'); burst(p.x, p.y, '#ffd84d', 12); flash(p.x, p.y, 150, '#ffd84d', 0.4); dropItem(p.x, p.y, { luck: 0.3, each: 1 }); for (let i = 0; i < 4; i++) dropGold(p.x, p.y, 1.5); if (rnd() < 0.3) drop('potion', p.x, p.y); }
+    if (p.kind === 'chest' && !p.open && d < 1) { p.open = true; sfx('chest'); burst(p.x, p.y, '#ffd84d', 12); flash(p.x, p.y, 150, '#ffd84d', 0.4); dropItem(p.x, p.y, p.rich ? { minRar: 1, luck: 0.8, each: 1 } : { luck: 0.3, each: 1 }); for (let i = 0; i < (p.rich ? 12 : 4); i++) dropGold(p.x, p.y, 1.5); if (rnd() < 0.3) drop('potion', p.x, p.y); }
     else if (p.kind === 'page' && d < 0.9) { p.gone = true; P.pages.push(pageOfFloor(G.floor)); sfx('item'); save(); ui.page(pageOfFloor(G.floor)); }
     else if (p.kind === 'shrine' && !p.used && d < 1) {
       p.used = true; sfx('chest'); burst(p.x, p.y, '#f7ffb0', 16); flash(p.x, p.y, 260, '#ffe9a0', 0.6);
@@ -1841,6 +1852,7 @@ export function questText() {
     if (st >= 5) return tr('q_endless');
     return WAYS[st].town === (P.town || 0) ? L(WAYS[st].to) + ': ' + L(ACTS[st].name) : tr(P.town ? 'q_ride0' : 'q_ride1');
   }
+  if (G.event) return fate.quest();
   if (G.map.yard) return tr('q_yard', { n: G.yard.dps.toLocaleString(getLang()) });
   if (G.props.some((p) => p.kind === 'light')) return tr('q_light');
   if (G.boss && !G.boss.dead) return tr('q_boss', { s: L(G.boss.def.short) });
@@ -1852,7 +1864,7 @@ function update(dt) {
   G.t += dt; P.time = (P.time || 0) + dt;
   for (const s of G.sched) { s.t -= dt; if (s.t <= 0) { s.done = 1; as(mate && s.own === mate ? mate : lead, s.fn); } }
   if (G.sched.some((s) => s.done)) G.sched = G.sched.filter((s) => !s.done);
-  G.streakT -= dt; if (G.map.yard) tickYard(dt);
+  G.streakT -= dt; if (G.map.yard) tickYard(dt); fate.tick(dt); if (G.ink > 0) G.ink -= dt;
   for (const h of heroes()) as(h, () => { const ox = h.x, oy = h.y; updatePlayer(dt); if (mate) leash(h, ox, oy, dt); });
   G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.2; reveal(); }
   // cold blood: for everybody else the world runs slower
@@ -1942,6 +1954,7 @@ function draw(dt) {
     else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy - up * 0.6, low: G.edge[i] === 2, torch: G.torch[i] });
   }
   for (const q of G.marks) drawMark(c, q);
+  fate.drawFloor(c, x0, x1, y0, y1);
   // ground decals
   for (const d of G.decals) { const [dx, dy] = S.iso(d.x, d.y); c.globalAlpha = d.a; S.ell(c, dx, dy, d.r * 44, d.r * 21, d.color, null); S.ell(c, dx + d.r * 30 * (d.s - 0.5), dy + d.r * 16 * (d.s - 0.3), d.r * 15, d.r * 7, d.color, null); c.globalAlpha = 1; }
   for (const z of G.zones) {
@@ -1989,6 +2002,7 @@ function draw(dt) {
   }
   for (const o of G.things) drawThing(c, o, G, 2);
   // effects on top
+  fate.drawBeam(c);
   for (const f of G.fx) {
     const k = f.t / f.dur; if (drawForce(c, f)) continue;
     if (f.k === 'p') { const [fx, fy] = S.iso(f.x, f.y); c.globalAlpha = 1 - k; if (f.glow) c.globalCompositeOperation = 'lighter'; if (f.star) S.drawStar(c, fx, fy - f.z, f.size + 1.5, f.color, null); else S.ell(c, fx, fy - f.z, f.size, f.size, f.color, null); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
@@ -2028,7 +2042,7 @@ function gatherLights() {
   const town = !G.floor;
   for (const P of heroes()) {
   const [px, py] = S.iso(P.x, P.y);
-  L_(px, py - 22, (town ? 210 : 270) * fl, '#ffb070', 1, mate ? 0.2 : 0.3);
+  L_(px, py - 22, (town ? 210 : G.event && G.event.kind === 'dark' ? 165 : G.ink > 0 ? 140 : 270) * fl, '#ffb070', 1, mate ? 0.2 : 0.3);
   const wg = S.itemGlow(P.equip.weapon); if (wg && P.equip.weapon.rar >= 2) L_(px + P.face * 24, py - 30, P.equip.weapon.rar === 3 ? 130 : 90, wg, 0.5, 0.45);
   for (const b of P.buffs) if (b.shield && !b.form) L_(px, py - 20, 110, '#9be0ff', 0.5);
   }
@@ -2043,11 +2057,13 @@ function gatherLights() {
       if (near(sx, sy)) L_(sx, sy, 175 * (0.5 + 0.5 * air) * (1 + Math.sin(G.rt * 9 + i) * 0.05), '#ff9040', 0.85 * air, 0.9 * air);
     }
   }
+  if (G.event) fate.glow(L_, ...camAt().map(Math.floor));
   for (const p of G.props) {
     if (!seen(p.x, p.y)) continue;
     const [x, y] = S.iso(p.x, p.y); if (!near(x, y)) continue;
     switch (p.kind) {
       case 'portal': L_(x, y - 26, 210 + Math.sin(G.rt * 5) * 10, '#4ab0ff', 1, 1.6); break;
+      case 'lamp': L_(x, y - 34, p.lit ? 300 * fl : 46, p.lit ? '#ffc870' : '#8a90c0', p.lit ? 1 : 0.6, p.lit ? 1.2 : 0.4); break;
       case 'stairs': L_(x, y, 110, '#8a9aff', 0.6, 0.8); break;
       case 'up': L_(x, y - 14, 100, '#ffd9a0', 0.55, 0.7); break;
       case 'shrine': if (!p.used) L_(x, y - 16, 150, '#ffd84d', 0.85, 1.2); break;
@@ -2089,7 +2105,7 @@ function lighting(c) {
   if (!lcv) { lcv = document.createElement('canvas'); lctx = lcv.getContext('2d'); }
   if (lcv.width !== lw || lcv.height !== lh) { lcv.width = lw; lcv.height = lh; }
   const l = lctx, town = !G.floor;
-  const sky = G.map.sky, amb = town ? 0.66 - G.lights * 0.075 : sky ? sky[1] : 0.84;
+  const sky = G.map.sky, amb = town ? 0.66 - G.lights * 0.075 : sky ? sky[1] : G.ink > 0 ? 0.84 + 0.13 * Math.min(1, G.ink) : G.event ? (G.event.kind === 'dark' ? 0.965 : 0.88) : 0.84;
   l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, lw, lh);
   l.fillStyle = town ? `rgba(8,10,28,${amb})` : sky ? `rgba(${sky[0]},${amb})` : `rgba(4,3,10,${amb})`; l.fillRect(0, 0, lw, lh);
   if (sky) for (let i = 0; i < 4; i++) { // cloud shadows drifting over the land
@@ -2442,7 +2458,7 @@ export function boot() {
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   document.addEventListener('visibilitychange', () => { if (document.hidden && P) { save(); cloud.push().catch(() => {}); guest.push(); } });
   // developer hook for testing: open the page with ?debug
-  if (location.search.includes('debug')) window.FT = { HARD, paint: () => draw(0.02), hordeMax, hordeCount, impact, eff, effOf, setSkill, setRune, SKILLS, RUNES, runeOn, fillSlots, migrate, pw, hitEnemy, mkEnemy, heroOf: () => P, cloud, guest, joinGuest, save, toTitle, recalc, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, kept, clearSpot, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, enterYard, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
+  if (location.search.includes('debug')) window.FT = { HARD, paint: () => draw(0.02), hordeMax, hordeCount, impact, eff, effOf, setSkill, setRune, SKILLS, RUNES, runeOn, fillSlots, migrate, pw, hitEnemy, mkEnemy, heroOf: () => P, cloud, guest, joinGuest, save, toTitle, recalc, build, ui, mini, qTake, qClaim, qdef, boardList, hire, dodge, usePotion, G, get P() { return P; }, get mate() { return mate; }, join, leave, as, heroes, interact, pollPads, kept, clearSpot, walk, swapControls, save, enterFloor, enterTown, cast, gainXp, keys, mouse, input, joy, hurtPlayer, enterYard, fate, setDiff, tune, eventOf, tick: (dt) => { pollPads(dt); G.paused = ui.blocking(); if (!G.paused) update(dt); } };
   cloud.init({
     read: () => { const x = loadRaw(); return { heroes: x.heroes, gone: x.gone || {} }; },
     write: (x) => store(Object.assign(loadRaw(), { heroes: x.heroes, gone: x.gone })),

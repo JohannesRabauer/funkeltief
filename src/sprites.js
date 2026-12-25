@@ -566,6 +566,12 @@ const SHAPES = {
     P(c, [15, -6, 15, -34 - h], null, INK, 4, false); P(c, [15, -6, 15, -34 - h], null, WOOD, 1.8, false); P(c, [12, -33 - h, 15, -42 - h, 18, -33 - h], '#cdd4e0', INK, 1.3);
   },
   // urn
+  thief(c, col, t) { // small, hooded, and a sack twice its size
+    const b = Math.abs(Math.sin(t * 11)) * 3; shadow(c, 13); for (const s of [-1, 1]) P(c, [s * 3, -7 - b, s * 3 + Math.sin(t * 11) * s * 5, 0], null, INK, 4.4, false);
+    c.save(); c.translate(0, -b); E(c, -10, -22, 13, 14, '#8a6a42', INK, 2); P(c, [-14, -34, -9, -39, -4, -34], '#8a6a42', INK, 1.6); P(c, [-15, -33.6, -4, -33.6], null, '#e0b040', 2, false); for (const [x, y] of [[-16, -20], [-7, -15], [-11, -28]]) E(c, x, y, 2, 2, '#ffd84d', INK, 0.8);
+    P(c, [-5, -6, -4, -19, 8, -19, 10, -6], col, INK, 2); E(c, 5, -23, 8, 8, shade(col, 0.8), INK, 2); P(c, [0, -29, 1, -38, 10, -28], shade(col, 0.8), INK, 1.6); E(c, 8, -22.5, 5, 5.4, '#1a1420', null); for (const x of [6.4, 10.6]) E(c, x, -23, 1.3, 1.6, '#ffe14d', null); P(c, [11, -21, 17, -19.4, 11, -18.6], '#c8a080', INK, 1);
+    glow(c, -10, -24, 24, '#ffd84d', 0.35); c.restore();
+  },
   dummy(c, col, t) { // straw on a post, with a face somebody regrets
     shadow(c, 13); P(c, [0, 0, 0, -44], null, INK, 7, false); P(c, [0, 0, 0, -44], null, '#6a4a30', 4, false); P(c, [-19, -31, 19, -31], null, INK, 7, false); P(c, [-19, -31, 19, -31], null, '#6a4a30', 4, false);
     for (const s of [-1, 1]) for (let i = -1; i < 2; i++) P(c, [s * 17, -31, s * 25, -31 + i * 4], null, col, 1.8, false);
@@ -845,6 +851,9 @@ export function drawTaleMark(c, t) { const y = -62 + Math.sin(t * 2.4) * 3; glow
 // ---------------------------------------------------------------- props
 export function drawProp(c, p, t, G) {
   switch (p.kind) {
+    case 'lamp': { // a lantern on a post, cold until somebody comes
+      shadow(c, 10); P(c, [0, 0, 0, -46], null, INK, 6, false); P(c, [0, 0, 0, -46], null, '#4a4652', 3.4, false); P(c, [0, -46, 13, -46, 13, -40], null, INK, 5, false); P(c, [0, -46, 13, -46, 13, -40], null, '#4a4652', 2.6, false);
+      P(c, [8, -40, 18, -40, 20, -25, 6, -25], p.lit ? '#ffd080' : '#2a2c40', INK, 1.8); P(c, [6, -40, 13, -46, 20, -40], '#3a3642', INK, 1.4); if (p.lit) { E(c, 13, -31, 3.4, 5 + Math.sin(t * 12), '#fff2c0', null); glow(c, 13, -32, 34, '#ffb040', 0.7); } else glow(c, 13, -32, 12, '#6a7ad0', 0.25 + Math.sin(t * 3) * 0.1); break; }
     case 'dummy': SHAPES.dummy(c, '#d8b868', t); break;
     case 'chest':
       shadow(c, 15);
@@ -1039,6 +1048,7 @@ export function drawShot(c, s, t) {
   const r = s.r * 30, ang = Math.atan2(((s.vx || 0) + (s.vy || 0)) * 16, ((s.vx || 0) - (s.vy || 0)) * 32);
   switch (s.vis) {
     case 'bone': c.rotate(ang); P(c, [-r - 3, -2, r + 4, 0, -r - 3, 2, -r, 0], s.color, INK, 1.3); glow(c, 0, 0, r + 7, '#7af0c0', 0.4); break;
+    case 'rat': c.translate(0, 14); drawCreature(c, 'rat', s.color, t + (s.x || 0), { scale: 0.85, face: Math.cos(ang) < 0 ? -1 : 1 }); break;
     case 'coin': E(c, 0, 0, (r + 2) * Math.abs(Math.cos(t * 16)) + 1, r + 2, '#e0b030', INK, 1.4); glow(c, 0, 0, r + 9, '#ffd84d', 0.4); break;
     case 'star': glow(c, 0, 0, r + 6, s.color, 0.35); star(c, 0, 0, r + 4, '#cdd4e0', INK, 4, t * 22); E(c, 0, 0, 1.4, 1.4, INK, null); break;
     case 'leaf': c.rotate(ang); P(c, [-r - 3, -1.5, r + 4, 0, -r - 3, 1.5], shade(s.color, 0.7), INK, 1.2); glow(c, 0, 0, r + 6, s.color, 0.35); break;

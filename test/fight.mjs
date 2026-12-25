@@ -1,0 +1,63 @@
+// Plays the real game without a browser: old saved games, real fights with every class, every rune and every guardian.
+import { pretendBrowser } from './browser.mjs';
+const web = pretendBrowser(), KEY = 'funkeltief-save-v1';
+const { boot, newGame, continueGame, setSetting, setVol } = await import('../src/game.js');
+const { CLASS_ORDER, CLASSES, MODES, CAMPAIGN_FLOORS, setLang } = { ...(await import('../src/data.js')), ...(await import('../src/i18n.js')) };
+let checks = 0, bad = 0;
+const ok = (c, msg) => { checks++; if (!c) { bad++; if (bad < 40) console.error('✗ ' + msg); } };
+const attempt = (what, fn) => { try { return fn(); } catch (e) { ok(false, `${what}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); } };
+boot(); const FT = globalThis.FT, G = FT.G;
+/** Clicks away everything that is open: scenes, dialogs, windows. */
+const quiet = () => { for (let i = 0; i < 80 && FT.ui.blocking(); i++) { for (const id of ['storySkip', 'sleepBtn']) for (const f of document.getElementById(id).on.click || []) f({ target: { closest: () => 1 } }); for (const f of document.getElementById('sleep').on.click || []) f({ target: { closest: () => 1 } }); FT.ui.advance(); FT.ui.close(); } };
+const sane = (what) => { const P = FT.P; for (const k of ['hp', 'maxHp', 'res', 'x', 'y', 'xp', 'gold', 'level']) ok(Number.isFinite(P[k]), `${what}: ${k} is ${P[k]}`); for (const e of G.enemies) if (!Number.isFinite(e.hp + e.x + e.y + e.dmg)) { ok(false, `${what}: ${e.type} has hp ${e.hp}, dmg ${e.dmg}, at ${e.x}/${e.y}`); break; } };
+const run = (sec, each) => { for (let i = 0; i < sec * 30; i++) { if (each) each(i); FT.tick(1 / 30); if (FT.ui.blocking()) quiet(); } };
+const hero = (cls, lv, diff) => { newGame(cls, 0, diff); quiet(); const P = FT.P; for (let i = 0; i < 9; i++) P.flags['cut' + i] = 1; P.level = lv; P.ranks = [3, 3, 3, 3]; FT.fillSlots(); FT.recalc(); P.hp = P.maxHp; return P; };
+const enter = (f) => { FT.kept.clear(); FT.enterFloor(f); quiet(); };
+
+// ---------------------------------------------------------------- saved games of every age
+const item = { slot: 'weapon', cls: 'knight', rar: 3, ilvl: 5, dmg: 20, aff: { dmg: 5 }, leg: 0, id: 'x1' };
+const base = { cls: 'knight', level: 9, xp: 10, gold: 321, potions: 2, ranks: [2, 1, 1, 0], points: 1, equip: { weapon: item }, inv: [], acts: 1, flags: {}, kills: 50 };
+const cases = [
+  ['one hero, 15 floors', { hero: { ...base, maxFloor: 5, pages: [0, 3], picks: [1, 0, 0, 0] } }, 13],
+  ['three heroes, 25 floors', { heroes: [{ ...base, sv: 2, maxFloor: 6, pages: [1], picks: [2, 1, 0, 0] }, null, null] }, 9 + 3],
+  ['35 floors', { heroes: [{ ...base, sv: 3, maxFloor: 8, pages: [], picks: [] }] }, 9 + 3],
+  ['before the runes', { heroes: [{ ...base, sv: 4, maxFloor: 12, pages: [], picks: [1, 1, 1, 0], mates: { monk: { level: 5, ranks: [1, 1, 0, 0], picks: [1, 0, 0, 0] } } }] }, 12],
+  ['before difficulty and volume', { settings: { sound: true, music: false, shake: true }, heroes: [{ ...base, sv: 5, maxFloor: 20, pages: [], load: ['spin', 'rush', 'anvil', null], runes: { spin: 2 }, skSeen: 1 }] }, 20],
+  ['with something unknown in it', { heroes: [{ ...base, sv: 5, maxFloor: 10, pages: [], load: ['nosuchskill', 'rush', null, null], runes: { nosuchskill: 9 }, equip: { weapon: { ...item, leg: 99 } }, diff: 7 }] }, 10],
+];
+for (const [name, data, floor] of cases) attempt(name, () => {
+  web.store.clear(); web.store.set(KEY, JSON.stringify(data)); boot(); continueGame(0); quiet(); const P = FT.P;
+  ok(P.level === 9 && P.gold === 321 && P.kills === 50, name + ': level, gold and kills are still there'); ok(P.maxFloor === floor, `${name}: deepest floor is ${P.maxFloor}, not ${floor}`); ok(P.equip.weapon && P.equip.weapon.id === 'x1', name + ': weapon is still there'); ok(P.load.some(Boolean), name + ': has skills');
+  enter(P.maxFloor); P.hp = P.maxHp; run(2, (i) => { if (i % 10 === 0) for (let s = 0; s < 4; s++) FT.cast(s); }); sane(name); FT.save();
+  const again = JSON.parse(web.store.get(KEY)); ok(again.heroes[0].sv === 5 && again.heroes[0].maxFloor >= floor, name + ': is saved in the new form'); FT.toTitle(); continueGame(0); quiet(); ok(FT.P.maxFloor >= floor && FT.P.level >= 9, name + ': can be opened again'); FT.toTitle();
+});
+for (const junk of ['', '{', 'null', '[]', '{"heroes":[]}']) attempt('broken save ' + junk, () => { web.store.clear(); web.store.set(KEY, junk); boot(); ok(FT !== null, 'starts with a broken save'); });
+web.store.clear(); boot();
+setVol('music', 0); ok(!G.settings.music && G.settings.musicVol > 0, 'volume 0 switches music off and remembers the level'); setVol('music', 14); ok(G.settings.music && G.settings.musicVol === 10, 'volume stops at 10'); setSetting('sound', false);
+
+// ---------------------------------------------------------------- fights
+for (const cls of CLASS_ORDER) attempt('fight ' + cls, () => {
+  const P = hero(cls, 16, 1); enter(12); const foes = G.enemies.filter((e) => !e.def.prop).slice(0, 6); G.enemies = foes; foes.forEach((e, i) => { const p = FT.clearSpot(P.x + 1.6, P.y, 0.4); e.x = p.x; e.y = p.y; e.awake = true; }); let won = 0;
+  const xp = P.xp + P.level * 1e6; let t = 0; while (G.enemies.some((e) => foes.includes(e) && !e.dead) && t < 90) { run(0.5, (i) => { if (P.dead) return; P.hp = P.maxHp; const e = foes.filter((q) => !q.dead).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0]; if (e) { if (Math.hypot(e.x - P.x, e.y - P.y) > 4) { P.x = e.x; P.y = e.y; } P.dirx = Math.sign(e.x - P.x) || 1; P.diry = 0; } FT.keys.KeyF = true; if (i % 8 === 0) for (let s = 0; s < 4; s++) FT.cast(s); }); t += 0.5; }
+  FT.keys.KeyF = false; ok(t < 90, `${cls} beats six enemies (took ${t} s)`); ok(P.xp + P.level * 1e6 > xp, cls + ' learns from it'); sane('fight ' + cls);
+});
+for (const cls of CLASS_ORDER) { const P = attempt('hero ' + cls, () => hero(cls, 40, 1)); for (const s of FT.SKILLS[cls]) for (let r = 0; r <= 4; r++) attempt(`${cls} ${s.id}, rune ${r}`, () => {
+  enter(12); const near = G.enemies.filter((e) => !e.def.prop).slice(0, 5); G.enemies = near; for (const e of near) { const p = FT.clearSpot(P.x + 1.5, P.y, 0.4); e.x = p.x; e.y = p.y; e.awake = true; }
+  P.load[0] = s.id; P.runes[s.id] = r; P.dirx = 1; P.diry = 0; P.res = 999; P.cds = [0, 0, 0, 0]; P.hp = P.maxHp; FT.cast(0); run(3, () => { P.hp = P.maxHp; }); sane(`${cls} ${s.id}, rune ${r}`); }); }
+
+// ---------------------------------------------------------------- guardians, unusual floors, difficulty
+for (let a = 0; a < 5; a++) attempt('guardian ' + a, () => {
+  const P = hero('knight', 10 + a * 7, 1); enter(9 * (a + 1)); const b = G.boss; ok(b, 'there is a guardian on floor ' + 9 * (a + 1)); P.x = b.x + 2; P.y = b.y; b.awake = true; b.hp = b.maxHp * 0.7; FT.tick(1 / 30); ok(b.mvN === 1, b.type + ' uses its special move'); run(8, () => { P.hp = P.maxHp; P.dead = false; }); sane(b.type);
+  b.hp = b.maxHp * 0.7; b.move = null; b.shell = 0; P.hp = 1; FT.hurtPlayer(1e6); ok(P.dead, 'the hero can fall'); run(3); ok(!FT.P.dead && FT.P.hp > 1, 'and gets up again'); ok(b.hp === b.maxHp && !b.move, b.type + ' starts over after that');
+  FT.P.acts = a; FT.hitEnemy(b, 1e9, {}); run(4); ok(b.dead, b.type + ' can be beaten'); const l = G.props.find((p) => p.kind === 'light'); ok(l, b.type + ' leaves the flame'); if (l) { FT.P.x = l.x; FT.P.y = l.y; run(0.3); FT.interact(); run(0.3); } ok(FT.P.acts > a, `act ${a + 1} is done`);
+});
+attempt('dark floor', () => { const P = hero('rogue', 20, 1); enter(4); ok(G.event && G.event.kind === 'dark', 'floor 4 is dark'); G.enemies = []; for (const l of G.props.filter((p) => p.kind === 'lamp')) { ok(FT.walk(l.x, l.y), 'lantern can be reached'); P.x = l.x; P.y = l.y; run(0.2); } ok(!G.event && G.props.some((p) => p.rich), 'light brings a chest'); });
+attempt('chase', () => { const P = hero('rogue', 20, 1); enter(6); ok(G.event && G.event.kind === 'chase', 'the Dark comes on floor 6'); G.enemies = []; ok(!/undefined|NaN/.test(FT.fate.quest()), 'quest line'); const v = G.event; run(30); ok(P.hp < P.maxHp || v.falls > 0, 'standing still hurts'); v.at = -17; P.x = G.map.exit.x; P.y = G.map.exit.y; run(0.2); ok(!G.event, 'the stairs are the way out'); });
+attempt('thief', () => { const P = hero('rogue', 20, 1); enter(3); G.enemies = []; const e = FT.mkEnemy('thief', P.x + 1, P.y); G.enemies.push(e); const n = () => G.pickups.length; FT.hitEnemy(e, e.maxHp * 0.5, {}); ok(n() >= 4, 'the thief loses gold'); const was = n(); FT.hitEnemy(e, 1e9, {}); run(0.2); ok(e.dead && n() + 0 >= was || P.gold > 0, 'and drops the rest'); });
+attempt('difficulty', () => { const hp = MODES.map((m, i) => { hero('knight', 10, i); G.floor = 10; return FT.mkEnemy('hopshroom', 5, 5).hp; }); ok(hp[0] < hp[1] && hp[1] < hp[2], 'enemies get stronger: ' + hp); hero('knight', 10, 1); enter(10); const e = G.enemies.find((q) => !q.def.prop), h = e.maxHp; FT.setDiff(2); ok(e.maxHp > h, 'changes at once'); FT.setDiff(1); ok(Math.abs(e.maxHp - h) <= 1, 'and back'); });
+attempt('yard', () => { const P = hero('monk', 10, 1), g = P.gold; FT.enterYard(); quiet(); const e = G.enemies.find((q) => q.def.yard); for (let i = 0; i < 10; i++) { FT.hitEnemy(e, 50, {}); run(0.3); } ok(G.yard.dps > 50, 'the yard counts damage'); ok(P.gold === g, 'and pays nothing'); });
+attempt('windows', () => { hero('druid' in CLASSES ? 'druid' : CLASS_ORDER[4], 30, 1); for (const l of ['de', 'en']) { setLang(l); for (const w of ['menu', 'bag', 'skills', 'book']) { FT.ui.open(w); FT.ui.close(); } } });
+ok(!web.odd.length, 'broken texts on screen: ' + [...new Set(web.odd)].slice(0, 5).join(' // '));
+
+if (bad) { console.error(`${bad} of ${checks} checks failed`); process.exit(1); }
+console.log(`OK – ${checks} checks passed`); process.exit(0);

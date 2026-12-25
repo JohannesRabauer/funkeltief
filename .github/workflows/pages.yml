@@ -28,6 +28,8 @@ jobs:
           done
       - name: Run smoke tests (texts, data, dungeon generation)
         run: node test/smoke.mjs
+      - name: Play the game (old saves, fights, every rune, guardians)
+        run: node test/fight.mjs
 
   deploy:
     needs: test

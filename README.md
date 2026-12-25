@@ -28,7 +28,7 @@ PC, Tablet, Handy / phone · 🇩🇪 🇬🇧 · keine Werbung, keine Käufe / 
 
 ## Deutsch
 
-Glimmerdeep ist ein düsteres Action-Rollenspiel in schräger 2,5D-Ansicht. Es läuft ohne Installation im Browser und ist für Kinder ab etwa 10, für Jugendliche und für Erwachsene gedacht. Vom Ton her liegt es zwischen Torchlight und Diablo, mit trockenem Humor und ohne Splatter.
+Glimmerdeep ist ein düsteres Action-Rollenspiel in schräger 2,5D-Ansicht. Es läuft ohne Installation im Browser und ist für Kinder ab etwa 10, für Jugendliche und für Erwachsene gedacht. Vom Ton her liegt es zwischen Torchlight und Diablo, mit trockenem Humor. Es fließt ein wenig Blut, übertrieben wird es nicht.
 
 ### Worum geht es?
 
@@ -57,6 +57,7 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 - Zwei Dörfer; mit deinem Gold baut Laternenau wieder auf, vom Blumenbeet bis zum Hühnerdenkmal
 - 22 Nebenaufträge, zehn Vermisste, Kopfgelder, gemalte Zwischenszenen und ein Ende, das davon abhängt, wen du gerettet hast
 - Fünfundzwanzig verlorene Seiten, dazu Schlösser knacken, angeln und würfeln
+- Auf manchen Ebenen sind alle Lichter aus, auf anderen kommt das Dunkel hinter dir her. Und ab und zu rennt ein Dieb mit einem viel zu großen Sack vorbei
 - Nach dem Ende: der Abgrund, ein endloses Verlies
 
 **⚔️ Der Kampf**
@@ -64,8 +65,12 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 - Feuer, Gift, Frost, Fluch und Blitz
 - Bis zu drei Gefährten aus sechs, darunter ein Hund
 - Beute in vier Seltenheiten; was du anlegst, ist an der Figur zu sehen
+- 27 legendäre Gegenstände, von denen jeder seine eigene Regel mitbringt. Krimm bestellt sie dir, wenn du genug Gold hinlegst
+- Fünf Wächter, und jeder hebt sich etwas Gemeines für später auf
 
 **🎮 Drumherum**
+- Drei Schwierigkeitsgrade, jederzeit zu wechseln, und ein Übungsplatz mit Strohpuppen hinter jedem Dorf
+- Eigene Musik für jeden Ort und jeden Wächter
 - Zu zweit am selben Bildschirm, mit zwei Controllern oder Controller und Tastatur; ein- und aussteigen geht jederzeit
 - Drei Spielstände im Browser, auf Wunsch zusätzlich in deinem eigenen Google Drive ([Datenschutz](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
@@ -88,7 +93,7 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 
 ## English
 
-Glimmerdeep is a grim action RPG in an isometric 2.5D view. It runs in the browser with nothing to install and is meant for players from about 10 up, adults included. The tone is somewhere between Torchlight and Diablo, with dry humour and no gore.
+Glimmerdeep is a grim action RPG in an isometric 2.5D view. It runs in the browser with nothing to install and is meant for players from about 10 up, adults included. The tone is somewhere between Torchlight and Diablo, with dry humour. There is a little blood, but nothing excessive.
 
 ### What is it about?
 
@@ -117,6 +122,7 @@ Every class learns eight skills and carries four of them. Every skill has four r
 - Two villages; Lanternbrook rebuilds with your gold, from flower beds to a monument to the hen
 - 22 side quests, ten missing people, bounties, painted cutscenes and an ending that depends on who you rescued
 - Twenty-five lost pages, plus lock picking, fishing and dice
+- On some floors all the lights are out, on others the Dark comes after you. And now and then a thief runs past with a sack that’s far too big for him
 - After the ending: the Abyss, an endless dungeon
 
 **⚔️ The fighting**
@@ -124,8 +130,12 @@ Every class learns eight skills and carries four of them. Every skill has four r
 - Fire, poison, frost, curse and lightning
 - Up to three companions out of six, one of them a dog
 - Loot in four rarities, and what you equip shows on your character
+- 27 legendary items, each with a rule of its own. Krimm will order them for you if you put enough gold on the counter
+- Five guardians, each saving something nasty for later
 
 **🎮 Everything else**
+- Three levels of difficulty you can change at any time, and a training yard full of straw dummies behind each village
+- Music of its own for every place and every guardian
 - Two players on one screen, with two controllers or a controller and the keyboard; join and leave at any time
 - Three save slots in the browser, and in your own Google Drive if you like ([privacy](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
@@ -153,6 +163,7 @@ Plain static files: no build step, no dependencies. The game draws all its graph
 ```sh
 node tools/serve.mjs       # then open http://127.0.0.1:8765 (or pass another port)
 node test/smoke.mjs        # checks texts, data, skills and dungeon generation
+node test/fight.mjs        # plays the real game without a browser: old saves, fights, every rune, guardians
 ```
 
 Every push to `main` runs the tests and then publishes the game to GitHub Pages ([pages.yml](.github/workflows/pages.yml)).
@@ -167,13 +178,15 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/skills.js` | the second four skills of every class and all 224 runes, in both languages |
 | `src/tree.js` | traits, and how a rune changes a skill |
 | `src/powers.js`, `src/oddities.js` | what the stranger skills do, and how they look |
+| `src/relics.js` | the legendary items and what they do |
+| `src/events.js` | dark floors, the chase, the thief and the guardians’ special moves |
 | `src/force.js` | how the world reacts to a blow: rippling floor, cracks, debris, wind |
 | `src/dungeon.js` | dungeon and village generation |
 | `src/sprites.js`, `src/scenes.js` | tiles, heroes, creatures and props; painted scenes |
 | `src/story.js`, `src/tales.js` | lore, dialogs and chronicle; cutscenes and village tales |
 | `src/i18n.js` | interface texts in both languages |
 | `src/ui.js` | HUD, menus, dialogs, title screen |
-| `src/audio.js` | sound effects and music |
+| `src/audio.js`, `src/music.js` | sound effects; the scores and the band that plays them |
 
 </details>
 
@@ -184,6 +197,7 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 |---|---|
 | `tools/bot.js` | plays the story by itself, with random skills and runes if you like |
 | `tools/runes.js` | tries every skill with every rune: errors, damage and pictures |
+| `tools/relictest.js` | how much each legendary item changes a fight |
 | `tools/arena.js` | puts a hero in a room full of enemies to look at skills |
 | `tools/gallery.js` | a dressing room: every hero with every piece of equipment |
 | `tools/duotest.js`, `tools/pads.js` | two players at once, the second one by a pretend controller |

@@ -56,6 +56,12 @@ export const WAYS = [
 export const zoneName = (f) => (isWild(f) ? WILDS[actOfFloor(f)] : ACTS[actOfFloor(f)]).name;
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;
+/** Two floors of every act play by other rules: on one the lights are out, on the other the Dark comes after you. In the depths it is up to chance. */
+export const eventOf = (f) => {
+  if (isBossFloor(f) || isWild(f)) return null; const i = (f - 1) % FLOORS_PER_ACT, odd = actOfFloor(f) % 2;
+  if (f > CAMPAIGN_FLOORS) return [null, 'dark', null, 'chase', null][(f * 7) % 5];
+  return i === 3 ? (odd ? 'chase' : 'dark') : i === 5 ? (odd ? 'dark' : 'chase') : null;
+};
 /** Good gear comes quickly in the first act, so the Dark has to catch up quickly too: grows over the first six floors, stays for the act, then lets go of a part of it again. */
 const swell = (f, k) => 1 + k * Math.min(1, (Math.max(1, f) - 1) / 5) * (1 - 0.4 * Math.max(0, Math.min(1, (f - 10) / 8)));
 export const hpScale = (f) => HARD.hp * swell(f, HARD.hpUp) * Math.pow(1.15, tierOf(f) - 1);
@@ -108,6 +114,9 @@ export const ENEMIES = {
   scribe: { name: { de: 'Ertrunkener Schreiber', en: 'Drowned Scribe' }, shape: 'scribe', color: '#5a6a9a', r: 0.36, hp: 32, dmg: 8, speed: 1.9, ai: 'cast', xp: 10 },
   hound: { name: { de: 'Schattenhund', en: 'Shadow Hound' }, shape: 'hound', color: '#b78cff', r: 0.38, hp: 36, dmg: 7, speed: 3.8, ai: 'chase', xp: 10 },
   eye: { name: { de: 'Wachauge', en: 'Watching Eye' }, shape: 'eye', color: '#e0a83e', r: 0.34, hp: 26, dmg: 8, speed: 1.8, ai: 'shoot', pcol: '#ffd84d', fly: 1, xp: 10 },
+  thief: { name: { de: 'Schatzdieb', en: 'Treasure Thief' }, shape: 'thief', color: '#5a6a4a', r: 0.32, hp: 150, dmg: 0, speed: 3.15, ai: 'thief', xp: 40 },
+  sporecap: { name: { de: 'Sporenkapsel', en: 'Spore Cap' }, shape: 'shroom', color: '#b060d8', r: 0.34, hp: 26, dmg: 0, speed: 0, ai: 'bomb', xp: 0 },
+  inkcopy: { name: { de: 'Corvin?', en: 'Corvin?' }, shape: 'ghost', color: '#6a6ab0', r: 0.95, hp: 16, dmg: 6, speed: 2, ai: 'shoot', pcol: '#4a4a7a', xp: 0 },
   // the training yard: the big ones never give in, the rats fall over and get up again
   dummy: { name: { de: 'Strohmann', en: 'Straw Man' }, shape: 'dummy', color: '#d8b868', r: 0.46, hp: 9000, dmg: 0, speed: 0, ai: 'dummy', xp: 0, yard: 1 },
   strawrat: { name: { de: 'Strohratte', en: 'Straw Rat' }, shape: 'rat', color: '#d8b868', r: 0.36, hp: 24, dmg: 0, speed: 0, ai: 'dummy', xp: 0, yard: 1 },

@@ -198,5 +198,6 @@ ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind ==
   const { THEMES } = await import('../src/music.js'); for (const id of ['title', 'town', 'town1', 'cellar', 'grotto', 'mines', 'library', 'castle', 'boss0', 'boss1', 'boss2', 'boss3', 'boss4']) ok(THEMES[id], 'piece ' + id);
   for (const [id, t] of Object.entries(THEMES)) for (const [v, s] of Object.entries(t)) if (typeof s === 'string') for (const b of s.split('|')) ok(b.length === t.bar && /^[0-9a-ex.]+$/.test(b), `score of ${id}, ${v}: ${b}`);
 }
+{ const { eventOf, isWild, CAMPAIGN_FLOORS } = await import('../src/data.js'); let n = 0; for (let f = 1; f <= 90; f++) { const v = eventOf(f); ok(!v || (!isBossFloor(f) && !isWild(f)), 'no special rules on floor ' + f); if (v && f <= CAMPAIGN_FLOORS) n++; } ok(n === 10, 'two unusual floors in every act'); }
 { const { MODES } = await import('../src/data.js'); ok(MODES.length === 3 && MODES[1].hp === 1 && MODES[1].dmg === 1, 'the middle difficulty changes nothing'); for (const m of MODES) { both(m.name, 'difficulty'); both(m.desc, 'difficulty text'); } }
 console.log(`OK – ${checks} checks passed`);
