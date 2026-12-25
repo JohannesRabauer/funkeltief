@@ -1,5 +1,5 @@
 // Glimmerdeep – game loop, combat, AI, input and rendering.
-import { HARD,
+import { HARD, MODES,
   ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
   rollItem, itemName, itemPrice, potionPrice, bagPrice, temper, temperPrice, orderPrice,
@@ -15,7 +15,7 @@ import { relics, legendOf } from './relics.js';
 import { drawThing, drawOdd, drawLook, FLAT } from './oddities.js';
 import * as S from './sprites.js';
 import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.js';
-import { sfx, audio, unlockAudio, setMusicKey } from './audio.js';
+import { sfx, audio, unlockAudio, setMusic, setVolume } from './audio.js';
 import * as STORY from './story.js';
 import { tr, L, setLang, getLang } from './i18n.js';
 import { ui, initUI } from './ui.js';
@@ -24,21 +24,21 @@ import { cloud, guest } from './cloud.js';
 
 const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls'];
+const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
   mode: 'title', paused: false, t: 0, rt: 0, floor: 0, map: null, tiles: null, explored: null, edge: null, dist: null,
   enemies: [], shots: [], minions: [], pickups: [], props: [], zones: [], warns: [], fx: [], texts: [], sched: [], decals: [], flashes: [], corpses: [], waves: [], marks: [], gusts: [], things: [], kick: { x: 0, y: 0 }, punch: 0, torch: null, streak: 0, streakT: 0,
   boss: null, cam: { x: 0, y: 0 }, trauma: 0, freeze: 0, near: null, lights: 0, zoom: 1, touch: false,
-  settings: { sound: true, music: true, shake: true }, flowT: 0, saveT: 0, mapT: 0,
+  settings: { sound: true, music: true, soundVol: 8, musicVol: 8, shake: true }, flowT: 0, saveT: 0, mapT: 0,
 };
 export let P = null; // the hero the code is acting for right now; outside of as() always the first player
 
 // ------------------------------------------------------------------ two players
 // `lead` owns the saved game. `mate` is the second player: own hero, own bag, but everything about the world is read from and written to the lead.
 let lead = null, mate = null;
-const SHARED = ['gold', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time'];
+const SHARED = ['gold', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'diff'];
 const MATE_KEYS = ['cls', 'level', 'xp', 'potions', 'ranks', 'points', 'equip', 'inv', 'load', 'runes', 'skSeen', 'pas'];
 // A guest is a second player with a hero from their own account: own gold, and nothing about their own story changes while they help out here.
 const GUEST_KEYS = [...MATE_KEYS, 'gold'];
@@ -128,9 +128,9 @@ function matchLead(c, s) {
 }
 
 // ------------------------------------------------------------------ start / travel
-export function newGame(cls, i = 0) {
+export function newGame(cls, i = 0, diff = 1) {
   slot = i; if (loadRaw().heroes[i]) deleteSlot(i);
-  mate = null; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls)); lead.flags.teach = 1; strolled = 0;
+  mate = null; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls)); lead.flags.teach = 1; lead.diff = diff; strolled = 0;
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
   enterTown(true);
@@ -319,7 +319,6 @@ export function enterTown(first) {
   for (const p of G.props) if (p.kind === 'cart') p.goal = P.acts < 5 && WAYS[P.acts].town !== (P.town || 0);
   spawnHens(); if (!P.town) placeBuilds();
   for (const h of heroes()) { h.hp = h.maxHp; h.res = h.maxRes; } spawnCompany();
-  setMusicKey(0);
   // a flame has come home: show what it changes, once
   if (P.acts >= 1 && P.acts <= 4 && !P.town && !P.flags['cut' + P.acts] && !P.flags['oma' + P.acts]) { P.flags['cut' + P.acts] = 1; const n = P.acts; ui.story(TALES.HOMECOMING[n - 1], () => ui.banner(tr('town'), tr('home_sub' + n))); }
   if (P.town && !P.flags.grey) { P.flags.grey = 1; G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(TALK.grey) }); }
@@ -332,7 +331,7 @@ export function enterYard() {
   G.floor = Math.max(1, P.maxFloor - (isBossFloor(P.maxFloor) ? 1 : 0));
   const map = yardMap(); loadMap(map, WILDS[0].pal); G.explored.fill(1);
   for (const s of map.spawns) { const e = mkEnemy(s.type, s.x, s.y); e.home = s; G.enemies.push(e); }
-  G.yard = { sum: [], dps: 0, t: 0 }; spawnCompany(); setMusicKey(0); sfx('stairs'); ui.banner(tr('yard'), tr('yard_sub'));
+  G.yard = { sum: [], dps: 0, t: 0 }; spawnCompany(); sfx('stairs'); ui.banner(tr('yard'), tr('yard_sub'));
 }
 /** Straw men stay where they are and rats get up again; counts what the heroes deal. */
 function tickYard(dt) {
@@ -376,7 +375,6 @@ function backTo(f, from) {
 }
 function arrive(f) {
   const a = actOfFloor(f), act = ACTS[a], map = G.map;
-  setMusicKey([0, 3, 5, -2, -4][a]);
   sfx('stairs');
   const depth = f > CAMPAIGN_FLOORS;
   ui.banner(depth ? tr('depths') : L(zoneName(f)), tr('floor', { n: f }) + (map.boss ? ' · ' + L(BOSSES[act.boss].short) : ''));
@@ -596,6 +594,14 @@ function applyEl(e, el, pow) {
 
 // ------------------------------------------------------------------ enemies
 /** The more people come along, the more the Dark puts up against them. */
+/** The difficulty of the running game. */
+export const mode = () => MODES[lead?.diff ?? 1] || MODES[1];
+/** Can be changed at any time; whoever is still standing changes along with it. */
+export function setDiff(n) {
+  const was = mode(); lead.diff = n; const now = mode(); kept.clear();
+  if (!G.map?.yard) for (const e of G.enemies) if (!e.dead && !e.def.prop) { const k = now.hp / was.hp; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e.dmg *= now.dmg / was.dmg; }
+  sfx('ui'); save();
+}
 const crowd = (boss) => 1 + (boss ? 0.06 : 0.12) * (P && P.comp ? P.comp.length : 0) + (mate ? (boss ? HARD.duoBoss : HARD.duoHp) : 0);
 /** Fits a creature that is already there to the number of players, when somebody joins, leaves or comes back. */
 function toughen(e) {
@@ -609,15 +615,15 @@ function mkEnemy(type, x, y, elite, champ) {
 }
 function mkEnemy0(type, x, y, elite, champ) {
   const d = ENEMIES[type], f = Math.max(1, G.floor);
-  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd()) * (champ ? 10 : elite ? 3.5 : 1)), duo = mate ? HARD.duoDmg : 1;
-  return { many: crowd(), duo, type, def: d, champ: !!champ, x, y, hx0: x, hy0: y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * duo * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
+  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd() * (d.yard ? 1 : mode().hp)) * (champ ? 10 : elite ? 3.5 : 1)), duo = mate ? HARD.duoDmg : 1;
+  return { many: crowd(), duo, type, def: d, champ: !!champ, x, y, hx0: x, hy0: y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * duo * mode().dmg * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 // measured with nine bot campaigns: the first four guardians were too tame, the last one a wall
 const BOSS_DMG = [1.3, 1.35, 1.35, 1.25, 0.86];
 function mkBoss(type, x, y) {
   const d = BOSSES[type], f = G.floor, a = actOfFloor(f), main = f <= CAMPAIGN_FLOORS;
-  const hp = Math.round(d.hp * 6.4 * HARD.bossHp * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(true)), duo = mate ? HARD.duoDmg : 1;
-  return { many: crowd(true), duo, type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * HARD.bossDmg * duo * dmgScale(f) * (main ? BOSS_DMG[a] : 1), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
+  const hp = Math.round(d.hp * 6.4 * HARD.bossHp * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(true) * mode().hp), duo = mate ? HARD.duoDmg : 1;
+  return { many: crowd(true), duo, type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * HARD.bossDmg * duo * mode().dmg * dmgScale(f) * (main ? BOSS_DMG[a] : 1), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
 }
 function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face = s > 0 ? 1 : -1; }
 /** Straight ahead, for backing off. Everything that wants to arrive somewhere uses nav(). */
@@ -888,7 +894,7 @@ function kill(e) {
   G.streak = G.streakT > 0 ? G.streak + 1 : 1; G.streakT = 2.8;
   if (STREAKS.includes(G.streak)) { text(P.x, P.y, tr('streak' + G.streak), '#ff9a3a', true); sfx('streak'); flash(P.x, P.y, 200, '#ff9a3a', 0.4); dropGold(P.x, P.y, G.streak / 4); }
   if (P.kills === 500 || P.kills === 2000) ui.toast('💀 ' + tr('kills' + P.kills));
-  const xp = (e.boss ? e.def.xp : e.def.xp * (e.champ ? 14 : e.elite ? 4 : 1)) * xpScale(G.floor);
+  const xp = (e.boss ? e.def.xp : e.def.xp * (e.champ ? 14 : e.elite ? 4 : 1)) * xpScale(G.floor) * mode().xp;
   if (e.def.split) for (let i = 0; i < 2; i++) { const k = mkEnemy(e.def.split, e.x + (rnd() - 0.5) * 0.6, e.y + (rnd() - 0.5) * 0.6); k.awake = true; if (canStand(k.x, k.y, 0.25)) G.enemies.push(k); }
   if (!e.noLoot) loot(e);
   gainXp(e.noLoot ? xp * 0.4 : xp);
@@ -912,7 +918,7 @@ function updateCorpses(dt) {
   }
   if (G.corpses.length && G.corpses[0].t > 16) G.corpses.shift();
 }
-function dropGold(x, y, mult) { if (G.map.yard) return; drop('gold', x, y, { val: Math.max(1, Math.round((1.5 + rnd() * 3) * (1 + tierOf(G.floor) * 0.2) * mult * (1 + P.s.gold / 100))) }); }
+function dropGold(x, y, mult) { if (G.map.yard) return; drop('gold', x, y, { val: Math.max(1, Math.round((1.5 + rnd() * 3) * (1 + tierOf(G.floor) * 0.2) * mult * mode().gold * (1 + P.s.gold / 100))) }); }
 const itemCol = (it) => legendOf(it)?.col || RARITY[it.rar].color;
 /** The legendary items a hero has already. */
 const haves = (h) => [...h.inv, ...Object.values(h.equip)].filter((q) => q && q.leg != null).map((q) => q.slot + q.leg);
@@ -920,7 +926,7 @@ const haves = (h) => [...h.inv, ...Object.values(h.equip)].filter((q) => q && q.
 function dropItem(x, y, opts = {}) {
   let who = heroes();
   if (mate && !opts.each) { const d = (lead.found || 0) - (mate.found || 0); who = [d > 0 ? mate : d < 0 ? lead : who[Math.floor(rnd() * 2)]]; who[0].found = (who[0].found || 0) + 1; }
-  for (const h of who) { const it = rollItem(rnd, Math.round(tierOf(G.floor)), h.cls, { ...opts, have: haves(h) }); if (it.rar === 3) { sfx('streak'); flash(x, y, 260, itemCol(it), 0.7); ring(x, y, 2.4, itemCol(it), 0.8); shake(0.15); } drop('item', x, y, { item: it, color: itemCol(it), own: mate ? h : null }); }
+  for (const h of who) { const it = rollItem(rnd, Math.round(tierOf(G.floor)), h.cls, { ...opts, luck: (opts.luck || 0) + mode().luck, have: haves(h) }); if (it.rar === 3) { sfx('streak'); flash(x, y, 260, itemCol(it), 0.7); ring(x, y, 2.4, itemCol(it), 0.8); shake(0.15); } drop('item', x, y, { item: it, color: itemCol(it), own: mate ? h : null }); }
 }
 function loot(e) {
   if (e.boss) { for (let i = 0; i < 3; i++) dropItem(e.x, e.y, { minRar: i ? 1 : 2, luck: 0.4, each: 1 }); for (let i = 0; i < 6; i++) dropGold(e.x, e.y, 2.5); drop('potion', e.x, e.y); return; }
@@ -2309,7 +2315,15 @@ export function buyTemper(slot) {
   const price = temperPrice(it, lv); if (P.gold < price) { sfx('no'); return ui.toast(tr('nogold')); }
   P.gold -= price; temper(it, lv); recalc(); sfx('clang'); save(); return it;
 }
-export function setSetting(k, v) { G.settings[k] = v; audio.sound = G.settings.sound; audio.music = G.settings.music; save(); }
+export function setSetting(k, v) { G.settings[k] = v; setVolume(G.settings); save(); }
+/** k: 'sound' or 'music', n: 0 (off) to 10. */
+export function setVol(k, n) { n = clamp(n, 0, 10); G.settings[k] = n > 0; if (n) G.settings[k + 'Vol'] = n; setVolume(G.settings); save(); }
+/** Which piece belongs to this moment. */
+const ACT_MUSIC = ['cellar', 'grotto', 'mines', 'library', 'castle'];
+function tune() {
+  if (G.mode !== 'play' || !P) return 'title'; if (!G.floor || G.map.yard) return lead.town ? 'town1' : 'town';
+  const a = actOfFloor(G.floor); return G.boss && G.boss.awake && !G.boss.dead ? 'boss' + a : ACT_MUSIC[a];
+}
 export function changeLang(l) { setLang(l); document.documentElement.lang = l; save(); }
 export const nameOf = (item) => itemName(item, getLang());
 
@@ -2352,7 +2366,7 @@ function setTouch(v) { if (G.touch !== v) { G.touch = v; document.body.classList
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; G.rt += dt;
-  pollPads(dt);
+  pollPads(dt); setMusic(tune());
   if (G.mode !== 'play' || !P) return;
   G.paused = ui.blocking(); if (G.paused) for (const h of heroes()) h.moveTo = null;
   if (!G.paused) { if (G.freeze > 0) G.freeze -= dt; else update(dt); }
@@ -2363,13 +2377,13 @@ export function boot() {
   cvs = document.getElementById('game'); ctx = cvs.getContext('2d');
   const d = loadRaw();
   if (d.settings) Object.assign(G.settings, d.settings);
-  audio.sound = G.settings.sound; audio.music = G.settings.music;
+  audio.set = G.settings; setVolume(G.settings);
   if (d.heroes.some((h) => h && !h.id)) { for (const h of d.heroes) if (h && !h.id) h.id = newId(); store(d); } // saves from before every hero had a number
   setLang(d.lang || 'de'); // German unless the player picked English before
   document.documentElement.lang = getLang();
   resize(); window.addEventListener('resize', resize);
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
-  initUI({ buyOrder, buyTemper, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill, setRune, skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
+  initUI({ diffNow: () => lead?.diff ?? 1, setDiff, setVol, buyOrder, buyTemper, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build, mini, hire, canHire, boardList, qdef, qTake, qClaim, dodge: () => as(lead, dodge), eff, pasUp, respec, respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill, setRune, skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : lead, fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(lead, () => cast(i)), usePotion: () => as(lead, usePotion), interact: () => as(kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip, sell, sellMany, rankUp, buyPotion, buyBag, enterFloor, enterTown, setSetting, changeLang, save, nameOf, input, curForm });
   const mouseUsed = () => { document.body.classList.remove('pad', 'keys'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.own(null); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {

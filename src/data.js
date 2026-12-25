@@ -61,6 +61,12 @@ const swell = (f, k) => 1 + k * Math.min(1, (Math.max(1, f) - 1) / 5) * (1 - 0.4
 export const hpScale = (f) => HARD.hp * swell(f, HARD.hpUp) * Math.pow(1.15, tierOf(f) - 1);
 export const dmgScale = (f) => HARD.dmg * swell(f, HARD.dmgUp) * Math.pow(1.135, tierOf(f) - 1);
 /** How tough the Dark is overall (guardians hit hard enough on their own and get less of it), and what it adds against a second player: more health, harder blows. */
+/** How dangerous the player wants it. hp, dmg: what it does to enemies; xp, gold, luck: what it is worth. A saved hero without one plays the middle one. */
+export const MODES = [
+  { icon: '🕯️', hp: 0.75, dmg: 0.55, xp: 1, gold: 1, luck: 0, name: { de: 'Laternenschein', en: 'Lantern Light' }, desc: { de: 'Für die Geschichte. Gegner sind schwächer.', en: 'For the story. Enemies are weaker.' } },
+  { icon: '🔥', hp: 1, dmg: 1, xp: 1, gold: 1, luck: 0, name: { de: 'Nachtwache', en: 'Night Watch' }, desc: { de: 'So ist es gedacht.', en: 'The way it’s meant to be.' } },
+  { icon: '💀', hp: 1.45, dmg: 1.4, xp: 1.15, gold: 1.4, luck: 0.15, name: { de: 'Letzte Stunde', en: 'The Last Hour' }, desc: { de: 'Gegner sind viel stärker. Dafür gibt es mehr Erfahrung, Gold und bessere Funde.', en: 'Enemies are much stronger, but you get more experience, gold and better finds.' } },
+];
 export const HARD = { hp: 1.3, dmg: 1.55, hpUp: 0.45, dmgUp: 0.85, bossHp: 0.72, bossDmg: 0.68, duoHp: 0.85, duoBoss: 0.9, duoDmg: 1.25 };
 export const xpScale = (f) => Math.pow(1.12, tierOf(f) - 1);
 export const xpNeed = (lvl) => Math.round(30 * Math.pow(lvl, 1.7));
@@ -155,9 +161,9 @@ export const CLASSES = {
     hp: 130, res: 80, dmg: 12, speed: 3.4,
     basic: { type: 'melee', rate: 0.42, range: 1.7, arc: 2.2 },
     skills: [
-      sk({ id: 'spin', icon: '🌀', unlock: 1, cost: 20, cd: 4, type: 'nova', radius: 2.2, mult: 2.2, knock: 1.5, turns: 3,
+      sk({ id: 'spin', icon: '🌀', unlock: 1, cost: 17, cd: 3.4, type: 'nova', radius: 2.35, mult: 2.8, knock: 1.5, turns: 3,
         name: { de: 'Wirbelhieb', en: 'Whirl Strike' }, desc: { de: 'Drei volle Drehungen mit der Klinge. Der Wind fegt Geschosse aus der Luft, und der letzte Schwung wirft alle zurück.', en: 'Three full turns of the blade. The wind sweeps shots out of the air, and the last swing throws everyone back.' } }),
-      sk({ id: 'rush', icon: '💨', unlock: 2, cost: 20, cd: 6, type: 'dash', dist: 5, mult: 1.4, knock: 1.5, plow: 1,
+      sk({ id: 'rush', icon: '💨', unlock: 2, cost: 17, cd: 5, type: 'dash', dist: 5, mult: 2, knock: 1.5, plow: 1,
         name: { de: 'Sturmangriff', en: 'Shield Charge' }, desc: { de: 'Stürmt vor, pflügt den Boden auf und schiebt mit dem Schild alle vor sich her. An der Wand wird es für sie eng.', en: 'Charge ahead, ploughing up the ground and shoving everyone along on your shield. If there is a wall at the end, so much the worse for them.' } }),
       sk({ id: 'lid', icon: '🛡️', unlock: 5, cost: 25, cd: 14, type: 'buff', dur: 5, buff: { shield: 0.3, reflect: 1, burst: { radius: 2.8, mult: 1.4 } },
         name: { de: 'Schildwall', en: 'Shield Wall' }, desc: { de: 'Hebt den Schild: Geschosse prallen ab und fliegen zurück, Schläge richten viel weniger aus. Am Ende entlädt sich alles, was der Schild geschluckt hat.', en: 'Raise your shield: shots bounce back and blows do far less. When it ends, everything the shield has swallowed comes back out.' } }),

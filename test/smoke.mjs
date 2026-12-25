@@ -194,4 +194,9 @@ ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind ==
   for (const w of ['mara', 'krimm']) for (let i = 0; i < 7; i++) ok(tr(w + i) && tr(w + i) !== w + i, 'shop line ' + w + i);
   for (const k of ['login', 'error', 'newer', 'popup', 'closed']) ok(tr('cl_' + k) !== 'cl_' + k && tr('cl_' + k), 'text cl_' + k);
 }
+{ // music: every score fits its bars, every place and guardian has a piece
+  const { THEMES } = await import('../src/music.js'); for (const id of ['title', 'town', 'town1', 'cellar', 'grotto', 'mines', 'library', 'castle', 'boss0', 'boss1', 'boss2', 'boss3', 'boss4']) ok(THEMES[id], 'piece ' + id);
+  for (const [id, t] of Object.entries(THEMES)) for (const [v, s] of Object.entries(t)) if (typeof s === 'string') for (const b of s.split('|')) ok(b.length === t.bar && /^[0-9a-ex.]+$/.test(b), `score of ${id}, ${v}: ${b}`);
+}
+{ const { MODES } = await import('../src/data.js'); ok(MODES.length === 3 && MODES[1].hp === 1 && MODES[1].dmg === 1, 'the middle difficulty changes nothing'); for (const m of MODES) { both(m.name, 'difficulty'); both(m.desc, 'difficulty text'); } }
 console.log(`OK – ${checks} checks passed`);

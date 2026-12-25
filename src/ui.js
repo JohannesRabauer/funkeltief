@@ -1,5 +1,5 @@
 // Glimmerdeep – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { FLOORS_PER_ACT as FPA, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
+import { FLOORS_PER_ACT as FPA, MODES, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait, itemIcon } from './sprites.js';
@@ -315,6 +315,10 @@ function questRow(P, id, board) {
 const whose = (page) => { if (!A.getMate()) return ''; const h = A.getP(); return `<p class="whose">${tr(who ? 'p2' : 'p1')} · ${L(CLASSES[h.cls].name)} · ${tr('level', { n: h.level })}</p>${page ? `<div class="tabs">${['bag', 'skills'].map((k) => `<button class="tab${page === k ? ' on' : ''}" data-act="go:${k}">${k === 'bag' ? '🎒' : '✨'} ${tr(k)}</button>`).join('')}</div>` : ''}`; };
 const bagSide = (P) => (bulk ? bulkBox(P) : detail(P) + (P.inv.length ? `<button class="btn wide" data-act="bulkon">🪙 ${tr('sell_many')}</button>` : ''));
 const devName = (d) => (d.id === 'kb' ? '⌨️ ' + tr('dev_kb') : '🎮 ' + tr('dev_pad', { n: d.n }));
+/** One row of the settings: quieter, ten little bars to click on, louder. attr: 'data-act' in the game, 'data-t' on the title. */
+const volRow = (k, attr) => { const S = A.G.settings, n = S[k] ? S[k + 'Vol'] ?? 8 : 0; return `<div class="setrow"><span>${tr(k)}</span><span class="vol"><button class="btn small" ${attr}="vol:${k}:${n - 1}" aria-label="${tr('quieter')}"${n ? '' : ' disabled'}>−</button><span class="bar">${Array.from({ length: 10 }, (_, i) => `<i class="${i < n ? 'on' : ''}" ${attr}="vol:${k}:${i + 1}"></i>`).join('')}</span><button class="btn small" ${attr}="vol:${k}:${n + 1}" aria-label="${tr('louder')}"${n < 10 ? '' : ' disabled'}>+</button></span></div>`; };
+/** The three levels of difficulty to choose from. */
+const diffRow = (n, attr) => `<div class="diffs">${MODES.map((m, i) => `<button class="btn small${i === n ? ' go' : ''}" ${attr}="diff:${i}">${m.icon} ${L(m.name)}</button>`).join('')}</div><p class="hint">${L(MODES[n].desc)}</p>`;
 /** Under the counter: legendary items to order, and old ones made as good as new. */
 function counter(P) {
   const lv = A.tierNow(), old = SLOTS.map((s) => P.equip[s]).filter((it) => it && it.rar === 3 && it.ilvl < lv);
@@ -394,7 +398,7 @@ const PANELS = {
     const duo = M ? `<div class="setrow"><span>${tr('p2')}: ${L(CLASSES[M.cls].name)}<small class="sub"> ${mine ? devName(mine) : ''}</small></span><span><button class="btn" data-act="swapdev">⇄ ${tr('swapdev')}</button> <button class="btn" data-act="leave">${tr('p2_leave')}</button></span></div>` : A.G.touch ? '' : `<div class="setrow"><span>🎮 ${tr('duo')}</span><button class="btn go" data-act="opjoin">${tr('p2_add')}</button></div>`;
     const cl = cloud.on ? `<div class="setrow"><span>☁️ ${tr('cl_name')}<small class="sub"> ${cloudLine()}</small></span><button class="btn${cloud.problem ? ' go' : ''}" data-act="cloud"${cloud.busy ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
     const gu = M && M.guest ? `<div class="setrow"><span>☁️ ${tr('p2')}: ${esc(guest.who)}<small class="sub"> ${guest.problem ? tr(guest.problem === 'newer' ? 'gu_newer' : 'cl_' + guest.problem) : guest.saved ? tr('cl_last', { t: when(guest.saved) }) : ''}</small></span><button class="btn${guest.problem ? ' go' : ''}" data-act="guest"${guest.problem === 'newer' ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
-    return [tr('menu'), `${duo}${gu}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${tog('sound')}${tog('music')}${tog('shake')}
+    return [tr('menu'), `${duo}${gu}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${volRow('sound', 'data-act')}${volRow('music', 'data-act')}<div class="setrow col"><span>${tr('diff')}</span><div>${diffRow(A.diffNow(), 'data-act')}</div></div>${tog('shake')}
       <div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-act="fs">⛶</button></div><button class="btn wide" data-act="title">${tr('totitle')}</button><p class="hint">${tr('credits')}</p>`];
   },
   home() { return ['🏠 ' + tr('home'), `<p>${tr('home_q')}</p><div class="row"><button class="btn go" data-act="home">${tr('yes')}</button><button class="btn" data-act="close">${tr('no')}</button></div>`]; },
@@ -465,6 +469,8 @@ function act1(a) {
     case 'tab': bookTab = arg; sfx('ui'); break;
     case 'lang': A.changeLang(arg); cache.clear(); ui.dirty = true; break;
     case 'toggle': A.setSetting(arg, !A.G.settings[arg]); sfx('ui'); break;
+    case 'vol': A.setVol(arg, +arg2); sfx('ui'); break;
+    case 'diff': A.setDiff(+arg); break;
     case 'fs': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
     case 'title': ui.close(); return A.toTitle();
     case 'potion': A.buyPotion(); break;
@@ -511,15 +517,15 @@ function renderTitle() {
       : `<div class="save none"><div><small>${tr('slot_n', { n: i + 1 })}</small><p>${tr('slot_free')}</p></div><div class="sbtn"><button class="btn" data-t="slot:${i}">${tr('newgame')}</button></div></div>`)).join('')}</div>${back}`;
   } else if (titleView === 'settings') {
     const S = A.G.settings;
-    t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('menu')}</h2><div class="cinfo sets">${['sound', 'music', 'shake'].map((k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-t="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`).join('')}<div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-t="fs">⛶</button></div><p class="hint">${tr('ctrl_pc')}</p><p class="hint">🎮 ${tr('ctrl_pad')}</p><p class="hint">${tr('ctrl_touch')}</p></div>${back}`;
+    t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('menu')}</h2><div class="cinfo sets">${volRow('sound', 'data-t')}${volRow('music', 'data-t')}${['shake'].map((k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-t="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`).join('')}<div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-t="fs">⛶</button></div><p class="hint">${tr('ctrl_pc')}</p><p class="hint">🎮 ${tr('ctrl_pad')}</p><p class="hint">${tr('ctrl_touch')}</p></div>${back}`;
   } else {
     const cards = CLASS_ORDER.map((c) => `<button class="ccard${pickCls === c ? ' on' : ''}" data-t="pick:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b></button>`).join('');
     const c = pickCls && CLASSES[pickCls];
-    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${SKILLS[pickCls].map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${heroes[pickSlot] ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
+    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${SKILLS[pickCls].map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${heroes[pickSlot] ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}${diffRow(pickDiff, 'data-t')}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
     t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}${back}`;
   }
 }
-let afterSync = null; // the hero to start with once the player has answered
+let pickDiff = 1, afterSync = null; // the hero to start with once the player has answered
 /** Starts a saved game. With the backup on, both copies are compared first, so nobody plays on with an old one. */
 function begin(id) {
   const start = () => { const l = A.slots().heroes, i = l.findIndex((h) => h && h.id === id); if (i < 0) { titleView = 'main'; return renderTitle(); } $('title').hidden = true; $('hud').hidden = false; ui.dirty = true; cache.clear(); A.continueGame(i); };
@@ -537,6 +543,8 @@ function titleAct(a) {
     case 'new': { const free = heroes.findIndex((h) => !h); if (free >= 0) return pickView(free); titleView = 'over'; return renderTitle(); }
     case 'slot': return pickView(+arg);
     case 'back': titleView = 'main'; return renderTitle();
+    case 'vol': A.setVol(arg, +a.split(':')[2]); return renderTitle();
+    case 'diff': pickDiff = +arg; return renderTitle();
     case 'saves': case 'settings': titleView = cmd; return renderTitle();
     case 'toggle': A.setSetting(arg, !A.G.settings[arg]); return renderTitle();
     case 'fs': return fullscreen();
@@ -549,7 +557,7 @@ function titleAct(a) {
     case 'clpick': cloud.answer(arg === '1').then((ok) => { if (ok && afterSync) { const id = afterSync; afterSync = null; begin(id); } else renderTitle(); }).catch(() => { afterSync = null; renderTitle(); }); return;
     case 'cloff': return cloud.off();
     case 'clerase': if (sureDel !== 'cloud') { sureDel = 'cloud'; return renderTitle(); } sureDel = -1; cloud.erase().catch(() => {}); return;
-    case 'start': if (pickCls) { go(); A.newGame(pickCls, pickSlot); }
+    case 'start': if (pickCls) { go(); A.newGame(pickCls, pickSlot, pickDiff); }
   }
 }
 function fullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }

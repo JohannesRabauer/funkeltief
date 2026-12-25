@@ -1,7 +1,8 @@
 // Glimmerdeep – synthesized sound effects and a dark generated ambience. No audio files.
-let ac = null, master = null, musicGain = null;
-export const audio = { sound: true, music: true };
-let musicTimer = null, step = 0, root = 0;
+import { THEMES, band } from './music.js';
+let ac = null, master = null, musicGain = null, fade = null;
+export const audio = { sound: true, music: true, set: null };
+let musicTimer = null, step = 0;
 
 function ensure() {
   if (ac) return true;
@@ -9,7 +10,8 @@ function ensure() {
   if (!AC) return false;
   ac = new AC();
   master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
-  musicGain = ac.createGain(); musicGain.gain.value = 0.16; musicGain.connect(ac.destination);
+  musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
+  fade = ac.createGain(); fade.connect(musicGain); setVolume(audio.set || audio);
   return true;
 }
 export function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume(); startMusic(); }
@@ -81,24 +83,25 @@ export function sfx(name) {
   }
 }
 
-// ambience: a low drone with slow, sparse notes from a minor scale; the key depends on the place
-const SCALE = [0, 3, 5, 7, 10, 12, 15];
-const PATTERN = [0, -1, 3, -1, 2, -1, -1, 4, -1, 1, -1, -1, 5, -1, 2, -1, 0, -1, -1, 6, -1, 3, -1, -1];
-export function setMusicKey(k) { root = k; }
-function pad(freq, dur, vol) {
-  const t0 = ac.currentTime, f = ac.createBiquadFilter(), g = ac.createGain();
-  f.type = 'lowpass'; f.frequency.value = 420; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + dur * 0.4); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
-  for (const det of [-6, 5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = det; o.connect(f); o.start(t0); o.stop(t0 + dur + 0.05); }
-  f.connect(g); g.connect(musicGain);
+// music: which piece plays depends on the place; see music.js
+let piece = 'title', next = 0, play = null;
+/** Changes the piece. The old one fades out within a breath. */
+export function setMusic(id) {
+  if (id === piece || !THEMES[id]) return; piece = id; if (!ac) return;
+  const g = fade.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.0001, t + 0.5); g.setValueAtTime(0.0001, t + 0.75); g.linearRampToValueAtTime(1, t + 1.1); step = 0; next = t + 0.75;
 }
+export const musicNow = () => piece;
+/** Takes over the settings: volume from 0 to 10, or off. */
+export function setVolume(s) {
+  audio.sound = s.sound; audio.music = s.music; if (!ac) return; const t = ac.currentTime;
+  master.gain.setTargetAtTime(0.5 * loud(s.soundVol), t, 0.02); musicGain.gain.setTargetAtTime(s.music ? 0.3 * loud(s.musicVol) : 0, t, 0.05);
+}
+const loud = (v) => ((v ?? 8) / 8) ** 1.6;
 function startMusic() {
-  if (musicTimer || !ac) return;
+  if (musicTimer || !ac) return; play = band(ac, fade); next = ac.currentTime + 0.1;
   musicTimer = setInterval(() => {
-    if (!audio.music || ac.state !== 'running' || document.hidden) return;
-    const base = 110 * Math.pow(2, root / 12);
-    if (step % 8 === 0) { pad(base / 2, 7.4, 0.5); pad((base / 2) * Math.pow(2, (step % 16 ? 7 : 3) / 12), 7.4, 0.22); }
-    const p = PATTERN[step % PATTERN.length];
-    if (p >= 0) { const f = base * 2 * Math.pow(2, SCALE[p] / 12); tone(f, 2.4, 'sine', 0.3, 1, 0, musicGain); tone(f * 2.01, 1.2, 'sine', 0.06, 1, 0, musicGain); }
-    step++;
-  }, 800);
+    if (!audio.music || ac.state !== 'running' || document.hidden) { next = 0; return; }
+    if (next < ac.currentTime) next = ac.currentTime + 0.05;
+    while (next < ac.currentTime + 0.35) { play(THEMES[piece], step++, next); next += 15 / THEMES[piece].bpm; }
+  }, 100);
 }
