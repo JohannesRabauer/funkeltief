@@ -4,6 +4,17 @@ export const setLang = (l) => { lang = l === 'en' ? 'en' : 'de'; };
 export const getLang = () => lang;
 /** Picks the current language from a {de, en} object. */
 export const L = (o) => (o ? o[lang] ?? o.de : '');
+// Playing online, two players may read different languages. While `mixed.on` is set, tr2 and L2 put both versions into one string,
+// and pick() takes out the right one where it is shown. Otherwise they do exactly what tr and L do.
+export const mixed = { on: false };
+const BOTH = /\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003/g, both = (de, en) => (de === en ? de : '\u0001' + de + '\u0002' + en + '\u0003');
+const pickAs = (s, i) => (typeof s === 'string' && s.includes('\u0001') ? s.replace(BOTH, i ? '$2' : '$1') : s);
+export const pick = (s) => pickAs(s, lang === 'en' ? 1 : 0);
+export const L2 = (o) => (mixed.on && o ? both(String(o.de ?? ''), String(o.en ?? o.de ?? '')) : L(o));
+export function tr2(key, vars) {
+  if (!mixed.on) return tr(key, vars); const e = UI[key]; if (!e) return key;
+  return both(...[0, 1].map((i) => { let s = e[i]; if (vars) for (const k in vars) s = s.replace('{' + k + '}', pickAs(vars[k], i)); return s; }));
+}
 
 export const UI = {
   title: ['Glimmerdeep', 'Glimmerdeep'],
@@ -201,6 +212,35 @@ export const UI = {
   kills: ['Erschlagene Kreaturen: {n}', 'Creatures slain: {n}'],
   credits: ['Ein Spiel ohne Werbung und ohne Käufe. Dein Spielstand liegt auf diesem Gerät.', 'A game without ads or purchases. Your saved game is kept on this device.'],
   privacy: ['Datenschutz', 'Privacy'],
+  net: ['Mit Freunden online', 'Online with friends'],
+  net_invite: ['Einladen', 'Invite'], net_show: ['Raum anzeigen', 'Show room'],
+  net_host_d: ['Bis zu drei Freunde können von ihrem eigenen Gerät aus in deine Welt kommen. Du bekommst einen Link, den du ihnen schickst. Gespielt wird deine Geschichte, und solange du da bist, ist der Raum offen.', 'Up to three friends can visit your world from their own devices. You get a link to send them. You all play your story, and the room stays open for as long as you are here.'],
+  net_open: ['Raum öffnen', 'Open a room'], net_close: ['Raum schließen', 'Close the room'],
+  net_name: ['Dein Name', 'Your name'], net_name_p: ['wie dein Held', 'same as your hero'],
+  net_share: ['Schick deinen Freunden den Link oder diesen Code:', 'Send your friends the link or this code:'],
+  net_copy: ['Link verschicken', 'Share the link'], net_copied: ['Link kopiert. Jetzt nur noch verschicken.', 'Link copied. Now send it to them.'],
+  net_opening: ['Der Raum wird geöffnet …', 'Opening the room…'], net_wait: ['Der Raum ist offen. Hier taucht auf, wer dazukommt.', 'The room is open. Whoever joins will show up here.'], net_isfull: ['Der Raum ist voll.', 'The room is full.'],
+  net_norelay: ['Der Vermittlungsdienst ist gerade nicht erreichbar, deshalb kann niemand dazukommen. Das Spiel versucht es weiter. Wer schon da ist, bleibt da.', 'The service that connects you can’t be reached right now, so nobody new can join. The game keeps trying. Whoever is already here stays.'],
+  net_rules: ['Wer eine Treppe oder ein Portal benutzt, nimmt alle mit. Gold bekommt jeder in voller Höhe, und jeder Fund gehört genau einem von euch. Ein offenes Menü hält das Spiel nicht an.', 'Whoever takes a stairway or portal brings everyone along. Everybody gets the full amount of gold, and each find belongs to just one of you. Opening a menu does not pause the game.'],
+  net_guest_d: ['Du bist zu Gast. Beute, Gold und Erfahrung nimmst du mit nach Hause, deine eigene Geschichte bleibt, wie sie war.', 'You are a guest here. Loot, gold and experience come home with you; your own story stays as it was.'],
+  net_you: ['du', 'you'], net_away: ['nicht verbunden', 'not connected'], net_lag: ['{n} ms', '{n} ms'], net_kick: ['Rauswerfen', 'Kick'], net_leave_b: ['Raum verlassen', 'Leave the room'],
+  net_join_d: ['Du hast einen Link oder Code bekommen? Dann such dir einen Helden aus.', 'Got a link or a code? Then pick a hero.'],
+  net_code: ['Code oder Link', 'Code or link'], net_hero: ['Wer kommt mit?', 'Who is coming along?'], net_go: ['Beitreten', 'Join'], net_joining: ['Verbinde …', 'Connecting…'],
+  net_own: ['Dein Held behält, was er findet. Im Kampf wird er etwa so stark gemacht wie der Gastgeber, egal auf welcher Stufe.', 'Your hero keeps whatever they find. In combat they are made about as strong as the host, whatever their level.'],
+  net_how: ['Du willst selbst einladen? Starte dein Spiel und öffne unter „Einstellungen“ einen Raum.', 'Want to invite others? Start your own game and open a room under “Settings”.'],
+  net_ip: ['Eure Geräte verbinden sich direkt miteinander. Deine Mitspieler könnten deshalb deine IP-Adresse sehen, also spiel nur mit Leuten, die du kennst.', 'Your devices connect to each other directly. The other players could therefore see your IP address, so only play with people you know.'],
+  net_came: ['{p} ist da.', '{p} is here.'], net_left: ['{p} ist gegangen.', '{p} has left.'], net_kicked: ['{p} musste gehen.', '{p} was shown out.'],
+  net_lost: ['Die Verbindung zu {p} ist weg. Der Held wartet eine Minute.', 'Lost the connection to {p}. The hero will wait for a minute.'], net_again: ['Verbindung verloren. Das Spiel versucht es noch einmal …', 'Connection lost. Trying again…'],
+  net_down: ['{p} liegt am Boden! Stell dich daneben, um zu helfen.', '{p} is down! Stand close to help them up.'], net_up: ['{p} steht wieder.', '{p} is back up.'],
+  net_leave: ['{p} will weiter. In 6 Sekunden gehen alle mit.', '{p} wants to move on. Everyone follows in 6 seconds.'], net_hire: ['Gefährten heuert hier nur der Gastgeber an.', 'Only the host hires companions here.'],
+  nw_code: ['Da fehlt noch ein Code mit acht Zeichen oder der ganze Link.', 'You still need a code with eight characters, or the whole link.'], nw_pick: ['Such dir erst einen Helden aus.', 'Pick a hero first.'],
+  nw_relay: ['Der Vermittlungsdienst ist nicht erreichbar. Prüf deine Internetverbindung und versuch es gleich noch einmal.', 'The service that connects you can’t be reached. Check your internet connection and try again in a moment.'],
+  nw_nobody: ['Unter diesem Code meldet sich niemand. Stimmt er, und ist der Raum noch offen?', 'Nobody answers to that code. Is it right, and is the room still open?'],
+  nw_blocked: ['Der Raum ist da, aber eure Netze lassen keine direkte Verbindung zu. Oft hilft ein anderes WLAN oder der Hotspot eines Handys.', 'The room is there, but your networks don’t allow a direct connection. A different Wi-Fi or a phone’s hotspot often helps.'],
+  nw_version: ['Ihr habt verschiedene Versionen des Spiels. Ladet beide die Seite neu.', 'You have different versions of the game. Both of you, please reload the page.'],
+  nw_closed: ['Der Raum ist geschlossen. Dein Held ist gespeichert.', 'The room is closed. Your hero has been saved.'], nw_full: ['Der Raum ist voll. Zu viert ist Schluss.', 'The room is full. Four is the limit.'],
+  nw_same: ['Dieser Held spielt dort schon mit. Nimm bitte einen anderen.', 'This hero is already playing there. Please pick a different one.'], nw_hero: ['Mit diesem Helden stimmt etwas nicht. Nimm bitte einen anderen.', 'Something is wrong with this hero. Please pick a different one.'],
+  nw_kicked: ['Der Gastgeber hat dich aus dem Raum geworfen. Dein Held ist gespeichert.', 'The host removed you from the room. Your hero has been saved.'], nw_lost: ['Die Verbindung ist abgerissen und kam nicht wieder. Dein Held ist gespeichert.', 'The connection broke and didn’t come back. Your hero has been saved.'],
   cl_name: ['Google-Sicherung', 'Google backup'],
   cl_offer: ['Spielstand mit Google sichern', 'Back up with Google'],
   cl_text: ['Deine Spielstände werden zusätzlich in deinem eigenen Google Drive gesichert. So gehen sie nicht verloren, und du kannst auf einem anderen Gerät weiterspielen. Das Spiel sieht dort nur seinen eigenen Ordner, keine anderen Dateien.', 'Your saved games are also kept in your own Google Drive. That way they won’t get lost, and you can carry on playing on another device. The game only sees its own folder there, none of your other files.'],

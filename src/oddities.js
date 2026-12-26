@@ -1,5 +1,6 @@
 // Glimmerdeep – how the stranger skills look: coffins, anvils, drawbridges, frogs with a diploma, teeth without an owner.
 import * as S from './sprites.js';
+import { pick } from './i18n.js';
 const { ell: E, poly: P, glow, INK, iso, shade } = S, TAU = Math.PI * 2;
 const RX = 45, RY = 22.5; // one step on the floor, in pixels
 /** These lie on the floor, underneath everybody. */
@@ -77,7 +78,7 @@ export function drawThing(c, o, G, pass) {
     case 'bill': { c.translate(16, -54 - (o.lift || 0) * 40 + Math.sin(t * 3) * 2); P(c, [-8, -11, 8, -11, 8, 9, 5, 7, 2, 10, -2, 7, -5, 10, -8, 7], '#f0e6cc', INK, 1.4); for (const q of [-7, -3]) P(c, [-5, q, 5, q], null, '#6a5a48', 1.2, false); c.font = '800 9px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#b0202e'; c.fillText(String(Math.max(0, Math.ceil(o.dur - o.t))), 0, 7); break; }
     case 'cloud': c.globalAlpha = out; cloud(c, o, t); break;
     case 'say': {
-      c.font = '600 12px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; const ls = ['']; for (const w of o.say.split(' ')) { const q = ls[ls.length - 1]; if (c.measureText(q + ' ' + w).width > 150 && q) ls.push(w); else ls[ls.length - 1] = q ? q + ' ' + w : w; }
+      c.font = '600 12px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; const ls = ['']; for (const w of pick(o.say).split(' ')) { const q = ls[ls.length - 1]; if (c.measureText(q + ' ' + w).width > 150 && q) ls.push(w); else ls[ls.length - 1] = q ? q + ' ' + w : w; }
       const w = Math.max(...ls.map((s) => c.measureText(s).width)) + 16, h = ls.length * 15 + 9, top = -66 - h; c.globalAlpha = Math.min(1, (o.dur - o.t) * 2); c.fillStyle = '#e8dcc0'; c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-w / 2, top, w, h, 5); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-5, top + h - 1); c.lineTo(0, top + h + 7); c.lineTo(5, top + h - 1); c.fill(); c.fillStyle = '#2a2018'; ls.forEach((s, i) => c.fillText(s, 0, top + 16 + i * 15)); break; }
   }
   c.restore(); c.globalAlpha = 1;

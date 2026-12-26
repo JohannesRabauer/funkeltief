@@ -13,6 +13,7 @@ import { paintScene } from './scenes.js';
 import { BTN, BTN_NAME } from './pads.js';
 import { cloud, guest } from './cloud.js';
 import { legendOf } from './relics.js';
+import { readCode, showCode } from './net.js';
 
 let A;
 const pic = (it, c = 'pic') => `<img class="${c}" src="${itemIcon(it)}" alt="">`, slotPic = (s, cls) => pic({ slot: s, base: 0, rar: 0, cls }, 'pic inl');
@@ -24,6 +25,8 @@ let who = false, joinCls = null, joinDev = null, joinOwn = false, joinHero = nul
 /** Two players: which of them opened what is on the screen (true = the second). Only their device runs it; null = everybody may, as with story scenes. */
 let opener = null, hand = null;
 let skSlot = 0, skSel = null, skFresh = 99; // skill book: the slot and the skill in hand, and the level it was last looked at
+/** Playing online: what has been typed in on the way to somebody's room, why it did not work, and scenes that wait for the one before them. */
+let nCode = '', nHero = null, nWhy = '', nBusy = false, queue = [], stale = false, held = false;
 let claimed = null, toastT = 0, frameN = 0, animT = 0;
 const cache = new Map();
 function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
@@ -44,20 +47,30 @@ export const ui = {
   own(second) { opener = second; },
   allows: (second) => !A.getMate() || opener == null || opener === second || !A.hasDevice(opener),
   busy() { ui.toast('✋ ' + tr('menu_busy', { p: tr(opener ? 'p2' : 'p1') })); sfx('no'); },
-  dialog(lines, cb) { dlg = { lines, i: 0, cb, hand, by: A.isMate() }; opener = hand; $('dialog').hidden = false; showLine(); },
-  story(pages, cb) { opener = null; st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
+  dialog(lines, cb) { if (A.net.on && (dlg || st)) return void queue.push(() => ui.dialog(lines, cb)); dlg = { lines, i: 0, cb, hand, by: A.isMate() }; opener = hand; $('dialog').hidden = false; showLine(); },
+  story(pages, cb) { if (A.net.on && (dlg || st)) return void queue.push(() => ui.story(pages, cb)); opener = null; st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
   /** Everything new comes up out of the dark. */
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
   asleep(cb, falls = 0) { // whoever falls for the third time on one floor is offered an easier level
     const easy = falls >= 2 && A.diffNow() > 0 ? MODES[A.diffNow() - 1] : null; opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button>${easy ? `<p><button class="btn small" data-act="easier">${tr('easier', { s: easy.icon + ' ' + L(easy.name) })}</button></p><p class="quip">${tr('easier_d')}</p>` : ''}</div>`; },
+  /** Somebody else has got everybody up. */
+  awake() { sleeping = null; $('sleep').hidden = true; },
+  /** What a guest has bought has arrived. */
+  got(it) { shopGot = it; stale = true; },
+  /** The host has sent something new about this hero, or about the room. Open menus are drawn again as soon as no button is held down. */
+  refresh() { ui.dirty = true; if (panel) stale = true; },
+  netChanged() { document.body.classList.toggle('net', A.net.on); if (panel === 'room' || panel === 'menu') stale = true; },
+  /** A guest stands in the host's world, or on a new floor of it. */
+  arrive(first) { if (first) { queue = []; $('title').hidden = true; $('hud').hidden = false; cache.clear(); ui.netChanged(); } if (first || !['bag', 'skills', 'book', 'menu', 'room'].includes(panel)) { panel = null; $('modal').hidden = true; } ui.dirty = true; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name, second, dev) { if (name === 'skills') A.learn('points'); opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name, second, dev) { if (name === 'skills') A.learn('points'); opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); A.seen(); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
   escape() { if (ui.blocking() && !ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu', A.kbSecond()); },
   advance() { if (!ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
   /** The keyboard in menus: arrows (or WASD, Tab) move the light, Enter, Space or E press it, and I, K, L close what they opened. */
   key(e) {
     const c = e.code, lay = layer(); if (!lay || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && e.target.tagName === 'INPUT') { if (c === 'Enter' || c === 'NumpadEnter') { e.target.blur(); if (e.target.dataset.in === 'code') joinRoom(); } return; } // somebody is typing
     const dir = MENU_DIR[c], ok = c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'KeyE', title = lay === $('title'), page = lay === $('modal') && MENU_PAGE[c];
     if (!dir && !ok && !page && c !== 'Tab') return;
     if (title) { const f = document.activeElement; if (c === 'Tab' || (ok && f && f !== document.body && title && lay.contains(f) && f.matches(':focus-visible') && !document.body.classList.contains('keys'))) return; } // Tab works there as on any web page
@@ -70,7 +83,7 @@ export const ui = {
     if (c === 'Tab') { const l = choices(lay), i = l.indexOf(lit); mark(lay, l[(i + (e.shiftKey ? l.length - 1 : 1)) % l.length], true); return; }
     ui.pad({ dir, ay: 0, hit: (b) => ok && b === BTN.A }); const now = layer(); if (now && !now.querySelector('.padsel')) remark(now);
   },
-  showTitle() { mini.close(); titleView = 'main'; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
+  showTitle(why) { mini.close(); queue = []; document.body.classList.remove('net'); titleView = why || nCode ? 'online' : 'main'; nWhy = why || ''; nBusy = false; $('hud').hidden = true; $('title').hidden = false; panel = dlg = st = sleeping = null; $('modal').hidden = $('dialog').hidden = $('story').hidden = $('sleep').hidden = true; renderTitle(); },
   hud, minimap,
   cloudChanged() { if (!$('title').hidden && ['main', 'cloud'].includes(titleView)) renderTitle(); if (panel === 'menu' || panel === 'join') render(); $('bMenu').classList.toggle('warn', (cloud.on && !!cloud.problem) || (guest.in && !!guest.problem)); },
   padsChanged() { if (panel === 'join' || panel === 'menu') { joinDev = null; render(); } ui.dirty = true; },
@@ -148,7 +161,9 @@ function showLine() {
   $('dialog').dataset.who = ln.who;
   $('dialog').classList.toggle('hero', ln.who === 'hero');
 }
-function nextLine() { sfx('ui'); if (++dlg.i >= dlg.lines.length) { const d = dlg; dlg = null; $('dialog').hidden = true; if (d.cb) { hand = d.hand; try { A.as(d.by, d.cb); } finally { hand = null; } } } else showLine(); }
+function nextLine() { sfx('ui'); if (++dlg.i >= dlg.lines.length) { const d = dlg; dlg = null; $('dialog').hidden = true; if (d.cb) { hand = d.hand; try { A.as(d.by, d.cb); } finally { hand = null; } } next(); } else showLine(); }
+/** Online, a scene waits until the one before it has been read. */
+function next() { if (queue.length && !dlg && !st) queue.shift()(); }
 function showStory() {
   const p = st.pages[st.i], prev = st.pages[st.i - 1];
   if (!prev || prev.scene !== p.scene) { sceneT = 0; $('storyArt').classList.remove('in'); void $('storyArt').offsetWidth; $('storyArt').classList.add('in'); }
@@ -159,7 +174,7 @@ function showStory() {
 }
 // the unread rest is laid out invisibly, so the lines do not jump while typing
 function typeOn() { const s = L(st.pages[st.i]), e = $('storyText'); typed = Math.min(s.length, typed); e.children[0].textContent = s.slice(0, Math.floor(typed)); e.children[1].textContent = s.slice(Math.floor(typed)); }
-function endStory() { const cb = st.cb; st = null; $('story').hidden = true; if (cb) cb(); }
+function endStory() { const cb = st.cb; st = null; $('story').hidden = true; if (cb) cb(); next(); }
 function nextStory() { const len = L(st.pages[st.i]).length; if (typed < len) { typed = len; return typeOn(); } sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
 
 // ------------------------------------------------------------------ hud
@@ -175,7 +190,7 @@ function showHint() {
   set(el, 'hidden', ui.blocking() || !id);
 }
 function hud(G, P, M) {
-  frameN++; plate(0, G, M && P); plate(1, G, M);
+  frameN++; plate(0, G, M && P); plate(1, G, M); party();
   set($('hpFill'), 'height', pct(P.hp / P.maxHp)); set($('resFill'), 'height', pct(P.res / P.maxRes));
   const low = P.hp < P.maxHp * 0.35 ? 'orb hp low' : 'orb hp'; if (cache.get('orbc') !== low) { cache.set('orbc', low); $('orbHp').className = low; } set($('xpFill'), 'width', pct(P.xp / xpNeed(P.level)));
   set($('hpText'), 'text', String(Math.ceil(P.hp)));
@@ -247,7 +262,17 @@ function plate(n, G, h) {
   put('kp', p.pot.lastElementChild, 'textContent', pad ? 'LT' : 'Q'); put('kr', p.roll.lastElementChild, 'textContent', pad ? 'B' : 'SPACE');
   if (ui.dirty || frameN % 60 === 0) drawPortrait(p.face, 'hero', h.cls, 0, h.equip);
 }
-function minimap(G, P, M) {
+/** Online: who else is there, and how they are doing. */
+const rows = [];
+function party() {
+  const box = $('party'); set(box, 'hidden', !A.net.on); if (!A.net.on || frameN % 6) return;
+  const l = A.net.party().filter((h) => !h.me); while (rows.length < l.length) { const d = document.createElement('div'); d.className = 'mateRow'; d.innerHTML = '<canvas width="112" height="112"></canvas><div><b></b><span class="bar"><i></i></span></div>'; box.append(d); rows.push({ d, cv: d.querySelector('canvas'), n: d.querySelector('b'), hp: d.querySelector('i'), was: '' }); }
+  rows.forEach((r, i) => {
+    const h = l[i]; r.d.hidden = !h; if (!h) { r.was = ''; return; } r.n.textContent = h.name + ' · ' + h.level + (h.lost ? ' 📡' : h.dead ? ' 💔' : ''); r.hp.style.width = pct(h.hp); r.d.style.setProperty('--c', A.heroCol({ nr: h.nr })); r.d.classList.toggle('down', !!(h.dead || h.lost));
+    const k = h.nr + h.cls + h.look; if (r.was !== k) { r.was = k; drawPortrait(r.cv, 'hero', h.cls, 0, h.equip); }
+  });
+}
+function minimap(G, P, others, col) {
   const cv = $('mini'), c = cv.getContext('2d'), m = G.map;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
   c.translate(cv.width / 2, cv.height / 2); c.scale(2.8, 1.4); c.rotate(Math.PI / 4); c.translate(-P.x, -P.y);
@@ -269,8 +294,7 @@ function minimap(G, P, M) {
     else if (p.kind === 'hen' || p.kind === 'herb') dot(p.x, p.y, '#ffffff', 1.4);
   }
   if (G.boss && !G.boss.dead && G.explored[Math.floor(G.boss.y) * m.w + Math.floor(G.boss.x)]) dot(G.boss.x, G.boss.y, '#ff5a6e', 4);
-  if (M) { dot(M.x, M.y, '#000000', 4.4); dot(M.x, M.y, '#5ab0ff', 2.8); }
-  dot(P.x, P.y, '#000000', 4.4); dot(P.x, P.y, '#ffb040', 2.8);
+  for (const h of [...others, P]) { dot(h.x, h.y, '#000000', 4.4); dot(h.x, h.y, col(h), 2.8); }
 }
 
 // ------------------------------------------------------------------ panels
@@ -396,11 +420,21 @@ const PANELS = {
   menu() {
     const S = A.G.settings, tog = (k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-act="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`;
     const M = A.getMate(), mine = M && A.devices().find((d) => d.id === A.mateDev());
-    const duo = M ? `<div class="setrow"><span>${tr('p2')}: ${L(CLASSES[M.cls].name)}<small class="sub"> ${mine ? devName(mine) : ''}</small></span><span><button class="btn" data-act="swapdev">⇄ ${tr('swapdev')}</button> <button class="btn" data-act="leave">${tr('p2_leave')}</button></span></div>` : A.G.touch ? '' : `<div class="setrow"><span>🎮 ${tr('duo')}</span><button class="btn go" data-act="opjoin">${tr('p2_add')}</button></div>`;
+    const world = M ? '' : `<div class="setrow"><span>🌍 ${tr('net')}${A.net.on ? `<small class="sub"> ${A.net.party().length} / 4</small>` : ''}</span><button class="btn${A.net.on ? '' : ' go'}" data-act="go:room">${tr(A.net.on ? 'net_show' : 'net_invite')}</button></div>`;
+    const duo = A.net.on ? '' : M ? `<div class="setrow"><span>${tr('p2')}: ${L(CLASSES[M.cls].name)}<small class="sub"> ${mine ? devName(mine) : ''}</small></span><span><button class="btn" data-act="swapdev">⇄ ${tr('swapdev')}</button> <button class="btn" data-act="leave">${tr('p2_leave')}</button></span></div>` : A.G.touch ? '' : `<div class="setrow"><span>🎮 ${tr('duo')}</span><button class="btn go" data-act="opjoin">${tr('p2_add')}</button></div>`;
     const cl = cloud.on ? `<div class="setrow"><span>☁️ ${tr('cl_name')}<small class="sub"> ${cloudLine()}</small></span><button class="btn${cloud.problem ? ' go' : ''}" data-act="cloud"${cloud.busy ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
     const gu = M && M.guest ? `<div class="setrow"><span>☁️ ${tr('p2')}: ${esc(guest.who)}<small class="sub"> ${guest.problem ? tr(guest.problem === 'newer' ? 'gu_newer' : 'cl_' + guest.problem) : guest.saved ? tr('cl_last', { t: when(guest.saved) }) : ''}</small></span><button class="btn${guest.problem ? ' go' : ''}" data-act="guest"${guest.problem === 'newer' ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
-    return [tr('menu'), `${duo}${gu}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${volRow('sound', 'data-act')}${volRow('music', 'data-act')}<div class="setrow col"><span>${tr('diff')}</span><div>${diffRow(A.diffNow(), 'data-act')}</div></div>${tog('shake')}
-      <div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-act="fs">⛶</button></div><button class="btn wide" data-act="title">${tr('totitle')}</button><p class="hint">${tr('credits')}</p>`];
+    return [tr('menu'), `${duo}${world}${gu}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${volRow('sound', 'data-act')}${volRow('music', 'data-act')}${A.net.guest ? '' : `<div class="setrow col"><span>${tr('diff')}</span><div>${diffRow(A.diffNow(), 'data-act')}</div></div>`}${tog('shake')}
+      <div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-act="fs">⛶</button></div><button class="btn wide" data-act="title">${tr(A.net.guest ? 'net_leave_b' : 'totitle')}</button><p class="hint">${tr('credits')}</p>`];
+  },
+  /** The room for friends on other computers. */
+  room() {
+    const n = A.net, note = `<p class="hint">${tr('net_ip')} <a href="privacy.html" target="_blank" rel="noopener">${tr('privacy')}</a></p>`, title = '🌍 ' + tr('net');
+    if (!n.on) return [title, `<p>${tr('net_host_d')}</p>${nameRow()}<button class="btn go wide" data-act="nopen">${tr('net_open')}</button>${note}`];
+    const list = n.party().map((h) => `<div class="setrow mem" style="--c:${A.heroCol({ nr: h.nr })}"><span><i></i>${CLASSES[h.cls].icon} ${esc(h.name)}${h.me ? ` (${tr('net_you')})` : ''}<small class="sub"> ${tr('level', { n: h.level })}${h.lost ? ' · 📡 ' + tr('net_away') : h.lag ? ' · ' + tr('net_lag', { n: h.lag }) : ''}</small></span>${n.host && !h.me ? `<button class="btn small del" data-act="nkick:${h.nr}">${tr('net_kick')}</button>` : ''}</div>`).join('');
+    if (n.guest) return [title, `<p class="hint">${tr('net_guest_d')}</p>${list}<button class="btn wide" data-act="title">${tr('net_leave_b')}</button>`];
+    const full = n.party().length >= 4;
+    return [title, `<p>${tr('net_share')}</p><div class="code">${showCode(n.code)}</div><button class="btn go wide" data-act="ncopy">${tr('net_copy')}</button><p class="${n.up === false ? 'warn' : 'hint'}">${tr(n.up === false ? 'net_norelay' : n.up ? (full ? 'net_isfull' : 'net_wait') : 'net_opening')}</p>${list}<button class="btn wide" data-act="nclose">${tr('net_close')}</button><p class="hint">${tr('net_rules')}</p>`];
   },
   home() { return ['🏠 ' + tr('home'), `<p>${tr('home_q')}</p><div class="row"><button class="btn go" data-act="home">${tr('yes')}</button><button class="btn" data-act="close">${tr('no')}</button></div>`]; },
   shop(P) {
@@ -426,6 +460,24 @@ function render() {
   $('modalTitle').textContent = title; $('modalBody').innerHTML = body;
 }
 function act(a) { A.as(who, () => act1(a)); }
+const nameRow = () => `<label class="setrow"><span>${tr('net_name')}</span><input data-in="name" maxlength="14" autocomplete="off" spellcheck="false" value="${esc(A.G.settings.nick || '')}" placeholder="${tr('net_name_p')}"></label>`;
+const invite = () => location.href.split('#')[0] + '#room=' + A.net.code;
+/** Hands the link on: phones have a menu of their own for that, everywhere else it goes to the clipboard. */
+function copyLink() {
+  const url = invite(), ok = () => ui.toast('🔗 ' + tr('net_copied')); if (A.G.touch && navigator.share) return navigator.share({ title: 'Glimmerdeep', url }).catch(() => {});
+  const by = () => { const i = document.createElement('input'); i.value = url; $('modalBody').append(i); i.select(); let done = false; try { done = document.execCommand('copy'); } catch { /* shown below */ } if (done) { i.remove(); ok(); } else i.readOnly = true; };
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, by); else by();
+}
+/** Off to a friend's world with the hero that was picked. */
+async function joinRoom() {
+  if (nBusy) return; const code = readCode(nCode), { heroes } = A.slots(); nWhy = !code ? 'code' : nHero == null || (nHero === 'new' && !pickCls) ? 'pick' : ''; if (nWhy) return renderTitle();
+  nBusy = true; renderTitle(); let i = nHero, cls = null;
+  try {
+    if (i === 'new') { i = heroes.findIndex((h) => !h); cls = pickCls; if (i < 0) throw new Error('pick'); }
+    else if (cloud.on && !cloud.synced && navigator.onLine !== false) { const id = heroes[i].id; let ok = true; try { ok = await cloud.sync(); } catch { /* then with what is here */ } if (!ok) { nBusy = false; titleView = 'cloud'; return renderTitle(); } i = A.slots().heroes.findIndex((h) => h && h.id === id); if (i < 0) throw new Error('pick'); }
+    await A.joinWorld(code, i, cls, A.G.settings.nick); nBusy = false; nCode = ''; nHero = null; history.replaceState(null, '', location.href.split('#')[0]);
+  } catch (e) { nBusy = false; nWhy = e.message; titleView = 'online'; renderTitle(); }
+}
 function act1(a) {
   const P = A.getP();
   if (a.startsWith('take|')) A.qTake(a.slice(5)); else if (a.startsWith('claim|')) { claimed = A.qClaim(a.slice(6)) || claimed; $('modalBody').scrollTop = 0; }
@@ -443,6 +495,10 @@ function act1(a) {
     case 'guest': A.save(); guest.renew().then((ok) => { if (ok) ui.toast('☁️ ' + tr('p2') + ': ' + tr('cl_done')); }); return;
     case 'join': if (joinOwn && cloud.ready) { const x = joinHero === 'new' ? null : guest.heroes().filter((q) => CLASSES[q.h.cls])[joinHero], c = joinCls, d = joinDev; if (d == null || (!x && !(joinHero === 'new' && c))) return; ui.close(); A.joinGuest(x && x.h, c, d); return; }
       if (joinCls && joinDev != null) { const c = joinCls, d = joinDev; ui.close(); A.join(c, d); } return;
+    case 'nopen': A.net.open(A.G.settings.nick); sfx('ui'); break;
+    case 'nclose': A.net.close(); sfx('ui'); break;
+    case 'nkick': A.net.kick(+arg); sfx('ui'); break;
+    case 'ncopy': copyLink(); return;
     case 'swapdev': A.swapControls(); if (opener != null) opener = !opener; sfx('ui'); break; // whoever has the menu open keeps it, only the hero changes
     case 'leave': A.leave(); break;
     case 'cloud': A.save(); (cloud.live && cloud.synced ? cloud.push() : cloud.renew()).then((ok) => { if (ok) ui.toast('☁️ ' + tr('cl_done')); }).catch(() => {}); return;
@@ -504,8 +560,15 @@ function renderTitle() {
     const h = heroes[last];
     t.innerHTML = `${bg}${langs}<div class="logo"><h1>${tr('title')}</h1><p>${tr('tagline')}</p></div>
       <nav class="tmenu">${h ? `<button class="btn go big" data-t="continue">${tr('continue')}<small>${heroLine(h)}${h.time ? " · " + played(h.time) : ""}</small></button>` : ''}<button class="btn big${h ? '' : ' go'}" data-t="new">${tr('newgame')}</button>
-      <div class="row">${h ? `<button class="btn" data-t="saves">${tr('slots')}</button>` : ''}<button class="btn" data-t="settings">${tr('menu')}</button></div>${cloud.ready ? `<button class="btn" data-t="cloud">☁️ ${tr(cloud.on ? 'cl_name' : 'cl_offer')}${cloud.on ? `<small>${cloudLine()}</small>` : ''}</button>` : ''}</nav>
+      <div class="row">${h ? `<button class="btn" data-t="saves">${tr('slots')}</button>` : ''}<button class="btn" data-t="settings">${tr('menu')}</button></div><button class="btn" data-t="online">🌍 ${tr('net')}</button>${cloud.ready ? `<button class="btn" data-t="cloud">☁️ ${tr(cloud.on ? 'cl_name' : 'cl_offer')}${cloud.on ? `<small>${cloudLine()}</small>` : ''}</button>` : ''}</nav>
       <p class="credits">${tr('credits')}${cloud.ready ? ` <a href="privacy.html" target="_blank" rel="noopener">${tr('privacy')}</a>` : ''}</p>`;
+  } else if (titleView === 'online') {
+    const free = heroes.some((h) => !h), dis = nBusy ? ' disabled' : ''; if (nHero == null || (nHero !== 'new' && !heroes[nHero])) nHero = heroes[last] ? last : free ? 'new' : null;
+    const cards = nHero === 'new' ? `<div class="cards mini">${CLASS_ORDER.map((c) => `<button class="ccard${pickCls === c ? ' on' : ''}" data-t="npick:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b></button>`).join('')}</div>` : '';
+    t.innerHTML = `${bg}${langs}<h2 class="choose">🌍 ${tr('net')}</h2>${nWhy ? `<p class="warn">${tr('nw_' + nWhy)}</p>` : ''}<div class="cinfo sets"><p>${tr('net_join_d')}</p>
+      <label class="setrow"><span>${tr('net_code')}</span><input data-in="code" class="codein" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(nCode)}" placeholder="ABCD-EFGH"${dis}></label>${nameRow()}
+      <h3>${tr('net_hero')}</h3><div class="row wrap">${heroes.map((h, i) => (h ? `<button class="btn small${nHero === i ? ' go' : ''}" data-t="nhero:${i}"${dis}>${CLASSES[h.cls].icon} ${heroLine(h)}</button>` : '')).join('')}${free ? `<button class="btn small${nHero === 'new' ? ' go' : ''}" data-t="nhero:new"${dis}>➕ ${tr('gu_new')}</button>` : ''}</div>${cards}
+      <button class="btn go wide" data-t="njoin"${dis}>${tr(nBusy ? 'net_joining' : 'net_go')}</button><p class="hint">${tr('net_own')}</p><p class="hint">${tr('net_ip')} <a href="privacy.html" target="_blank" rel="noopener">${tr('privacy')}</a></p></div><p class="hint sets">${tr('net_how')}</p>${back}`;
   } else if (titleView === 'cloud') {
     const q = cloud.questions[0], dis = cloud.busy ? ' disabled' : '';
     const card = (h, k) => `<div class="save" style="--rc:${CLASSES[h.cls].color}"><canvas width="112" height="112" data-hero="${h.cls}"></canvas><div><small>${tr(k ? 'cl_there' : 'cl_here')}</small><b>${heroLine(h)}</b>${flames(h.acts)}<p>${played(h.time)}${h.last ? ' · ' + when(h.last) : ''}</p></div><div class="sbtn"><button class="btn go" data-t="clpick:${k}"${dis}>${tr('cl_keep')}</button></div></div>`;
@@ -543,7 +606,11 @@ function titleAct(a) {
     case 'lang': A.changeLang(arg); cache.clear(); return renderTitle();
     case 'new': { const free = heroes.findIndex((h) => !h); if (free >= 0) return pickView(free); titleView = 'over'; return renderTitle(); }
     case 'slot': return pickView(+arg);
-    case 'back': titleView = 'main'; return renderTitle();
+    case 'back': titleView = 'main'; nCode = nWhy = ''; if (nBusy) A.net.close(); nBusy = false; return renderTitle();
+    case 'online': nWhy = ''; pickCls = null; titleView = 'online'; return renderTitle();
+    case 'nhero': nHero = arg === 'new' ? 'new' : +arg; nWhy = ''; return renderTitle();
+    case 'npick': pickCls = arg; nWhy = ''; return renderTitle();
+    case 'njoin': return void joinRoom();
     case 'vol': A.setVol(arg, +a.split(':')[2]); return renderTitle();
     case 'diff': pickDiff = +arg; return renderTitle();
     case 'saves': case 'settings': titleView = cmd; return renderTitle();
@@ -583,13 +650,18 @@ export function initUI(api) {
   $('dialog').addEventListener('click', () => nextLine());
   $('storyNext').onclick = () => nextStory(); $('storySkip').onclick = () => { sfx('ui'); endStory(); };
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) titleAct(b.dataset.t); });
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+  document.addEventListener('input', (e) => { const k = e.target.dataset.in; if (k === 'code') nCode = e.target.value; else if (k === 'name') A.G.settings.nick = e.target.value; });
+  document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.in === 'name') A.setSetting('nick', e.target.value.trim().slice(0, 14)); });
+  document.addEventListener('pointerdown', () => { held = true; }, true); for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => setTimeout(() => { held = false; }, 30), true);
+  const invited = () => { const c = readCode((location.hash.match(/room=.+/i) || [''])[0]); if (!c) return; nCode = showCode(c); if (!$('title').hidden) { titleView = 'online'; renderTitle(); } }; // somebody came by an invitation
+  window.addEventListener('hashchange', invited); invited();
   // a short buzz on every button press on phones
   document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.target.closest('button') && navigator.vibrate && e.isTrusted) navigator.vibrate(8); }, true);
   // small animated portraits (title parade, class cards, dialog, story)
   let lastA = performance.now();
   setInterval(() => {
-    animT += 0.05;
+    animT += 0.05; if (stale && !held) { stale = false; if (panel && (panel !== 'room' || !(document.activeElement && document.activeElement.tagName === 'INPUT'))) { render(); if (document.body.classList.contains('pad') || document.body.classList.contains('keys')) remark($('modal')); } }
     if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, cv.dataset.slot ? (A.slots().heroes[cv.dataset.slot] || {}).equip : null));
     if (panel === 'join') $('modal').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, null));
     const P = A.getP(), dt = Math.min(0.2, (performance.now() - lastA) / 1000); lastA = performance.now(); sceneT += dt;

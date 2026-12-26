@@ -72,6 +72,7 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 - Drei Schwierigkeitsgrade, jederzeit zu wechseln, und ein Übungsplatz mit Strohpuppen hinter jedem Dorf
 - Eigene Musik für jeden Ort und jeden Wächter
 - Zu zweit am selben Bildschirm, mit zwei Controllern oder Controller und Tastatur; ein- und aussteigen geht jederzeit
+- Online mit bis zu drei Freunden: Link verschicken, und jeder kommt mit dem eigenen Helden vom eigenen Gerät. Die Browser verbinden sich direkt, ohne Server und ohne Konto
 - Drei Spielstände im Browser, auf Wunsch zusätzlich in deinem eigenen Google Drive ([Datenschutz](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
 ### Steuerung
@@ -88,6 +89,8 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 | In Menüs | Maus oder Pfeiltasten und Eingabe | Stick und A | antippen |
 
 **Zu zweit:** auf dem zweiten Controller Back (Ansicht) drücken oder im Menü „Zu zweit spielen“ wählen.
+
+**Online:** Einer startet sein Spiel, öffnet im Menü unter „Mit Freunden online“ einen Raum und verschickt den Link. Gespielt wird in dessen Welt, und solange er da ist, läuft sie. Manche Netze, vor allem in Firmen und im Mobilfunk, lassen keine direkte Verbindung zu; dann hilft oft ein anderes WLAN.
 
 ---
 
@@ -137,6 +140,7 @@ Every class learns eight skills and carries four of them. Every skill has four r
 - Three levels of difficulty you can change at any time, and a training yard full of straw dummies behind each village
 - Music of its own for every place and every guardian
 - Two players on one screen, with two controllers or a controller and the keyboard; join and leave at any time
+- Online with up to three friends: send them a link, and everyone brings their own hero from their own device. The browsers connect directly, with no server and no account
 - Three save slots in the browser, and in your own Google Drive if you like ([privacy](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
 ### Controls
@@ -154,6 +158,8 @@ Every class learns eight skills and carries four of them. Every skill has four r
 
 **Two players:** press Back (View) on the second controller, or pick “Two players” in the menu.
 
+**Online:** one of you starts their game, opens a room under “Online with friends” in the menu and sends the link. You all play in that person’s world, for as long as they are there. Some networks, mostly in offices and on mobile data, don’t allow direct connections; a different Wi-Fi often helps.
+
 ---
 
 ## Development
@@ -164,6 +170,7 @@ Plain static files: no build step, no dependencies. The game draws all its graph
 node tools/serve.mjs       # then open http://127.0.0.1:8765 (or pass another port)
 node test/smoke.mjs        # checks texts, data, skills and dungeon generation
 node test/fight.mjs        # plays the real game without a browser: old saves, fights, every rune, guardians
+node test/net.mjs          # four players online over pretend lines that are slow and lose things
 ```
 
 Every push to `main` runs the tests and then publishes the game to GitHub Pages ([pages.yml](.github/workflows/pages.yml)).
@@ -181,6 +188,8 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/relics.js` | the legendary items and what they do |
 | `src/events.js` | dark floors, the chase, the thief and the guardians’ special moves |
 | `src/force.js` | how the world reacts to a blow: rippling floor, cracks, debris, wind |
+| `src/net.js` | the direct line between browsers, and how they find each other |
+| `src/sync.js` | playing online: what the host tells the guests, and checks on everything that comes in |
 | `src/dungeon.js` | dungeon and village generation |
 | `src/sprites.js`, `src/beasts.js` | heroes, villagers and props; enemies and guardians |
 | `src/scenery.js`, `src/scenes.js` | walls, floors, plants and houses; painted scenes |
@@ -202,10 +211,13 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `tools/arena.js` | puts a hero in a room full of enemies to look at skills |
 | `tools/gallery.js` | a dressing room: every hero with every piece of equipment |
 | `tools/duotest.js`, `tools/pads.js` | two players at once, the second one by a pretend controller |
+| `tools/crewtest.mjs` | how hard the game is for one, two, three or four; runs with Node |
 | `tools/pathtest.js`, `tools/deathtest.js` | whether anybody gets stuck, and whether anybody still hunts the hero after a death |
 | `tools/fakegoogle.js` | a pretend Google Drive with several accounts, for testing the backup |
 
 </details>
+
+To try the online part on one computer, open the game in several tabs with `?net=local`. They then find each other without any relay.
 
 ## License
 

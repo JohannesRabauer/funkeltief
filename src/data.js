@@ -79,7 +79,7 @@ export const MODES = [
   { icon: '🔥', hp: 1, dmg: 1, xp: 1, gold: 1, luck: 0, name: { de: 'Wachdienst', en: 'On Duty' }, desc: { de: 'So ist es gedacht.', en: 'The way it’s meant to be.' } },
   { icon: '💀', hp: 1.45, dmg: 1.4, xp: 1.15, gold: 1.4, luck: 0.15, name: { de: 'Letzte Stunde', en: 'The Last Hour' }, desc: { de: 'Gegner sind viel stärker. Dafür gibt es mehr Erfahrung, Gold und bessere Funde.', en: 'Enemies are much stronger, but you get more experience, gold and better finds.' } },
 ];
-export const HARD = { hp: 1.3, dmg: 1.55, hpUp: 0.45, bossHp: 0.72, bossDmg: 0.68, duoHp: 0.85, duoBoss: 0.9, duoDmg: 1.25, moreDmg: 0.1 };
+export const HARD = { hp: 1.3, dmg: 1.55, hpUp: 0.45, bossHp: 0.72, bossDmg: 0.68, duoHp: 0.85, duoBoss: 0.9, duoDmg: 1.25, moreDmg: 0.35 };
 export const xpScale = (f) => Math.pow(1.12, tierOf(f) - 1);
 export const xpNeed = (lvl) => Math.round(30 * Math.pow(lvl, 1.7));
 export const rankMult = (rank) => 1 + 0.15 * (rank - 1);

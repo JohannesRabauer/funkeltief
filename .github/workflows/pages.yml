@@ -30,6 +30,8 @@ jobs:
         run: node test/smoke.mjs
       - name: Play the game (old saves, fights, every rune, guardians)
         run: node test/fight.mjs
+      - name: Play online (four players over slow and lossy pretend lines)
+        run: node test/net.mjs 8
 
   deploy:
     needs: test

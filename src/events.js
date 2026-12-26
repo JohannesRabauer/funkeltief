@@ -50,6 +50,8 @@ export function events(K) {
     if (v.at > v.end + 30) v.at = v.end + 30;
   }
   const nearDark = (i) => { const v = G.event, w = G.map.w; for (const j of [i - 1, i + 1, i - w, i + w]) if (v.D[j] >= 0 && v.D[j] < v.at) return true; return false; };
+  /** For a guest, whose world is run by somebody else: only what can be seen moves on. */
+  function drift(dt) { const v = G.event; if (!v || v.kind !== 'chase' || !v.D) return; v.at += v.speed * dt; v.tick -= dt; if (v.tick <= 0) { v.tick = 0.5; for (let i = 0; i < v.D.length; i++) if (G.torch[i] && nearDark(i)) G.torch[i] = 0; } }
   /** Everybody has fallen and starts again: the Dark gives them another try, and after the third it loses interest. */
   function fell() { const v = G.event; if (v && v.kind === 'chase') { if (++v.falls > 2) calm(false); else v.at = -17; } }
   function quest() {
@@ -142,5 +144,5 @@ export function events(K) {
       c.globalCompositeOperation = 'lighter'; if (m.wait) { c.globalAlpha = 0.5; S.poly(c, [ax, ay - 20, bx, by - 10], null, '#b78cff', 2, false); } else for (const [w, a, col] of [[34, 0.22, '#8a5ae0'], [17, 0.5, '#d0a8ff'], [6, 0.95, '#ffffff']]) { c.globalAlpha = a; S.poly(c, [ax, ay - 20, bx, by - 10], null, col, w + Math.sin(G.t * 40) * 2, false); }
       c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
   }
-  return { start, tick, calm, fell, quest, front, drawFloor, drawBeam, glow, thief, thiefHit, thiefLoot, boss, shell };
+  return { start, tick, drift, calm, fell, quest, front, drawFloor, drawBeam, glow, thief, thiefHit, thiefLoot, boss, shell };
 }

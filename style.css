@@ -308,6 +308,17 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; back
 .pbuffs { position: absolute; left: 0; bottom: calc(100% + 8px); display: flex; gap: 6px; } .p2 .pbuffs { left: auto; right: 0; } .pbuffs span { background: rgba(20, 15, 26, 0.9); border: 1px solid var(--ink); box-shadow: 0 0 0 1px var(--edge); border-radius: 4px; padding: 1px 8px; font-weight: 700; font-size: 13px; }
 body.duo #status, body.duo #actions, body.duo #buffs { display: none; }
 body.duo #lootlog, body.duo #lootlog2 { top: auto; bottom: 190px; left: 16px; font-weight: 700; font-size: 14px; text-shadow: 0 1px 0 var(--ink), 0 -1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 2px 6px #000; } body.duo #lootlog2 { left: auto; right: 16px; text-align: right; }
+/* playing online: the others on the left, below one's own things */
+#party { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: calc(110px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 7px; } #party[hidden], .mateRow[hidden] { display: none; }
+.mateRow { --c: #5ab0ff; display: flex; align-items: center; gap: 8px; width: 168px; padding: 4px 9px 4px 4px; border-radius: 7px; background: linear-gradient(rgba(38, 30, 47, 0.88), rgba(20, 15, 26, 0.88)); border: 1px solid var(--ink); border-left: 4px solid var(--c); }
+.mateRow canvas { width: 32px; height: 32px; flex: none; border-radius: 5px; background: radial-gradient(circle at 50% 40%, #4a3a34, #15101a); } .mateRow > div { flex: 1; min-width: 0; } .mateRow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--c); }
+.mateRow .bar { display: block; height: 8px; margin: 2px 0 1px; } .mateRow .bar i { background: linear-gradient(#ff5a5f, #a8121f); transition: width 0.15s; } .mateRow.down { filter: grayscale(0.85); }
+body.net #lootlog { top: calc(276px + env(safe-area-inset-top)); }
+.mem i { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: var(--c); }
+.code { margin: 10px 0 0; padding: 12px; text-align: center; font: 800 34px/1.1 ui-monospace, Consolas, monospace; letter-spacing: 0.08em; color: var(--gold); background: #120d18; border: 1px solid #3d3226; border-radius: 6px; user-select: text; -webkit-user-select: text; }
+input[data-in], #modalBody > input { width: min(210px, 52vw); min-height: 42px; padding: 6px 12px; font: 700 16px/1.2 var(--body); color: var(--text); background: #120d18; border: 1px solid #5a4a34; border-radius: 6px; user-select: text; -webkit-user-select: text; } input[data-in]:focus-visible { outline: 2px solid var(--gold); } #modalBody > input { width: 100%; margin-top: 10px; } .codein { text-transform: uppercase; letter-spacing: 0.08em; }
+@media (max-width: 640px) { #party { top: calc(94px + env(safe-area-inset-top)); gap: 4px; } .mateRow { width: 116px; padding: 2px 6px 2px 3px; gap: 5px; } .mateRow canvas { width: 24px; height: 24px; } .mateRow b { font-size: 11px; } }
+@media (max-height: 460px) { #party { top: calc(80px + env(safe-area-inset-top)); gap: 3px; } .mateRow { width: 130px; padding: 1px 6px 1px 3px; } .mateRow canvas { width: 22px; height: 22px; } body.net #lootlog { top: calc(180px + env(safe-area-inset-top)); } }
 /* a menu opens on the side of the player it belongs to */
 #modal[data-by="1"] { justify-content: flex-start; padding-left: 4vw; } #modal[data-by="2"] { justify-content: flex-end; padding-right: 4vw; }
 #modal[data-by="1"] .card { box-shadow: 0 0 0 2px #e0a040, 0 0 0 5px #120d18, 0 24px 50px rgba(0, 0, 0, 0.85); } #modal[data-by="2"] .card { box-shadow: 0 0 0 2px #4a9ae0, 0 0 0 5px #120d18, 0 24px 50px rgba(0, 0, 0, 0.85); }
@@ -325,3 +336,5 @@ body.pad .padsel, body.keys .padsel { outline: 3px solid #ffe9a0; outline-offset
 #bMenu.warn { box-shadow: 0 0 0 2px #ffb030, 0 0 12px #ffb030; }
 #modal .slots { width: 100%; margin: 8px 0; } #modal .save.on { box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(232, 176, 74, 0.35); }
 
+@media (max-width: 640px) { body.net #place { left: auto; right: calc(8px + env(safe-area-inset-right)); transform: none; width: calc(100vw - 148px); max-width: none; } }
+@media (max-height: 460px) { .tmenu { flex-wrap: wrap; justify-content: center; width: min(94vw, 700px); gap: 8px; } .tmenu .btn { min-height: 40px; padding-top: 5px; padding-bottom: 5px; } .tmenu .row { gap: 8px; } }
