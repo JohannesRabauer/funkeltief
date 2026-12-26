@@ -37,23 +37,28 @@ export const G = {
 export let P = null; // the hero the code is acting for right now; outside of as() always the first player
 
 // ------------------------------------------------------------------ two players
-// `lead` owns the saved game. `mate` is the second player: own hero, own bag, but everything about the world is read from and written to the lead.
-let lead = null, mate = null;
+// `lead` owns the saved game. Everybody else is in `crew`: own hero, own bag, but everything about the world is read from and written to the lead.
+// `mate` is the second player at the same screen, if there is one, and then the only one in the crew. Players on other computers are in the crew as well, see sync.js.
+let lead = null, mate = null, crew = [];
 const SHARED = ['gold', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'diff'];
 const MATE_KEYS = ['cls', 'level', 'xp', 'potions', 'ranks', 'points', 'equip', 'inv', 'load', 'runes', 'skSeen', 'pas'];
 // A guest is a second player with a hero from their own account: own gold, and nothing about their own story changes while they help out here.
 const GUEST_KEYS = [...MATE_KEYS, 'gold'];
 function guestRecord() { const h = { ...mate.home }; for (const k of GUEST_KEYS) h[k] = mate[k]; h.time = (mate.home.time || 0) + (lead.time || 0) - mate.t0; h.last = Date.now(); return JSON.parse(JSON.stringify(h)); }
 /** Gold that is found or earned: two purses are both filled, a shared one once. */
-function earn(n) { P.gold += n; if (mate && mate.guest) other(P).gold += n; }
-export const heroes = () => (mate ? [lead, mate] : lead ? [lead] : []);
+function earn(n) { P.gold += n; const own = P.guest ? P : lead; for (const h of heroes()) if (h !== own && (h === lead || h.guest)) h.gold += n; }
+export const heroes = () => (crew.length ? [lead, ...crew] : lead ? [lead] : []);
+/** The hero something belongs to; what belongs to nobody (any more) is the lead's. */
+const whose = (h) => (h && crew.includes(h) ? h : lead);
 /** Runs fn with P pointing at hero h. */
 export function as(h, fn) { const was = P; P = h; try { return fn(); } finally { if (G.mode === 'play') P = was; } }
 const other = (h) => (h === lead ? mate : lead);
-/** The nearest hero still on their feet; the lead if nobody is. */
-function nearHero(o) { if (!mate) return lead; if (lead.dead !== mate.dead) return lead.dead ? mate : lead; return dist(o, mate) < dist(o, lead) ? mate : lead; }
+/** The nearest hero still on their feet, whoever that is; if nobody is, the nearest one lying there. */
+function nearHero(o) { if (!crew.length) return lead; let best = null, bd = 1e9; for (const h of heroes()) { const d = dist(o, h) + (h.dead ? 1e6 : 0); if (d < bd) { bd = d; best = h; } } return best || lead; }
+/** The nearest of the others who can still help. */
+function helper(h) { let best = null, bd = 1e9; for (const o of heroes()) if (o !== h && !o.dead) { const d = dist(o, h); if (d < bd) { bd = d; best = o; } } return best; }
 /** Who a creature is after. It does not change its mind at every step. */
-function preyOf(e) { if (!mate) return lead; const h = nearHero(e); if (e.prey && !e.prey.dead && (e.prey === lead || e.prey === mate) && dist(e, e.prey) < dist(e, h) + 1.5) return e.prey; return (e.prey = h); }
+function preyOf(e) { if (!crew.length) return lead; const h = nearHero(e); if (e.prey && !e.prey.dead && (e.prey === lead || crew.includes(e.prey)) && dist(e, e.prey) < dist(e, h) + 1.5) return e.prey; return (e.prey = h); }
 // input: `mateDev` is 'kb' or the number of a controller; the first player has everything else
 let mateDev = null, padList = [];
 const NOKEYS = {};
@@ -119,7 +124,7 @@ export function recalc() {
   P.dmg = c.dmg * (1 + 0.08 * (P.level - 1)) * (1 + s.dmg / 100) * (1 + (pvv.dmg || 0));
   if (P.guest) matchLead(c, s);
   P.hp = Math.min(P.hp, P.maxHp);
-  if (P === lead && mate && mate.guest) as(mate, () => { const k = P.hp / P.maxHp; recalc(); if (!P.dead) P.hp = Math.max(1, Math.round(P.maxHp * k)); });
+  if (P === lead) for (const h of crew) if (h.guest) as(h, () => { const k = P.hp / P.maxHp; recalc(); if (!P.dead) P.hp = Math.max(1, Math.round(P.maxHp * k)); });
 }
 /** A guest fights about as strongly as the first player, whatever level they come with, so both have something to do. */
 function matchLead(c, s) {
@@ -131,7 +136,7 @@ function matchLead(c, s) {
 // ------------------------------------------------------------------ start / travel
 export function newGame(cls, i = 0, diff = 1) {
   slot = i; if (loadRaw().heroes[i]) deleteSlot(i);
-  mate = null; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls)); lead.flags.teach = 1; lead.diff = diff; strolled = 0;
+  mate = null; crew = []; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls)); lead.flags.teach = 1; lead.diff = diff; strolled = 0;
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
   enterTown(true);
@@ -173,20 +178,20 @@ function fillSlots() {
 }
 export function continueGame(i = 0) {
   slot = i;
-  mate = null; kept.clear(); G.floor = 0; lead = P = runtime(Object.assign(newHero('knight'), migrate(loadRaw().heroes[i])));
+  mate = null; crew = []; kept.clear(); G.floor = 0; lead = P = runtime(Object.assign(newHero('knight'), migrate(loadRaw().heroes[i])));
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
   enterTown();
 }
-export function toTitle() { save(); cloud.push().catch(() => {}); guest.end(); G.mode = 'title'; P = lead = mate = null; mateDev = null; document.body.classList.remove('duo'); ui.showTitle(); }
+export function toTitle() { save(); cloud.push().catch(() => {}); guest.end(); G.mode = 'title'; P = lead = mate = null; crew = []; mateDev = null; document.body.classList.remove('duo'); ui.showTitle(); }
 
 /** The second player steps in: with the hero of that class they played before, or a new one at the same level. */
 export function join(cls, device, own) {
-  if (mate || !lead) return;
+  if (crew.length || !lead) return;
   const old = own || (lead.mates || {})[cls];
-  mate = runtime(Object.assign(newHero(cls), old || {})); mateDev = device;
+  mate = runtime(Object.assign(newHero(cls), old || {})); mateDev = device; crew = [mate];
   if (own) { mate.guest = true; mate.home = JSON.parse(JSON.stringify(own)); mate.t0 = lead.time || 0; }
-  for (const k of SHARED) if (!own || k !== 'gold') Object.defineProperty(mate, k, { configurable: true, enumerable: true, get: () => lead[k], set: (v) => { lead[k] = v; } });
+  sharing(mate, !own);
   mate.aim = device === 'kb' ? 'kb' : 'pad'; if (device === 'kb') lead.aim = 'pad';
   as(mate, () => {
     if (!own) while (P.level < lead.level) { P.level++; P.points++; }
@@ -197,21 +202,26 @@ export function join(cls, device, own) {
   });
   document.body.classList.add('duo'); ui.dirty = true; sfx('level'); ui.banner(L(CLASSES[cls].name), tr('p2_joined')); G.enemies.forEach(toughen); save();
 }
+/** From now on this hero lives in the world of the lead: `purse` if they even share their gold. */
+function sharing(h, purse) { for (const k of SHARED) if (purse || k !== 'gold') Object.defineProperty(h, k, { configurable: true, enumerable: true, get: () => lead[k], set: (v) => { lead[k] = v; } }); }
 /** The second player brings a hero of their own: one from their account, or a new one of class cls. */
 export function joinGuest(h, cls, device) {
-  if (mate || !lead || !guest.in || (h && (!CLASSES[h.cls] || h.id === lead.id))) return sfx('no');
+  if (crew.length || !lead || !guest.in || (h && (!CLASSES[h.cls] || h.id === lead.id))) return sfx('no');
   const own = h ? migrate(JSON.parse(JSON.stringify(h))) : newHero(cls);
   guest.take(own); join(own.cls, device, own); guest.push();
 }
 export function leave() {
   if (!mate) return;
   save(); const home = mate.guest; if (home) guest.end().then((why) => ui.toast('☁️ ' + tr(why ? 'gu_' + why : 'gu_home')));
-  G.minions = G.minions.filter((m) => m.own !== mate); burst(mate.x, mate.y, '#9be8ff', 14);
-  for (const o of [...G.shots, ...G.zones, ...G.sched, ...G.things]) if (o.own === mate) o.own = lead;
-  for (const p of G.pickups) p.own = null;
-  mate = null; mateDev = null; document.body.classList.remove('duo'); G.enemies.forEach(toughen);
-  if (lead.dead) standUp(lead, 0.4);
+  gone(mate); mate = null; mateDev = null; document.body.classList.remove('duo');
   ui.dirty = true; if (!home) ui.toast(tr('p2_left'));
+}
+/** A hero leaves the world: what they have summoned goes with them, what is still in the air belongs to the lead. */
+function gone(h) {
+  G.minions = G.minions.filter((m) => m.own !== h); burst(h.x, h.y, '#9be8ff', 14);
+  for (const o of [...G.shots, ...G.zones, ...G.sched, ...G.things]) if (o.own === h) o.own = lead;
+  crew = crew.filter((o) => o !== h); for (const p of G.pickups) if (!crew.length || p.own === h) p.own = null;
+  G.enemies.forEach(toughen); if (lead.dead && !crew.some((o) => !o.dead)) standUp(lead, 0.4);
 }
 /** Both players trade their input devices. */
 export function swapControls() {
@@ -220,10 +230,12 @@ export function swapControls() {
   mate.aim = mateDev === 'kb' ? 'kb' : 'pad'; lead.aim = mateDev === 'kb' ? 'pad' : 'kb';
 }
 function beside(h, o) { h.x = o.x; h.y = o.y; for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.6, x = o.x + Math.cos(a) * 0.9, y = o.y + Math.sin(a) * 0.9; if (canStand(x, y, 0.3)) { h.x = x; h.y = y; break; } } h.dash = null; h.moveTo = null; }
+/** Everybody to the lead. */
+const gather = () => { for (const h of crew) beside(h, lead); };
 function standUp(h, part) { h.dead = false; h.downT = 0; h.rev = 0; h.hp = Math.max(1, Math.round(h.maxHp * part)); h.res = h.maxRes; h.burnT = h.poisT = h.chillT = 0; h.hurtT = 0; as(h, () => addBuff('up', 1.6, { invuln: 1 })); }
-/** A fallen hero gets up when the other one stays close for a moment, or alone after a while. */
+/** A fallen hero gets up when somebody stays close for a moment, or alone after a while. */
 function updateDown(dt) {
-  const o = other(P); if (!o || o.dead) return;
+  const o = helper(P); if (!o) return;
   P.downT -= dt;
   if (dist(P, o) < 1.5) P.rev = (P.rev || 0) + dt / 2.2; else P.rev = Math.max(0, (P.rev || 0) - dt * 0.5);
   if (P.rev < 1 && P.downT > 0) return;
@@ -297,7 +309,7 @@ function loadMap(map, pal, at) {
     if (h.dead) standUp(h, 0.5);
     h.x = (at || map.start).x; h.y = (at || map.start).y; h.dash = h.leap = h.order = h.whirl = null; h.moveTo = null; h.near = null; h.cocoa = 0; h.buffs = h.buffs.filter((b) => !b.form); letGo(h);
   }
-  if (mate) beside(mate, lead);
+  gather();
   // whatever a hero has summoned follows through every gate and staircase, in a ring around its master
   along.forEach((m, i) => { const a = i * 2.4 + 0.8, d = 0.9 + (i % 3) * 0.35; m.x = m.own.x + Math.cos(a) * d; m.y = m.own.y + Math.sin(a) * d; if (!canStand(m.x, m.y, m.r)) { m.x = m.own.x; m.y = m.own.y; } m.px = m.x; m.py = m.y; m.back = m.jam = 0; m.cd = 0.4; });
   const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy;
@@ -369,7 +381,7 @@ export function enterFloor(f, from) {
 function backTo(f, from) {
   const k = kept.get(f), down = k.props.find((p) => p.kind === 'stairs'); G.floor = f; P.maxFloor = Math.max(P.maxFloor, f);
   loadMap(k.map, k.pal);
-  if (from === 'below' && down) { const at = clearSpot(down.x, down.y, 2); for (const h of heroes()) { h.x = at.x; h.y = at.y; } if (mate) beside(mate, lead); for (const m of G.minions) { m.x = m.own.x; m.y = m.own.y; m.px = m.x; m.py = m.y; } const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy; }
+  if (from === 'below' && down) { const at = clearSpot(down.x, down.y, 2); for (const h of heroes()) { h.x = at.x; h.y = at.y; } gather(); for (const m of G.minions) { m.x = m.own.x; m.y = m.own.y; m.px = m.x; m.py = m.y; } const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy; }
   G.enemies = k.enemies; G.pickups = k.pickups; G.props = k.props; G.boss = k.boss; G.explored = k.explored; G.event = k.event; if (k.event) G.torch.fill(0);
   for (const p of G.pickups) if (p.own && !heroes().includes(p.own)) p.own = null;
   for (const e of G.enemies) { e.prey = e.by = null; toughen(e); }
@@ -624,11 +636,13 @@ export function setDiff(n) {
   if (!G.map?.yard) for (const e of G.enemies) if (!e.dead && !e.def.prop) { const f = G.floor, k = modeOf(now, 'hp', f) / modeOf(was, 'hp', f); e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e.dmg *= modeOf(now, 'dmg', f) / modeOf(was, 'dmg', f); }
   sfx('ui'); save();
 }
-const crowd = (boss) => 1 + (boss ? 0.06 : 0.12) * (P && P.comp ? P.comp.length : 0) + (mate ? (boss ? HARD.duoBoss : HARD.duoHp) : 0);
+const crowd = (boss) => 1 + (boss ? 0.06 : 0.12) * (P && P.comp ? P.comp.length : 0) + crew.length * (boss ? HARD.duoBoss : HARD.duoHp);
+/** How much harder everything hits when there is more than one to hit. */
+const crowdDmg = () => (crew.length ? HARD.duoDmg + HARD.moreDmg * (crew.length - 1) : 1);
 /** Fits a creature that is already there to the number of players, when somebody joins, leaves or comes back. */
 function toughen(e) {
   if (e.dead || !e.many || e.def.prop) return;
-  const c = as(lead, () => crowd(e.boss)), d = mate ? HARD.duoDmg : 1, k = c / e.many; e.many = c; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e.dmg *= d / e.duo; e.duo = d;
+  const c = as(lead, () => crowd(e.boss)), d = crowdDmg(), k = c / e.many; e.many = c; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e.dmg *= d / e.duo; e.duo = d;
 }
 function mkEnemy(type, x, y, elite, champ) {
   const e = mkEnemy0(type, x, y, elite, champ);
@@ -637,14 +651,14 @@ function mkEnemy(type, x, y, elite, champ) {
 }
 function mkEnemy0(type, x, y, elite, champ) {
   const d = ENEMIES[type], f = Math.max(1, G.floor);
-  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd() * (d.yard ? 1 : tough('hp', f))) * (champ ? 10 : elite ? 3.5 : 1)), duo = mate ? HARD.duoDmg : 1;
+  const hp = Math.round(d.hp * (d.prop ? 1 : hpScale(f) * crowd() * (d.yard ? 1 : tough('hp', f))) * (champ ? 10 : elite ? 3.5 : 1)), duo = crowdDmg();
   return { many: crowd(), duo, type, def: d, champ: !!champ, x, y, hx0: x, hy0: y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * duo * tough('dmg', f) * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 // measured with nine bot campaigns: the first four guardians were too tame, the last one a wall
 const BOSS_DMG = [1.1, 1.24, 1.2, 1.15, 0.86];
 function mkBoss(type, x, y) {
   const d = BOSSES[type], f = G.floor, a = actOfFloor(f), main = f <= CAMPAIGN_FLOORS;
-  const hp = Math.round(d.hp * 6.4 * HARD.bossHp * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(true) * tough('hp', f)), duo = mate ? HARD.duoDmg : 1;
+  const hp = Math.round(d.hp * 6.4 * HARD.bossHp * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(true) * tough('hp', f)), duo = crowdDmg();
   return { many: crowd(true), duo, type, def: d, boss: true, x, y, r: d.r, hp, maxHp: hp, dmg: d.dmg * 1.9 * HARD.bossDmg * duo * tough('dmg', f) * dmgScale(f) * (main ? BOSS_DMG[a] : 1), speed: d.speed, ai: 'boss', t: 0, cd: 1, pt: 2, pi: 0, state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1 };
 }
 function faceTo(e, dx, dy) { const s = dx - dy; if (Math.abs(s) > 0.02) e.face = s > 0 ? 1 : -1; }
@@ -950,11 +964,15 @@ function dropGold(x, y, mult) { if (G.map.yard) return; drop('gold', x, y, { val
 const itemCol = (it) => legendOf(it)?.col || RARITY[it.rar].color;
 /** The legendary items a hero has already. */
 const haves = (h) => [...h.inv, ...Object.values(h.equip)].filter((q) => q && q.leg != null).map((q) => q.slot + q.leg);
-/** With two players every find belongs to one of them from the start. `opts.each`: something for everybody. */
+/** With several players every find belongs to one of them from the start, to whoever has found least so far. `opts.each`: something for everybody. */
 function dropItem(x, y, opts = {}) {
   let who = heroes();
-  if (mate && !opts.each) { const d = (lead.found || 0) - (mate.found || 0); who = [d > 0 ? mate : d < 0 ? lead : who[Math.floor(rnd() * 2)]]; who[0].found = (who[0].found || 0) + 1; }
-  for (const h of who) { const it = rollItem(rnd, Math.round(tierOf(G.floor)), h.cls, { ...opts, luck: (opts.luck || 0) + mode().luck, have: haves(h) }); if (it.rar === 3) { sfx('streak'); flash(x, y, 260, itemCol(it), 0.7); ring(x, y, 2.4, itemCol(it), 0.8); shake(0.15); } drop('item', x, y, { item: it, color: itemCol(it), own: mate ? h : null }); }
+  if (crew.length && !opts.each) {
+    const lot = [], n = crew.length > 1 && rnd() < (crew.length - 1) * 0.4 ? 2 : 1; // three or four share more than one find now and then
+    for (let i = 0; i < n; i++) { const rest = who.filter((h) => !lot.includes(h)), lo = Math.min(...rest.map((h) => h.found || 0)), l = rest.filter((h) => (h.found || 0) === lo), h = l.length > 1 ? l[Math.floor(rnd() * l.length)] : l[0]; h.found = lo + 1; lot.push(h); }
+    who = lot;
+  }
+  for (const h of who) { const it = rollItem(rnd, Math.round(tierOf(G.floor)), h.cls, { ...opts, luck: (opts.luck || 0) + mode().luck, have: haves(h) }); if (it.rar === 3) { sfx('streak'); flash(x, y, 260, itemCol(it), 0.7); ring(x, y, 2.4, itemCol(it), 0.8); shake(0.15); } drop('item', x, y, { item: it, color: itemCol(it), own: crew.length ? h : null }); }
 }
 function loot(e) {
   if (e.type === 'thief') return fate.thiefLoot(e);
@@ -1007,14 +1025,14 @@ export function hurtPlayer(dmg, src) {
   const again = P.hp <= 0 && P.buffs.find((b) => b.second);
   if (again) { P.buffs = P.buffs.filter((b) => b !== again); P.hp = Math.round(P.maxHp * 0.5); addBuff('up', 1.5, { invuln: 1 }); sfx('win'); flash(P.x, P.y, 320, '#ffe9a8', 0.6); novaAt(P.x, P.y, 3.4, P.dmg * 3, { color: '#ffe9a8', knock: 2.2, big: 1, weight: 1 }); text(P.x, P.y, '⏪', '#ffe9a8', true); return; }
   if (P.hp <= 0) {
-    letGo(P); if (mate && !other(P).dead) { // the other one is still standing
+    letGo(P); if (helper(P)) { // somebody is still standing
       P.hp = 0; P.dead = true; P.downT = 20; P.rev = 0; P.buffs = []; P.dash = P.leap = P.whirl = null; sfx('sleep'); shake(0.5); gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
       ui.toast('💔 ' + tr('p2_down')); return;
     }
     P.hp = 0; P.dead = true; sfx('sleep'); shake(0.8); G.freeze = 0.2; gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
     ui.asleep(() => {
       for (const h of heroes()) { h.dead = false; h.downT = 0; h.hp = h.maxHp; h.res = h.maxRes; h.x = G.map.start.x; h.y = G.map.start.y; h.buffs = []; h.dash = h.leap = h.whirl = h.order = null; h.burnT = h.poisT = h.chillT = 0; }
-      if (mate) beside(mate, lead);
+      gather();
       G.shots = []; G.warns = []; G.minions = []; G.things = []; spawnCompany();
       // defiance: every death on the same floor makes the hero a bit stronger, so nobody gets stuck
       for (const h of heroes()) h.cocoa = Math.min(6, (h.cocoa || 0) + 1); ui.toast('🔥 ' + tr('cocoa', { n: P.cocoa })); flash(P.x, P.y, 260, '#ff8a3a', 0.8);
@@ -1585,6 +1603,8 @@ function playPig() {
   const stake = 20 + 20 * P.acts; if (P.gold < stake) { sfx('no'); return ui.toast(tr('nogold')); }
   pigGame(playedBy((won) => { if (won == null) return; if (won) { P.gold += stake; sfx('win'); ui.toast('🎲 ' + tr('pig_won', { n: stake })); qEvent('pig'); } else { P.gold -= stake; sfx('no'); ui.toast('🎲 ' + tr('pig_lost', { n: stake })); } save(); }));
 }
+/** Whom it follows. When its master is down it goes with whoever still stands. */
+function masterOf(m) { if (!crew.length) return lead; const h = whose(m.own); return h.dead ? helper(h) || (mate ? lead : h) : h; }
 function updateMinion(m, dt) {
   if (m.ally) {
     m.sayT -= dt;
@@ -1656,7 +1676,7 @@ function hunt(m, dt, way) {
 /** Something that heavy is felt when it walks. */
 function tread(m, dt) { if (!m.def.slam) return; m.st = (m.st || 0) - dt; if (m.st > 0) return; m.st = 0.5; if (G.settings.shake) G.waves.push({ x: m.x, y: m.y, t: 0, pow: 0.22, r: 2.2, sp: 10 }); dust(m.x, m.y, 0.5, 4); if (dist(m, P) < 6) { shake(0.05); sfx('thud'); } }
 function updateShots(dt) {
-  for (const s of G.shots) as(mate && s.own === mate ? mate : lead, () => {
+  for (const s of G.shots) as(whose(s.own), () => {
     if (s.orbit) { // goes round and round whoever sent it
       const o = s.orbit; o.a += o.w * dt; o.r += o.grow * dt; const ox = s.x, oy = s.y; s.x = P.x + Math.cos(o.a) * o.r; s.y = P.y + Math.sin(o.a) * o.r; s.vx = (s.x - ox) / Math.max(dt, 1e-3); s.vy = (s.y - oy) / Math.max(dt, 1e-3); if (P.dead) s.life = 0;
     } else {
@@ -1703,11 +1723,11 @@ function updateShots(dt) {
 }
 /** Everything the stranger skills leave standing around, see powers.js. */
 function updateThings(dt) {
-  for (const o of [...G.things]) as(mate && o.own === mate ? mate : lead, () => { o.t += dt; if (o.follow) { o.x = P.x; o.y = P.y; } if (o.step) o.step(dt, o); if (o.t >= o.dur && !o.over) { o.over = 1; if (o.end) o.end(o); } });
+  for (const o of [...G.things]) as(whose(o.own), () => { o.t += dt; if (o.follow) { o.x = P.x; o.y = P.y; } if (o.step) o.step(dt, o); if (o.t >= o.dur && !o.over) { o.over = 1; if (o.end) o.end(o); } });
   if (G.things.some((o) => o.over)) G.things = G.things.filter((o) => !o.over);
 }
 function updateZones(dt) {
-  for (const z of G.zones) as(mate && z.own === mate ? mate : lead, () => {
+  for (const z of G.zones) as(whose(z.own), () => {
     z.t += dt; z.tick -= dt; if (z.follow) { z.x = P.x; z.y = P.y; }
     if (z.soap) for (const e of G.enemies) if (!e.dead && !e.boss && !e.def.prop && !friend(e) && Math.hypot(e.x - z.x, e.y - z.y) < z.r + e.r && !(e.slideT > 0)) { if (!e.awake) wake(e); e.slideT = 0.9; const a = rnd() * TAU; e.kx = Math.cos(a) * 9; e.ky = Math.sin(a) * 9; e.slam = z.dmg * 5; e.stag = 0.8; hitEnemy(e, z.dmg * 1.5, { dot: true, fx: z.x, fy: z.y }); }
     if (z.vis === 'smoke' && rnd() < dt * 26) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * z.r; fxp({ k: 'dust', x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, z: rnd() * 22, vx: Math.cos(a + 1.6) * 0.8, vy: Math.sin(a + 1.6) * 0.8, size: 17 + rnd() * 12, dur: 1.1, color: '#8a8c9c', a: 0.3 }); }
@@ -1736,9 +1756,10 @@ function updatePickups(dt) {
 }
 /** The nearest hero, but healing goes to somebody who can use it. */
 function taker(p) {
-  if (!mate) return lead; if (p.own) return p.own;
-  const use = p.kind === 'potion' ? (h) => h.potions < POTION_MAX : p.kind === 'heart' ? (h) => h.hp < h.maxHp : null, h = nearHero(p), o = other(h);
-  return use && !use(h) && !o.dead && use(o) ? o : h;
+  if (!crew.length) return lead; if (p.own) return p.own;
+  const use = p.kind === 'potion' ? (h) => h.potions < POTION_MAX : p.kind === 'heart' ? (h) => h.hp < h.maxHp : null, h = nearHero(p); if (!use || use(h)) return h;
+  let best = h, bd = 1e9; for (const o of heroes()) if (!o.dead && use(o) && dist(o, p) < bd) { bd = dist(o, p); best = o; }
+  return best;
 }
 function pickup(p, dt) {
     p.t += dt;
@@ -1766,7 +1787,7 @@ function updateProps(dt) {
   for (const p of G.props) as(nearHero(p), () => touchProp(p, dt));
   if (G.props.some((p) => p.gone)) G.props = G.props.filter((p) => !p.gone);
   for (const h of heroes()) { h.near = null; let nd = 1.7; if (!h.dead) for (const p of G.props) { const d = dist(p, h); if (d < nd && USABLE(p)) { nd = d; h.near = p; } } }
-  G.near = lead.near || (mate && mate.near) || null;
+  G.near = P.near || (mate && mate.near) || null;
 }
 function touchProp(p, dt) {
     const d = dist(p, P);
@@ -1883,7 +1904,7 @@ export function questText() {
 
 function update(dt) {
   G.t += dt; P.time = (P.time || 0) + dt;
-  for (const s of G.sched) { s.t -= dt; if (s.t <= 0) { s.done = 1; as(mate && s.own === mate ? mate : lead, s.fn); } }
+  for (const s of G.sched) { s.t -= dt; if (s.t <= 0) { s.done = 1; as(whose(s.own), s.fn); } }
   if (G.sched.some((s) => s.done)) G.sched = G.sched.filter((s) => !s.done);
   G.streakT -= dt; if (G.map.yard) tickYard(dt); fate.tick(dt); tickSprouts(dt); if (G.ink > 0) G.ink -= dt;
   for (const h of heroes()) as(h, () => { const ox = h.x, oy = h.y; updatePlayer(dt); if (mate) leash(h, ox, oy, dt); });
@@ -1904,9 +1925,9 @@ function update(dt) {
       else if (kb > 5 && ka < kb * 0.5 && !a.boss) { a.kx += b.kx * 0.55; a.ky += b.ky * 0.55; a.stag = Math.max(a.stag || 0, 0.3); a.sq = 1; b.kx *= 0.6; b.ky *= 0.6; }
     }
   }
-  for (const e of G.enemies) if (!e.dead && e.hp <= 0) as(mate && e.by === mate ? mate : lead, () => kill(e));
+  for (const e of G.enemies) if (!e.dead && e.hp <= 0) as(whose(e.by), () => kill(e));
   G.enemies = G.enemies.filter((e) => !e.dead);
-  for (const m of G.minions) as(mate && (m.own === mate || lead.dead) && !mate.dead ? mate : lead, () => updateMinion(m, dt));
+  for (const m of G.minions) as(masterOf(m), () => updateMinion(m, dt));
   // the summoned do not stand inside each other
   const crowdOf = G.minions.filter((m) => !m.ally && !m.def.still && !(m.rise > 0));
   for (let i = 0; i < crowdOf.length; i++) for (let j = i + 1; j < crowdOf.length; j++) { const a = crowdOf[i], b = crowdOf[j]; let dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) + Math.abs(dy) < 0.01) { dx = Math.cos(j * 2.4) * 0.02; dy = Math.sin(j * 2.4) * 0.02; } const d = Math.hypot(dx, dy), min = (a.r + b.r) * 0.95; if (d < min) { const p = ((min - d) / d) * 0.5; moveEnt(a, -dx * p, -dy * p, a.r * 0.8); moveEnt(b, dx * p, dy * p, b.r * 0.8); } }
@@ -2010,7 +2031,7 @@ function draw(dt) {
       else { const h = ((it.x * 31 + it.y * 17) >>> 3) % 11; c.drawImage(G.tiles.walls[it.torch || h > 3 ? 0 : h > 1 ? 1 : 2] || G.tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x); c.restore(); } }
       continue;
     }
-    if (it.k === 6) { const [px, py0] = S.iso(it.o.x, it.o.y), py = py0 - (G.waves.length ? lift(G.waves, it.o.x, it.o.y) : 0); if (mate) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); continue; }
+    if (it.k === 6) { const [px, py0] = S.iso(it.o.x, it.o.y), py = py0 - (G.waves.length ? lift(G.waves, it.o.x, it.o.y) : 0); if (crew.length) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); continue; }
     if (it.k === 10) { drawThing(c, it.o, G, 1); continue; }
     const o = it.o, [sx, sy] = S.iso(o.x, o.y);
     c.save(); c.translate(sx, sy - (G.waves.length ? lift(G.waves, o.x, o.y) : 0));
@@ -2020,7 +2041,7 @@ function draw(dt) {
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
     else if (it.k === 7) drawCorpse(c, o);
-    else if (it.k === 4) { if (o.own && mate) { const col = heroCol(o.own); S.ell(c, 0, 0, 13, 6.5, S.rgba(col, 0.28), col, 2); } S.drawPickup(c, o, G.t); }
+    else if (it.k === 4) { if (o.own && crew.length) { const col = heroCol(o.own); S.ell(c, 0, 0, 13, 6.5, S.rgba(col, 0.28), col, 2); } S.drawPickup(c, o, G.t); }
     else { c.translate(0, -16); if (!drawOdd(c, o, G)) S.drawShot(c, o, G.t); }
     c.restore();
   }
@@ -2066,7 +2087,7 @@ function gatherLights() {
   const town = !G.floor;
   for (const P of heroes()) {
   const [px, py] = S.iso(P.x, P.y);
-  L_(px, py - 22, (town ? 210 : G.event && G.event.kind === 'dark' ? 165 : G.ink > 0 ? 140 : 270) * fl, '#ffb070', 1, mate ? 0.2 : 0.3);
+  L_(px, py - 22, (town ? 210 : G.event && G.event.kind === 'dark' ? 165 : G.ink > 0 ? 140 : 270) * fl, '#ffb070', 1, crew.length ? 0.2 : 0.3);
   const wg = S.itemGlow(P.equip.weapon); if (wg && P.equip.weapon.rar >= 2) L_(px + P.face * 24, py - 30, P.equip.weapon.rar === 3 ? 130 : 90, wg, 0.5, 0.45);
   for (const b of P.buffs) if (b.shield && !b.form) L_(px, py - 20, 110, '#9be0ff', 0.5);
   }
@@ -2175,8 +2196,9 @@ function lighting(c) {
   if (low > 0.01) { const rg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55); rg.addColorStop(0, 'rgba(120,0,10,0)'); rg.addColorStop(1, `rgba(150,0,14,${low})`); c.fillStyle = rg; c.fillRect(0, 0, W, H); }
   c.restore();
 }
-/** With two players everyone stands on a ring of their colour; for the fallen it shows how far the rescue is. */
-const heroCol = (h) => (h === lead ? '#ffb040' : '#5ab0ff');
+/** With several players everyone stands on a ring of their colour; for the fallen it shows how far the rescue is. */
+export const HERO_COL = ['#ffb040', '#5ab0ff', '#7ee58a', '#e58ae0'];
+const heroCol = (h) => HERO_COL[h.nr ?? (h === lead ? 0 : 1)];
 function playerRing(c, h, px, py) {
   const col = heroCol(h);
   c.globalAlpha = 0.75; S.ell(c, px, py, 17, 8, null, col, 2.2); c.globalAlpha = 1;
