@@ -48,7 +48,8 @@ export const ui = {
   story(pages, cb) { opener = null; st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
   /** Everything new comes up out of the dark. */
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
-  asleep(cb) { opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button></div>`; },
+  asleep(cb, falls = 0) { // whoever falls for the third time on one floor is offered an easier level
+    const easy = falls >= 2 && A.diffNow() > 0 ? MODES[A.diffNow() - 1] : null; opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button>${easy ? `<p><button class="btn small" data-act="easier">${tr('easier', { s: easy.icon + ' ' + L(easy.name) })}</button></p><p class="quip">${tr('easier_d')}</p>` : ''}</div>`; },
   page(idx) { sel = idx; ui.open('page'); },
   open(name, second, dev) { if (name === 'skills') A.learn('points'); opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
@@ -578,7 +579,7 @@ export function initUI(api) {
   for (const ev of ['pointerdown', 'click']) document.addEventListener(ev, (e) => { if (!e.isTrusted || !ui.blocking() || ui.allows(A.kbSecond()) || !e.target.closest('#modal, #dialog, #minigame')) return; e.stopPropagation(); e.preventDefault(); if (ev === 'click') ui.busy(); }, true);
   $('modalClose').onclick = () => ui.close();
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) return ui.close(); const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
-  $('sleep').addEventListener('click', (e) => { if (e.target.closest('[data-act]')) wake(); });
+  $('sleep').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset?.act === 'easier') A.setDiff(A.diffNow() - 1); wake(); });
   $('dialog').addEventListener('click', () => nextLine());
   $('storyNext').onclick = () => nextStory(); $('storySkip').onclick = () => { sfx('ui'); endStory(); };
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) titleAct(b.dataset.t); });

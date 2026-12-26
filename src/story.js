@@ -99,8 +99,31 @@ export const BOSS_PRE = {
   ],
 };
 
-/** What is said instead after the Brack fight if Jost (person 5) is already free. */
-export const JOST = 5;
+/** Hedda's talk for this hero. She does not write off somebody who is back already. */
+export const JOST = 5, HANNE = 3, ALMA = 9;
+export const omaFor = (P) => {
+  const st = Math.min(P.acts, 5);
+  if (st !== 2 || !P.saved.includes(JOST)) return OMA[st];
+  return OMA[st].map((x, i) => (i === 1 ? l('oma', 'Als Nächstes sind die Scherbenminen dran. Steiger Brack war mit zwölf Mann unter Tage, als die Laterne ausging. Jost hast du schon herausgeholt. Von den anderen ist keiner zurück.', 'Next, the Shard Mines. Foreman Brack and his shift were underground when the lantern went out. Twelve men. You’ve brought Jost back. Nobody has seen the others.') : x));
+};
+/** What a guardian says after the fight. It matters who has been brought home by then. */
+export const bossPost = (type, saved) => {
+  if (type === 'crab' && saved.includes(JOST)) return BRACK_JOST;
+  if (type === 'knollo' && saved.includes(HANNE)) return [BOSS_POST.knollo[0], ...KNOLL_HANNE, BOSS_POST.knollo[1]];
+  if (type === 'king' && saved.includes(ALMA)) return [...BOSS_POST.king, ...KING_ALMA];
+  return BOSS_POST[type];
+};
+export const KNOLL_HANNE = [
+  l('hero', 'Hanne ist wieder zu Hause. Sie ist dir nachgegangen, und deine Blumen haben sie festgehalten.', 'Hanne’s home again. She went down after you, and your flowers got hold of her.'),
+  l('knollo', 'Hanne war hier unten? … Dann muss ich mich entschuldigen. Und zwar ohne Blumen.', 'Hanne was down here? … Then I’ve got an apology to make. Without flowers.'),
+];
+export const KING_ALMA = [
+  l('hero', 'Oben wartet jemand auf dich. Sie heißt Alma. Sie war sieben, als sie deine Ablösung gestrichen haben.', 'There’s somebody waiting for you up there. Her name’s Alma. She was seven when they crossed out your relief.'),
+  l('king', 'Sieben. Dann ist sie jetzt …', 'Seven. So now she’s…'),
+  l('hero', 'Siebenundneunzig. Und sie hat sich aufgeschrieben, was sie dir sagen will. Elf Seiten.', 'Ninety-seven. And she’s written down what she wants to say to you. Eleven pages.'),
+  l('king', '… Dann sitze ich lieber nicht zu lange.', '…Then I’d better not sit here too long.'),
+];
+/** What is said instead after the Brack fight if Jost is already free. */
 export const BRACK_JOST = [
   l('crab', 'Der Panzer reißt. Ich spüre meine Hände. … Zwölf Mann. Wo sind meine zwölf Mann?', 'The shell’s cracking. I can feel my hands… Twelve men. Where are my twelve men?'),
   l('hero', 'Jost ist oben. Die anderen elf habe ich nicht mehr retten können. Es tut mir leid.', 'Jost made it out. I couldn’t save the other eleven. I’m sorry.'),
@@ -141,6 +164,15 @@ export const TOWN_BOSS = {
   king: [l('king', 'Regen. Ich hatte vergessen, wie der riecht. … Geh ruhig. Ich sitze hier nur und passe auf gar nichts auf.', 'Rain. I’d forgotten what it smells like… Off you go. I’m only sitting here. For once I haven’t got anything to guard.')],
 };
 
+// The same, once all five flames are home
+export const TOWN_LATE = {
+  ratqueen: [l('ratqueen', 'Neues Korn. Viel. Ich passe auf. Ich esse nur, was herunterfällt. … Es fällt viel herunter.', 'New grain. Much. I guard it. I eat only what falls down… Much falls down.')],
+  knollo: [l('knollo', 'Der Husten ist weg, und der erste Salat ist reif. Gestern saß eine Schnecke drauf. Ich habe sie sitzen lassen.', 'The cough’s gone and the first lettuce is ready. There was a slug on it yesterday. I let it stay.')],
+  crab: [l('crab', 'Abends zünde ich Lampen an, eine für jeden, der nicht wieder heraufgekommen ist. Danach trinke ich mein Bier. In der Reihenfolge.', 'In the evenings I light lamps, one for every man who didn’t come back up. Then I have my beer. In that order.')],
+  kleckso: [l('kleckso', 'Die Liste ist wieder etwas kürzer. Hinter jeden Namen, den ich streichen darf, setze ich das Datum. Es ist die schönste Arbeit, die ich je hatte.', 'The list has grown a little shorter. Beside every name I may cross out, I put the date. It is the finest work I have ever been given.')],
+};
+export const townBoss = (id, acts) => (acts >= 5 && TOWN_LATE[id]) || TOWN_BOSS[id];
+
 // Collectible lost pages, five per act (see PAGE_SPOTS in data.js)
 export const PAGES = [
   { t: { de: 'Die Große Laterne', en: 'The Great Lantern' }, de: 'Aus der Dorfchronik: Als die ersten Siedler den Brunnen gruben, stießen sie auf etwas, das sie besser hätten schlafen lassen. Zuschütten ließ sich das Loch nicht mehr. Also bauten sie eine Laterne daneben und entzündeten darin fünf Flammen. Seitdem heißt der Ort Laternenau.', en: 'From the village chronicle: when the first settlers dug the well, they struck something that should have been left asleep. The hole could not be filled in, so they built a lantern beside it and lit five flames. The place has been called Lanternbrook ever since.' },
@@ -174,6 +206,6 @@ export const WORLD = [
   { t: { de: 'Graustein', en: 'Greystone' }, de: 'Bergmannsdorf am Fuß des Frostpasses. Seit die Laterne aus ist, reißt auch hier der Boden auf. Die Leute arbeiten hart, reden wenig und würfeln schlecht. Hauptfrau Brakka führt Buch darüber, wer hinabgeht und wer zurückkommt.', en: 'A mining village at the foot of the Frost Pass. Since the lantern went out, the ground has been cracking open here too. People work hard, don’t talk much and play dice badly. Captain Brakka keeps the lists: who goes down, who goes with them and who comes back.' },
   { t: { de: 'Das Land darüber', en: 'The Land Above' }, de: 'Zu jeder Tiefe führt ein eigener Weg. Von Laternenau aus geht es zu den Feldern, die niemand mehr bestellt, in den Pilzwald, den es voriges Jahr noch nicht gab, und hinunter ans Ufer. In Graustein beginnen die Straße zu den Minen und der Frostpass. Den Eingang in die Tiefe muss man sich dort jedes Mal neu suchen.', en: 'Each depth has its own way in. From Lanternbrook you can reach the fields nobody farms any more, the Fungal Woods, which weren’t there last year, and the shore. The road to the mines and the Frost Pass both start in Greystone. Once you’re out there, you have to find the entrance yourself. It’s never where it was last time.' },
   { t: { de: 'Laternenau', en: 'Lanternbrook' }, de: 'Ein Dorf rund um ein Loch, das sich nicht zuschütten ließ. Hier leben Hedda, die Laternenwärterin, und Krimm, der Händler. Und viele von denen, die du befreist, stehen irgendwann wieder am Dorfplatz.', en: 'A village around a hole that couldn’t be filled in. This is where you’ll find Hedda the lantern keeper and Krimm the trader. Many of the people you free from the Dark make their way back here.' },
-  { t: { de: 'Das Glimmerdeep', en: 'The Glimmerdeep' }, de: 'Unter dem Land liegen fünf Tiefen: die Fäulniskeller, die Sporengrotte, die Scherbenminen, das Versunkene Archiv und die Wachtfeste. Der Name kommt vom Kristall, der im Fels glitzert. Die Gänge verschieben sich, sobald keiner hinsieht. Karten lohnen sich also nicht.', en: 'Five depths lie beneath the land: the Rot Cellars, the Spore Grotto, the Shard Mines, the Sunken Archive and the Watch Keep. The Glimmerdeep is named after the crystal that glitters in the rock. The tunnels shift whenever nobody is looking.' },
+  { t: { de: 'Das Glimmerdeep', en: 'The Glimmerdeep' }, de: 'Unter dem Land liegen fünf Tiefen: die Fäulniskeller, die Sporengrotte, die Scherbenminen, das Versunkene Archiv und die Wachtfeste. Der Name kommt vom Kristall, der im Fels glitzert. Die Gänge verschieben sich, sobald keiner hinsieht. Karten lohnen sich also nicht.', en: 'Five depths lie beneath the land: the Rot Cellars, the Spore Grotto, the Shard Mines, the Sunken Archive and the Watch Keep. The Glimmerdeep is named after the crystal that glitters in the rock. The tunnels shift whenever nobody is looking, so don’t bother with a map.' },
   { t: { de: 'Tod und Schwur', en: 'Death and the Oath' }, de: 'Was das Dunkel verdorben hat, kannst du nicht mehr retten, nur noch erschlagen. Bei den Flammenträgern ist das anders: Schlägst du ihnen die Flamme heraus, kommt wieder zum Vorschein, wer sie vorher waren. Fällst du selbst, holt dich die Glut der Laterne an den Anfang der Ebene zurück, und du bist wütender als vorher.', en: 'There is no saving what the Dark has spoiled. All you can do is kill it. The flame bearers are different: knock the flame out of them and you get back whoever they used to be. If you fall yourself, the lantern’s ember brings you back to the start of the floor. You come back angrier.' },
 ];

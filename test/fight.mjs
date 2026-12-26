@@ -35,6 +35,19 @@ for (const junk of ['', '{', 'null', '[]', '{"heroes":[]}']) attempt('broken sav
 web.store.clear(); boot();
 setVol('music', 0); ok(!G.settings.music && G.settings.musicVol > 0, 'volume 0 switches music off and remembers the level'); setVol('music', 14); ok(G.settings.music && G.settings.musicVol === 10, 'volume stops at 10'); setSetting('sound', false);
 
+// ---------------------------------------------------------------- walking: a hero who was thrown into a corner of the wall can always walk on
+attempt('out of the wall', () => {
+  const P = hero('rogue', 16, 1); enter(12); G.enemies = []; const m = G.map; let tried = 0, held = 0;
+  for (let i = 0; i < m.tiles.length && tried < 400; i++) {
+    const x = i % m.w, y = Math.floor(i / m.w); if (m.tiles[i] !== 1 || m.tiles[i - 1] === 1) continue;
+    for (const [dx, dy] of [[1, 0], [0, 1], [0, -1]]) {
+      if (m.tiles[i + dx + dy * m.w] !== 1) continue; tried++; P.x = x + 0.242; P.y = y + 0.242; const tx = x + dx + 0.5 - P.x, ty = y + dy + 0.5 - P.y; // the stick points to the middle of the next tile
+      FT.joy.on = true; const jx = (tx - ty) / 2, jy = (tx + ty) / 4, n = Math.hypot(jx, jy); FT.joy.x = jx / n; FT.joy.y = jy / n; run(0.3); if (Math.hypot(P.x - x - 0.242, P.y - y - 0.242) < 0.3) held++;
+    }
+  }
+  FT.joy.on = false; ok(tried > 50, 'there are corners to try'); ok(!held, `the hero is stuck in ${held} of ${tried} corners`);
+});
+
 // ---------------------------------------------------------------- fights
 for (const cls of CLASS_ORDER) attempt('fight ' + cls, () => {
   const P = hero(cls, 16, 1); enter(12); const foes = G.enemies.filter((e) => !e.def.prop).slice(0, 6); G.enemies = foes; foes.forEach((e, i) => { const p = FT.clearSpot(P.x + 1.6, P.y, 0.4); e.x = p.x; e.y = p.y; e.awake = true; }); let won = 0;

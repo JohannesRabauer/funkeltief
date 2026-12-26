@@ -2,7 +2,7 @@
 
 The exact wording used in the game lives in `src/story.js` (main plot), `src/tales.js` (cutscenes, village tales, campfires) and `src/quests.js` (side quests, people). This page is the overview. It contains the whole plot, including the ending.
 
-**Tone:** grim and atmospheric, somewhere between Torchlight 2 and Diablo 3, for players from about 10 up to adults. Death is called death. Monsters are monsters. Violence is stated plainly and never dwelt on: no gore, no swearing. The humour is dry and kind: it never laughs at grief, and it gets warmer the more flames are home.
+**Tone:** grim and atmospheric, somewhere between Torchlight 2 and Diablo 3, for players from about 10 up to adults. Death is called death. Monsters are monsters. Violence is stated plainly and never dwelt on: a little blood, nothing worse, no swearing. The humour is dry and kind: it never laughs at grief, and it gets warmer the more flames are home.
 
 ---
 
@@ -71,14 +71,14 @@ Was das Dunkel verdorben hat, lässt sich nur erschlagen. Die Flammenträger sin
 - **Rüben** sind das Einzige, was ohne Saatflamme noch wächst. Sie tauchen in der Suppe, im Rübensaft von Corvins Namensliste und auf dem Festtisch auf.
 - **Graustein**, das Bergmannsdorf, liegt am Fuß des Frostpasses. **Brakka** führt die Listen, wer hinabgeht und wer wiederkommt, mal dort und mal in Laternenau. **Oswin** hat elf Jahre lang jedes Würfelspiel gewonnen und war dabei sehr allein. **Mara** ist Krimms Schwester; die beiden schicken sich Rechnungen, bis eine ein Kuchen ist.
 - **Ruven** hatte die Aufgabe vor der Spielfigur. Seine Zettel liegen an den Lagerfeuern. Der letzte bricht ab, weil draußen ein Schaf steht. Man findet ihn im letzten Akt. Das Schaf kommt mit.
-- **Alma** war sieben, als Wolframs Ablösung gestrichen wurde. Jetzt sitzen die beiden abends zusammen und holen neunzig Jahre nach.
+- **Alma** war sieben, als Wolframs Ablösung gestrichen wurde. Findet man sie rechtzeitig, erfährt er es noch auf den Stufen der Feste. Jetzt sitzen die beiden abends zusammen und holen neunzig Jahre nach.
 - **Das Huhn** hält nachts auf der Laterne Wache und steht mit Dienstgrad im Wachbuch.
 
 ### Danach
 
 Fünf Flammen brennen wieder, das Dunkel schläft. Laternenau zählt, wer fehlt. Hedda schreibt die Ablösung ins Wachbuch, alle zehn Jahre, diesmal mit Namen. Der erste Name ist der der Spielfigur.
 
-Unter der Feste geht es weiter hinab in den **Abgrund**, und niemand weiß, wie tief. Das Dunkel schläft, aber es träumt. Jemand muss Wache halten. Das ist der endlose Modus.
+Unter der Feste geht es weiter hinab in den **Abgrund**, und niemand weiß, wie tief. Das Dunkel schläft, aber es träumt. Manchmal schlafwandelt es auch, dann läuft man besser. Jemand muss Wache halten. Das ist der endlose Modus.
 
 **Worum es geht:** Ein Dorf hat sich darauf verlassen, dass einer für alle wacht, und ihn dabei vergessen. Die Rechnung kam nach hundert Jahren. Was Wolfram gebraucht hätte, waren vier Worte.
 
@@ -91,6 +91,11 @@ Unter der Feste geht es weiter hinab in den **Abgrund**, und niemand weiß, wie 
 | Trotz ×n | Bonus nach jedem Tod auf einer Ebene: mehr Schaden, weniger erlittener Schaden |
 | Verlorene Seiten | fünfundzwanzig Fundstücke, fünf in jedem Akt: Aushänge, Schichtbücher, Wolframs Wachbuch |
 | Schrein der Wacht | kurzer Segen: Schaden, Tempo oder Heilung |
+| Alle Lichter aus | eine dunkle Ebene, auf der man fünf Laternen wieder anzündet |
+| Das Dunkel kommt | es steigt hinter einem auf, und man muss zur Treppe laufen |
+| Schatzdieb | rennt mit einem vollen Sack davon. Wem der Sack gehört, weiß keiner, Krimm fragt auch nicht |
+| Legendäre Stücke | jedes ändert, wie man kämpft, und jedes hat eine Vorgeschichte, über die Krimm nicht reden möchte |
+| Übungsplatz | Strohmänner hinter jedem Dorf |
 
 ---
 
@@ -159,14 +164,14 @@ What the Dark has spoiled can only be struck down. The flame bearers are differe
 - **Turnips** are the only thing that still grows without the Seed Flame. They turn up in the soup, in the turnip juice of Corvin's list of names, and on the table at the feast.
 - **Greystone**, the mining village, lies at the foot of the Frost Pass. **Brakka** keeps the lists of who goes down and who comes back, some days there and some days in Lanternbrook. **Oswin** won every dice game for eleven years and was very lonely doing it. **Mara** is Krimm's sister; the two send each other invoices, until one of them is a cake.
 - **Ruven** had the job before the player character. His notes lie by the campfires. The last one breaks off because there is a sheep outside. He is found in the last act. The sheep comes along.
-- **Alma** was seven when Wolfram's relief was struck out. Now the two sit together in the evenings and catch up on ninety years.
+- **Alma** was seven when Wolfram's relief was struck out. If you find her in time, he hears about it while still on the steps of the keep. Now the two sit together in the evenings and catch up on ninety years.
 - **The hen** keeps watch on the lantern at night and is listed in the watch book, with a rank.
 
 ### Afterwards
 
 Five flames burn again, and the Dark sleeps. Lanternbrook counts its missing. Hedda writes the relief into the watch book, every ten years, with names this time. The first name is the player character's.
 
-Below the keep the way leads further down into the **Abyss**, and nobody knows how far. The Dark is asleep, but it dreams. Someone has to keep watch. That is the endless mode.
+Below the keep the way leads further down into the **Abyss**, and nobody knows how far. The Dark is asleep, but it dreams. Sometimes it sleepwalks as well, and then it is best to run. Someone has to keep watch. That is the endless mode.
 
 **What it is about:** a village relied on one person to keep watch for everyone, and forgot him while he did. The bill arrived a hundred years later. All Wolfram would have needed was three words.
 
@@ -179,3 +184,8 @@ Below the keep the way leads further down into the **Abyss**, and nobody knows h
 | Defiance ×n | bonus after each death on a floor: more damage dealt, less damage taken |
 | Lost pages | twenty-five collectibles, five in each act: notices, shift logs, Wolfram's watch book |
 | Shrine of the Watch | a short blessing: damage, speed or healing |
+| Lights Out | a dark floor where you light five lanterns again |
+| The Dark Is Coming | it rises behind you and you have to run for the stairs |
+| Treasure thief | runs off with a full sack. Nobody knows whose sack it is, and Krimm isn't asking |
+| Legendary pieces | each one changes how you fight, and each has a past that Krimm would rather not discuss |
+| Training yard | straw men behind each village |

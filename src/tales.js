@@ -117,7 +117,7 @@ export const TALES = [
     l('v8', 'Das Schaf ist mir nachgelaufen, den ganzen Weg. Es steht jetzt hinter dem Haus.', 'The sheep followed me. All the way home. It’s behind the house now.'), l('hero', 'Und was macht es da?', 'What’s it doing there?'),
     l('v8', 'Streng gucken. Ich habe es Hedda genannt. Sag ihr das bloß nicht.', 'Looking stern. I’ve named it Hedda. Don’t tell her.')] },
   { id: 'spring', npc: 'v9', when: (P) => P.acts >= 5, lines: [
-    l('v9', 'Abends nimmt mich der Fuhrmann mit nach Laternenau. Ich erzähle Wolfram, was er verpasst hat. Angefangen habe ich mit dem Winter, in dem keiner zu ihm hinunterwollte.', 'In the evenings the carter takes me over to Lanternbrook. I’m telling Wolfram everything he missed. I started with the winter when nobody would go down to him.'), l('hero', 'Wie weit seid ihr?', 'How far have you got?'),
+    l('v9', 'Abends setze ich mich zu Wolfram und erzähle ihm, was er verpasst hat. Angefangen habe ich mit dem Winter, in dem keiner zu ihm hinunterwollte.', 'In the evenings I sit with Wolfram and tell him everything he missed. I started with the winter when nobody would go down to him.'), l('hero', 'Wie weit seid ihr?', 'How far have you got?'),
     l('v9', 'Beim ersten Frühling. Wir haben keine Eile.', 'The first spring. We’re in no hurry.')] },
 ];
 export const taleFor = (P, npc) => TALES.find((t) => t.npc === npc && !P.flags['t_' + t.id] && t.when(P)) || null;

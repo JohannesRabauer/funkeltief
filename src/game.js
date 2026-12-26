@@ -5,7 +5,7 @@ import { HARD, MODES, eventOf,
   rollItem, itemName, itemPrice, potionPrice, bagPrice, temper, temperPrice, orderPrice,
 } from './data.js';
 import { generate, townMap, yardMap } from './dungeon.js';
-import { FOLLOWERS, MAX_COMPANY, PEOPLE, QUESTS, questDef, rescueOf, TALK } from './quests.js';
+import { FOLLOWERS, homeLine, MAX_COMPANY, PEOPLE, QUESTS, questDef, rescueOf, TALK } from './quests.js';
 import * as TALES from './tales.js';
 import { mini, lockGame, fishGame, pigGame } from './mini.js';
 import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn, newAt, effSkill } from './tree.js';
@@ -364,7 +364,7 @@ export function enterFloor(f, from) {
   if (map.up) G.props.push({ kind: 'up', x: map.up.x, y: map.up.y, home: (f - 1) % FLOORS_PER_ACT === 0 });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); G.enemies.push(G.boss); }
   fate.start(eventOf(f), !map.boss && f > 2 && (f === 5 && !P.flags.thief || rnd() < 0.16)); if (f === 5) P.flags.thief = 1;
-  arrive(f); const ev = G.event; if (ev) { ui.banner(tr('ev_' + ev.kind), tr('ev_' + ev.kind + '_d')); }
+  arrive(f); const ev = G.event; if (ev) { const k = 'ev_' + (ev.kind === 'chase' && f > CAMPAIGN_FLOORS ? 'walk' : ev.kind); ui.banner(tr(k), tr(k + '_d')); }
 }
 function backTo(f, from) {
   const k = kept.get(f), down = k.props.find((p) => p.kind === 'stairs'); G.floor = f; P.maxFloor = Math.max(P.maxFloor, f);
@@ -437,8 +437,8 @@ function fieldTo(x, y) {
 let queue = new Int32Array(64 * 64);
 /** Steps from a creature to a place, -1 if there is no way. */
 const stepsTo = (e, x, y) => fieldTo(x, y)[Math.floor(e.y) * G.map.w + Math.floor(e.x)];
-/** The one body size used for everything that moves a creature. Mixing sizes leaves it wedged in a wall. */
-const bodyR = (e) => Math.min(e.r, 0.42) * 0.8;
+/** The one body size used for everything that moves a creature. Mixing sizes leaves it wedged in a wall. Heroes walk with their full size. */
+const bodyR = (e) => (e.cls ? e.r : Math.min(e.r, 0.42) * 0.8);
 /** Is there room for the whole body all the way along this line? */
 function clearWay(x0, y0, x1, y1, r) {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.15);
@@ -616,7 +616,7 @@ function applyEl(e, el, pow) {
 /** The difficulty of the running game. */
 export const mode = () => MODES[lead?.diff ?? 1] || MODES[1];
 /** What the difficulty does to health ('hp') or damage ('dmg') on floor f. The hardest level only bares its teeth after a few floors, when the hero has something to answer with. */
-const modeOf = (m, k, f) => (m[k] > 1 ? 1 + (m[k] - 1) * Math.min(1, 0.2 + f / 12) : m[k]);
+const modeOf = (m, k, f) => (m[k] > 1 ? 1 + (m[k] - 1) * Math.min(1, 0.25 + f / 10) : m[k]);
 const tough = (k, f) => modeOf(mode(), k, f);
 /** Can be changed at any time; whoever is still standing changes along with it. */
 export function setDiff(n) {
@@ -641,7 +641,7 @@ function mkEnemy0(type, x, y, elite, champ) {
   return { many: crowd(), duo, type, def: d, champ: !!champ, x, y, hx0: x, hy0: y, r: d.r * (champ ? 1.7 : elite ? 1.35 : 1), hp, maxHp: hp, dmg: d.dmg * 2.5 * duo * tough('dmg', f) * dmgScale(f) * (champ ? 1.6 : elite ? 1.4 : 1), speed: d.speed * (elite ? 1.1 : 1), ai: d.ai, t: rnd() * 10, cd: 0.6 + rnd(), state: 'idle', st: 0, awake: false, slowT: 0, stunT: 0, flash: 0, kx: 0, ky: 0, face: 1, elite: !!elite };
 }
 // measured with nine bot campaigns: the first four guardians were too tame, the last one a wall
-const BOSS_DMG = [1.3, 1.35, 1.35, 1.25, 0.86];
+const BOSS_DMG = [1.1, 1.24, 1.2, 1.15, 0.86];
 function mkBoss(type, x, y) {
   const d = BOSSES[type], f = G.floor, a = actOfFloor(f), main = f <= CAMPAIGN_FLOORS;
   const hp = Math.round(d.hp * 6.4 * HARD.bossHp * (main && a === 4 ? 0.88 : 1) * hpScale(f) * crowd(true) * tough('hp', f)), duo = mate ? HARD.duoDmg : 1;
@@ -980,7 +980,7 @@ function bossDown(e) {
   const a = actOfFloor(G.floor);
   if (storyBoss()) {
     for (const h of heroes()) if (!h.guest) h.points++; ui.dirty = true; // a guest earns this one in their own story
-    G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(e.type === 'crab' && P.saved.includes(STORY.JOST) ? STORY.BRACK_JOST : STORY.BOSS_POST[e.type], () => { G.props.push({ kind: 'light', x: e.x, y: e.y, color: ACTS[a].light, act: a }); ring(e.x, e.y, 3, ACTS[a].light, 0.8); }) });
+    G.sched.push({ own: P, t: 1.2, fn: () => ui.dialog(STORY.bossPost(e.type, P.saved), () => { G.props.push({ kind: 'light', x: e.x, y: e.y, color: ACTS[a].light, act: a }); ring(e.x, e.y, 3, ACTS[a].light, 0.8); }) });
   } else {
     const s = clearSpot(e.x, e.y, 3.5, heroes()); G.props.push({ kind: 'stairs', ...s });
     G.props.push({ kind: 'portal', ...clearSpot(e.x, e.y, 3.5, [...heroes(), s]) });
@@ -1022,7 +1022,7 @@ export function hurtPlayer(dmg, src) {
       for (const e of G.enemies) if (!e.boss && !e.def.prop) settle(e, true);
       fate.fell(); G.ink = 0; if (G.boss) { G.boss.move = null; G.boss.shell = 0; G.boss.mvN = 0; } G.enemies = G.enemies.filter((e) => e.type !== 'sporecap' && e.type !== 'inkcopy');
       G.zones = []; P.moveTo = null; mouse.l = mouse.r = false; input.atk = false;
-    });
+    }, P.cocoa || 0);
   }
 }
 function nearestEnemy(range) {
@@ -1421,6 +1421,7 @@ function updatePlayer(dt) {
   if (P.moveTo && !mouse.l && !wx && !wy) { const hit = follow(speed, dt); if (hit) { attack = true; aim = hit; } }
   if (wx || wy) {
     const d = Math.hypot(wx, wy);
+    if (!canStand(P.x, P.y, P.r)) freeBody(P); // whatever threw the hero into a wall: the next step leads out of it
     const slowAtk = attack ? 0.55 : 1; if (P === lead) stroll(speed * dt);
     const step = speed * slowAtk * dt; if (!moveEnt(P, (wx / d) * step, (wy / d) * step, P.r)) roundTree(P, (wx / d) * step, (wy / d) * step, P.r);
     P.moving = true; P.dirx = wx / d; P.diry = wy / d; if (!attack) faceTo(P, wx, wy);
@@ -1451,7 +1452,7 @@ function follow(speed, dt) {
   if (o.foe && d <= reachOf(o.foe)) { P.moveTo = null; return { a: Math.atan2(ty - P.y, tx - P.x), x: tx, y: ty }; }
   if (o.use && dist(o.use, P) < 1.25) { P.moveTo = null; G.sched.push({ own: P, t: 0, fn: () => { if (P.dead) return; P.near = o.use; if (!fighting(P)) interact(); } }); return null; }
   if (d < 0.08) { P.moveTo = null; return null; }
-  const x = P.x, y = P.y, r = P.r; P.r = 0.375; nav(P, tx, ty, speed, dt); P.r = r; // path walking shrinks a body to 0.8: this way it is the hero's own size again
+  const x = P.x, y = P.y; nav(P, tx, ty, speed, dt);
   const wx = P.x - x, wy = P.y - y, l = Math.hypot(wx, wy); if (l > 1e-4) { P.moving = true; P.dirx = wx / l; P.diry = wy / l; faceTo(P, wx, wy); if (P === lead) stroll(l); }
   return null;
 }
@@ -1842,10 +1843,10 @@ function touch() {
   else if (p.kind === 'wagon') { p.wave = 1; ui.banner(tr('wave', { n: 1 }), tr('wagon_go')); ambush(p, 5, 1); }
   else if (p.id === 'brakka') { if (!P.flags.brakka) { P.flags.brakka = 1; ui.dialog(TALK.brakka, () => ui.open('company')); } else ui.open('company'); }
   else if (p.id === 'wirt') { if (!P.flags.wirt) { P.flags.wirt = 1; ui.dialog(TALK.wirt, playPig); } else playPig(); }
-  else if (p.saved != null) ui.dialog([{ who: p.id, ...PEOPLE[p.saved].home }]);
-  else if (p.id === 'oma') { const st = Math.min(P.acts, 5); ui.dialog(STORY.OMA[st], () => { P.flags['oma' + st] = 1; save(); }); }
+  else if (p.saved != null) ui.dialog([{ who: p.id, ...homeLine(p.saved, P.acts) }]);
+  else if (p.id === 'oma') { const st = Math.min(P.acts, 5); ui.dialog(STORY.omaFor(P), () => { P.flags['oma' + st] = 1; save(); }); }
   else if (p.id === 'krims') { if (!P.flags.krims) { P.flags.krims = 1; ui.dialog(STORY.KRIMS, () => ui.open('shop')); } else ui.open('shop'); }
-  else ui.dialog(STORY.TOWN_BOSS[p.id]);
+  else ui.dialog(STORY.townBoss(p.id, P.acts));
 }
 export function promptText() {
   const p = G.near; if (!p) return '';

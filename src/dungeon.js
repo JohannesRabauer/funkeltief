@@ -1,5 +1,5 @@
 // Glimmerdeep – procedural dungeon generation (pure, testable in Node).
-import { HOMES } from './quests.js';
+import { HOMES, homeTown } from './quests.js';
 import { ACTS, WAYS, WILDS, isWild, actOfFloor, isBossFloor, CAMPAIGN_FLOORS, FLOORS_PER_ACT, tierOf } from './data.js';
 
 export function rng32(seed) {
@@ -264,7 +264,7 @@ export function yardMap() {
   return { w: W, h: H, tiles, rooms: [], floor: 1, wild: true, nature: 'tree', yard: true, spawns, props, start: { x: 11.5, y: 14.5 }, exit: null, boss: null };
 }
 export function townMap(which = 0, acts = 5) {
-  const people = HOMES.map(([x, y], i) => ({ kind: 'npc', id: 'v' + i, x, y, saved: i })).filter((p) => (p.saved < 5 ? 0 : 1) === which);
+  const people = HOMES.map(([x, y], i) => ({ kind: 'npc', id: 'v' + i, x, y, saved: i })).filter((p) => homeTown(p.saved) === which);
   const TOWN = which ? TOWN2 : TOWN1;
   const H = TOWN.length, W = TOWN[0].length;
   const tiles = new Uint8Array(W * H);

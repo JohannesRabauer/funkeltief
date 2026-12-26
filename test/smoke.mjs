@@ -66,6 +66,8 @@ for (const a of ACTS) {
   for (const m of a.mobs) ok(ENEMIES[m], 'enemy ' + m);
   ok(BOSSES[a.boss], 'boss ' + a.boss);
   both(STORY.NPCS[a.boss], 'boss npc ' + a.boss);
+  for (const saved of [[], [3, 5, 9]]) STORY.bossPost(a.boss, saved).forEach((ln) => { both(ln, 'after the fight ' + a.boss); ok(STORY.NPCS[ln.who], 'speaker ' + ln.who); });
+  STORY.townBoss(a.boss, 5).forEach((ln) => both(ln, 'after the story ' + a.boss));
   ok(STORY.BRACK_JOST.length === 3 && STORY.BRACK_JOST.every((x) => x.de && x.en), 'Brack knows about Jost');
   ok(STORY.BOSS_PRE[a.boss] && STORY.BOSS_POST[a.boss] && STORY.TOWN_BOSS[a.boss], 'boss dialogs ' + a.boss);
   for (const p of BOSSES[a.boss].patterns) if (p.t === 'summon') ok(ENEMIES[p.type], 'boss summon ' + p.type);
@@ -137,7 +139,9 @@ const town = townMap();
   for (const k of ['well', 'board', 'cart', 'stall']) ok(town.props.some((p) => p.kind === k) && t1.props.some((p) => p.kind === k), 'both villages have a ' + k);
 }
 ok(Q.PEOPLE.length === 10 && Q.HOMES.length === 10, 'ten missing people with a home');
-Q.PEOPLE.forEach((p, i) => { both(p.name, 'person ' + i); both(p.free, 'freed ' + i); both(p.home, 'home ' + i); });
+Q.PEOPLE.forEach((p, i) => { both(p.name, 'person ' + i); both(p.free, 'freed ' + i); both(p.home, 'home ' + i); both(p.late, 'late ' + i); ok(Q.homeLine(i, 5) === p.late && Q.homeLine(i, 4) === p.home, 'they have something new to say once the story is over ' + i); });
+ok(STORY.omaFor({ acts: 2, saved: [5] })[1].de.includes('Jost') && STORY.omaFor({ acts: 2, saved: [] }) === STORY.OMA[2], 'Hedda knows that Jost is back');
+ok(STORY.bossPost('knollo', [3]).length === 4 && STORY.bossPost('king', [9]).length === 7 && STORY.bossPost('king', []) === STORY.BOSS_POST.king, 'the guardians hear who is home');
 ok(new Set(Q.QUESTS.map((x) => x.id)).size === Q.QUESTS.length, 'quest ids are unique');
 for (const x of Q.QUESTS) { both(x.title, x.id); both(x.text, x.id); both(x.done, x.id); ok(x.ev !== 'kill' || ACTS[x.act].mobs.includes(x.of), 'quest monster lives in that act: ' + x.id); }
 for (const x of Q.QUESTS.filter((x) => x.ev === 'rescue')) ok(x.n === 2 && Q.rescueOf(x).every((i) => Q.PEOPLE[i]), 'rescue quest is about two real people: ' + x.id);

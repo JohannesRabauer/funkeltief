@@ -64,16 +64,22 @@ export const eventOf = (f) => {
 };
 /** Good gear comes quickly in the first act, so the Dark has to catch up quickly too: grows over the first six floors, stays for the act, then lets go of a part of it again. */
 const swell = (f, k) => 1 + k * Math.min(1, (Math.max(1, f) - 1) / 5) * (1 - 0.4 * Math.max(0, Math.min(1, (f - 10) / 8)));
+/** Acts three and four used to be a stroll between a tense start and a hard end: slightly harder blows there, coming and going over five floors. */
+const midway = (f) => 1 + 0.06 * Math.max(0, Math.min(1, (f - 15) / 5, (40 - f) / 5));
 export const hpScale = (f) => HARD.hp * swell(f, HARD.hpUp) * Math.pow(1.15, tierOf(f) - 1);
-export const dmgScale = (f) => HARD.dmg * swell(f, HARD.dmgUp) * Math.pow(1.135, tierOf(f) - 1);
+/** Blows climb over the whole first act instead of jumping: whoever is still learning the game should not find its hardest part there. */
+const climb = (f) => 1 + 0.6 * Math.min(1, (Math.max(1, f) - 1) / 8) - 0.09 * Math.max(0, Math.min(1, (f - 10) / 8));
+/** The first three floors are for learning the keys: blows land softer there. */
+const gentle = (f) => Math.min(1, 0.35 + 0.2 * f);
+export const dmgScale = (f) => gentle(f) * midway(f) * HARD.dmg * climb(f) * Math.pow(1.135, tierOf(f) - 1);
 /** How tough the Dark is overall (guardians hit hard enough on their own and get less of it), and what it adds against a second player: more health, harder blows. */
 /** How dangerous the player wants it. hp, dmg: what it does to enemies; xp, gold, luck: what it is worth. A saved hero without one plays the middle one. */
 export const MODES = [
   { icon: '🕯️', hp: 0.75, dmg: 0.55, xp: 1, gold: 1, luck: 0, name: { de: 'Laternenschein', en: 'Lantern Light' }, desc: { de: 'Für die Geschichte. Gegner sind schwächer.', en: 'For the story. Enemies are weaker.' } },
-  { icon: '🔥', hp: 1, dmg: 1, xp: 1, gold: 1, luck: 0, name: { de: 'Nachtwache', en: 'Night Watch' }, desc: { de: 'So ist es gedacht.', en: 'The way it’s meant to be.' } },
+  { icon: '🔥', hp: 1, dmg: 1, xp: 1, gold: 1, luck: 0, name: { de: 'Wachdienst', en: 'On Duty' }, desc: { de: 'So ist es gedacht.', en: 'The way it’s meant to be.' } },
   { icon: '💀', hp: 1.45, dmg: 1.4, xp: 1.15, gold: 1.4, luck: 0.15, name: { de: 'Letzte Stunde', en: 'The Last Hour' }, desc: { de: 'Gegner sind viel stärker. Dafür gibt es mehr Erfahrung, Gold und bessere Funde.', en: 'Enemies are much stronger, but you get more experience, gold and better finds.' } },
 ];
-export const HARD = { hp: 1.3, dmg: 1.55, hpUp: 0.45, dmgUp: 0.85, bossHp: 0.72, bossDmg: 0.68, duoHp: 0.85, duoBoss: 0.9, duoDmg: 1.25 };
+export const HARD = { hp: 1.3, dmg: 1.55, hpUp: 0.45, bossHp: 0.72, bossDmg: 0.68, duoHp: 0.85, duoBoss: 0.9, duoDmg: 1.25 };
 export const xpScale = (f) => Math.pow(1.12, tierOf(f) - 1);
 export const xpNeed = (lvl) => Math.round(30 * Math.pow(lvl, 1.7));
 export const rankMult = (rank) => 1 + 0.15 * (rank - 1);
@@ -219,7 +225,7 @@ export const CLASSES = {
     name: { de: 'Gestaltwandler', en: 'Shapeshifter' }, icon: '🐼', color: '#58b368',
     blurb: { de: 'Hat zwei Tiere in sich: einen Panda, den so schnell nichts umwirft, und einen Fuchs, den keiner einholt.', en: 'Carries two beasts inside him: a panda built like a boulder and a fox that’s very hard to catch.' },
     hp: 100, res: 100, dmg: 9, speed: 3.6,
-    basic: { type: 'shot', rate: 0.5, range: 7, speed: 10, vis: 'leaf', color: '#8fe07a' },
+    basic: { type: 'shot', rate: 0.44, range: 7, speed: 10, vis: 'leaf', color: '#8fe07a', mult: 1.2 },
     forms: {
       panda: { basic: { type: 'melee', rate: 0.52, range: 2.1, arc: 2.6, mult: 2.1, knock: 1.1, slam: { radius: 2.2, mult: 1.35, knock: 1.6, stun: 0.6 } }, buff: { shield: 0.5, regen: 2, speed: -0.08 } },
       fox: { basic: { type: 'melee', rate: 0.2, range: 1.5, arc: 1.8, mult: 0.8, pounce: 4 }, buff: { speed: 0.5, crit: 25 } },
