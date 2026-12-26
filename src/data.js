@@ -19,24 +19,24 @@ export const tierOf = (f) => 1 + (Math.max(1, f) - 1) * TIER_STEP;
 
 export const ACTS = [
   { id: 'cellar', name: { de: 'Fäulniskeller', en: 'Rot Cellars' },
-    pal: { bg: '#17121f', f1: '#c9a37a', f2: '#bd9770', deco: '#a88360', wt: '#8a6850', wl: '#6b4e3b', wr: '#553d2e' },
+    pal: { kind: 'cellar', bg: '#17121f', f1: '#c9a37a', f2: '#bd9770', deco: '#a88360', wt: '#8a6850', wl: '#6b4e3b', wr: '#553d2e' },
     mobs: ['dust', 'rat', 'bat', 'spider', 'ghoul'], boss: 'ratqueen', light: '#ffd84d' },
   { id: 'grotto', name: { de: 'Sporengrotte', en: 'Spore Grotto' },
-    pal: { bg: '#0d1c1c', f1: '#6fb59a', f2: '#64a98f', deco: '#4f937b', wt: '#3f7d74', wl: '#2f615b', wr: '#254d49' },
+    pal: { kind: 'grotto', bg: '#0d1c1c', f1: '#6fb59a', f2: '#64a98f', deco: '#4f937b', wt: '#3f7d74', wl: '#2f615b', wr: '#254d49' },
     mobs: ['hopshroom', 'leech', 'puffer', 'slime', 'beetle', 'worm'], boss: 'knollo', light: '#7ee58a' },
   { id: 'mines', name: { de: 'Scherbenminen', en: 'Shard Mines' },
-    pal: { bg: '#10122b', f1: '#8f9bd6', f2: '#8490cb', deco: '#b9c3f5', wt: '#5d66a8', wl: '#454c85', wr: '#363c6b' },
+    pal: { kind: 'mines', bg: '#10122b', f1: '#8f9bd6', f2: '#8490cb', deco: '#b9c3f5', wt: '#5d66a8', wl: '#454c85', wr: '#363c6b' },
     mobs: ['gemling', 'shard', 'crab', 'bat', 'miner', 'mimic'], boss: 'crab', light: '#ff6b6b' },
   { id: 'library', name: { de: 'Versunkenes Archiv', en: 'Sunken Archive' },
-    pal: { bg: '#1a1024', f1: '#b58fc2', f2: '#aa84b8', deco: '#8f6a9e', wt: '#7b4f6b', wl: '#5e3a52', wr: '#4a2d41' },
+    pal: { kind: 'library', bg: '#1a1024', f1: '#b58fc2', f2: '#aa84b8', deco: '#8f6a9e', wt: '#7b4f6b', wl: '#5e3a52', wr: '#4a2d41' },
     mobs: ['book', 'inky', 'ghost', 'dust', 'scribe'], boss: 'kleckso', light: '#5bc8ff' },
   { id: 'castle', name: { de: 'Wachtfeste', en: 'Watch Keep' },
-    pal: { bg: '#0b0d26', f1: '#7d83c9', f2: '#7379bf', deco: '#f5e08a', wt: '#4b4f96', wl: '#383b75', wr: '#2b2e5e' },
+    pal: { kind: 'castle', bg: '#0b0d26', f1: '#7d83c9', f2: '#7379bf', deco: '#f5e08a', wt: '#4b4f96', wl: '#383b75', wr: '#2b2e5e' },
     mobs: ['sheep', 'nightimp', 'cloud', 'pillowknight', 'hound', 'eye'], boss: 'king', light: '#b78cff' },
 ];
-export const TOWN_PAL = { bg: '#12243a', f1: '#8fd47a', f2: '#86cc72', deco: '#f7e36b', wt: '#4fa35c', wl: '#3a8548', wr: '#2e6b3a' };
+export const TOWN_PAL = { kind: 'hedge', bg: '#12243a', f1: '#8fd47a', f2: '#86cc72', deco: '#f7e36b', wt: '#4fa35c', wl: '#3a8548', wr: '#2e6b3a' };
 
-export const TOWN2_PAL = { bg: '#14161c', f1: '#9a968c', f2: '#908c82', deco: '#c8c0a8', wt: '#6a6a72', wl: '#55555e', wr: '#44444c' };
+export const TOWN2_PAL = { kind: 'drystone', bg: '#14161c', f1: '#9a968c', f2: '#908c82', deco: '#c8c0a8', wt: '#6a6a72', wl: '#55555e', wr: '#44444c' };
 /** The land above each depth: what you cross before you find the way down. */
 export const WILDS = [
   { name: { de: 'Faulfelder', en: 'Blighted Fields' }, nature: 'tree', sky: ['40,30,20', 0.12, 'pollen'], pal: { bg: '#0d120c', f1: '#7f9a58', f2: '#76904f', deco: '#c9b65a', wt: '#3a5a34', wl: '#2e4a2a', wr: '#243c22' } },
@@ -98,15 +98,15 @@ export const ENEMIES = {
   bat: { name: { de: 'Blutfledermaus', en: 'Blood Bat' }, shape: 'bat', color: '#8a6fb5', r: 0.3, hp: 15, dmg: 4, speed: 3.5, ai: 'chase', fly: 1, xp: 5 },
   spider: { name: { de: 'Gruftspinne', en: 'Crypt Spider' }, shape: 'spider', color: '#6d5a8c', r: 0.36, hp: 22, dmg: 5, speed: 2.1, ai: 'shoot', pcol: '#e8e8f0', el: 'chill', xp: 8 },
   hopshroom: { name: { de: 'Pilzwirt', en: 'Fungal Husk' }, shape: 'shroom', color: '#e8605a', r: 0.36, hp: 28, dmg: 5, speed: 2.6, ai: 'chase', xp: 7 },
-  puffer: { name: { de: 'Fäulnisspucker', en: 'Rot Spitter' }, shape: 'shroom', color: '#b07be0', r: 0.36, hp: 22, dmg: 5, speed: 1.9, ai: 'shoot', pcol: '#d8a8ff', el: 'poison', xp: 8 },
+  puffer: { name: { de: 'Fäulnisspucker', en: 'Rot Spitter' }, shape: 'spitter', color: '#b07be0', r: 0.36, hp: 22, dmg: 5, speed: 1.9, ai: 'shoot', pcol: '#d8a8ff', el: 'poison', xp: 8 },
   slime: { name: { de: 'Säureschlick', en: 'Acid Ooze' }, shape: 'blob', color: '#7fdc6a', r: 0.42, hp: 32, dmg: 5, speed: 2.1, ai: 'chase', split: 'slimelet', xp: 8 },
   slimelet: { name: { de: 'Schlickbrut', en: 'Ooze Spawn' }, shape: 'blob', color: '#a4ec8f', r: 0.26, hp: 9, dmg: 3, speed: 3.0, ai: 'chase', xp: 2 },
   beetle: { name: { de: 'Panzerkäfer', en: 'Ironshell Beetle' }, shape: 'beetle', color: '#f2b53a', r: 0.38, hp: 30, dmg: 7, speed: 2.2, ai: 'charge', xp: 9 },
   gemling: { name: { de: 'Kristallgolem', en: 'Crystal Golem' }, shape: 'crystal', color: '#7cc7ff', r: 0.4, hp: 46, dmg: 6, speed: 2.1, ai: 'chase', xp: 9 },
-  shard: { name: { de: 'Scherbling', en: 'Shardling' }, shape: 'crystal', color: '#ff9ad5', r: 0.32, hp: 22, dmg: 5, speed: 2.2, ai: 'shoot', pcol: '#ffc4e6', xp: 8 },
+  shard: { name: { de: 'Scherbling', en: 'Shardling' }, shape: 'shardling', color: '#ff9ad5', r: 0.32, hp: 22, dmg: 5, speed: 2.2, ai: 'shoot', pcol: '#ffc4e6', xp: 8 },
   crab: { name: { de: 'Stollenkriecher', en: 'Mine Crawler' }, shape: 'crab', color: '#ff7d5c', r: 0.4, hp: 34, dmg: 7, speed: 2.3, ai: 'charge', xp: 9 },
   book: { name: { de: 'Fluchfoliant', en: 'Cursed Tome' }, shape: 'book', color: '#c96a5a', r: 0.3, hp: 16, dmg: 4, speed: 3.6, ai: 'chase', fly: 1, xp: 5 },
-  inky: { name: { de: 'Tintengrauen', en: 'Ink Horror' }, shape: 'blob', color: '#4a4a7a', r: 0.36, hp: 26, dmg: 5, speed: 2.0, ai: 'shoot', pcol: '#6a6ab0', xp: 8 },
+  inky: { name: { de: 'Tintengrauen', en: 'Ink Horror' }, shape: 'inkling', color: '#4a4a7a', r: 0.36, hp: 26, dmg: 5, speed: 2.0, ai: 'shoot', pcol: '#6a6ab0', xp: 8 },
   ghost: { name: { de: 'Klageschatten', en: 'Wailing Shade' }, shape: 'ghost', color: '#dfe8ff', r: 0.36, hp: 28, dmg: 8, speed: 2.0, ai: 'cast', fly: 1, xp: 10 },
   sheep: { name: { de: 'Albwidder', en: 'Nightmare Ram' }, shape: 'sheep', color: '#f4f0ff', r: 0.42, hp: 52, dmg: 6, speed: 2.3, ai: 'chase', xp: 10 },
   nightimp: { name: { de: 'Nachtmahr', en: 'Nightmare Imp' }, shape: 'imp', color: '#8d5ad6', r: 0.3, hp: 24, dmg: 5, speed: 3.7, ai: 'chase', xp: 7 },
@@ -121,8 +121,8 @@ export const ENEMIES = {
   hound: { name: { de: 'Schattenhund', en: 'Shadow Hound' }, shape: 'hound', color: '#b78cff', r: 0.38, hp: 36, dmg: 7, speed: 3.8, ai: 'chase', xp: 10 },
   eye: { name: { de: 'Wachauge', en: 'Watching Eye' }, shape: 'eye', color: '#e0a83e', r: 0.34, hp: 26, dmg: 8, speed: 1.8, ai: 'shoot', pcol: '#ffd84d', fly: 1, xp: 10 },
   thief: { name: { de: 'Schatzdieb', en: 'Treasure Thief' }, shape: 'thief', color: '#5a6a4a', r: 0.32, hp: 150, dmg: 0, speed: 3.15, ai: 'thief', xp: 40 },
-  sporecap: { name: { de: 'Sporenkapsel', en: 'Spore Cap' }, shape: 'shroom', color: '#b060d8', r: 0.34, hp: 26, dmg: 0, speed: 0, ai: 'bomb', xp: 0 },
-  inkcopy: { name: { de: 'Corvin?', en: 'Corvin?' }, shape: 'ghost', color: '#6a6ab0', r: 0.95, hp: 16, dmg: 6, speed: 2, ai: 'shoot', pcol: '#4a4a7a', xp: 0 },
+  sporecap: { name: { de: 'Sporenkapsel', en: 'Spore Cap' }, shape: 'sporecap', color: '#b060d8', r: 0.34, hp: 26, dmg: 0, speed: 0, ai: 'bomb', xp: 0 },
+  inkcopy: { name: { de: 'Corvin?', en: 'Corvin?' }, shape: 'corvin', color: '#6a6ab0', r: 0.95, hp: 16, dmg: 6, speed: 2, ai: 'shoot', pcol: '#4a4a7a', xp: 0 },
   // the training yard: the big ones never give in, the rats fall over and get up again
   dummy: { name: { de: 'Strohmann', en: 'Straw Man' }, shape: 'dummy', color: '#d8b868', r: 0.46, hp: 9000, dmg: 0, speed: 0, ai: 'dummy', xp: 0, yard: 1 },
   strawrat: { name: { de: 'Strohratte', en: 'Straw Rat' }, shape: 'rat', color: '#d8b868', r: 0.36, hp: 24, dmg: 0, speed: 0, ai: 'dummy', xp: 0, yard: 1 },
@@ -132,16 +132,16 @@ export const ENEMIES = {
 // boss patterns: radial | spread | charge | summon | blasts | blink
 export const BOSSES = {
   ratqueen: { name: { de: 'Die Aasmutter, Königin der Brut', en: 'The Carrion Mother, Queen of the Brood' }, short: { de: 'Die Aasmutter', en: 'The Carrion Mother' },
-    shape: 'rat', color: '#c9a08a', crown: 1, r: 0.9, hp: 620, dmg: 7, speed: 2.4, xp: 90, pcol: '#ffd84d', gap: 3.2,
+    shape: 'ratmother', color: '#c9a08a', crown: 1, r: 0.9, hp: 620, dmg: 7, speed: 2.4, xp: 90, pcol: '#ffd84d', gap: 3.2,
     patterns: [{ t: 'charge' }, { t: 'spread', n: 5, arc: 0.9, speed: 5.5 }, { t: 'summon', type: 'dust', n: 4 }] },
   knollo: { name: { de: 'Knoll, der Überwucherte', en: 'Knoll the Overgrown' }, short: { de: 'Knoll', en: 'Knoll' },
-    shape: 'shroom', color: '#d9534f', crown: 0, r: 1.0, hp: 700, dmg: 8, speed: 1.6, xp: 110, pcol: '#d8a8ff', gap: 3.0,
+    shape: 'knoll', color: '#d9534f', crown: 0, r: 1.0, hp: 700, dmg: 8, speed: 1.6, xp: 110, pcol: '#d8a8ff', gap: 3.0,
     patterns: [{ t: 'radial', n: 12, speed: 4.2 }, { t: 'blasts', n: 4, radius: 1.3, delay: 1.1 }, { t: 'summon', type: 'hopshroom', n: 3 }, { t: 'radial', n: 16, speed: 3.6 }] },
   crab: { name: { de: 'Steiger Brack, der Scherbenpanzer', en: 'Foreman Brack the Shardshell' }, short: { de: 'Brack', en: 'Brack' },
-    shape: 'crab', color: '#ff6b5c', crown: 0, r: 1.05, hp: 780, dmg: 9, speed: 2.2, xp: 130, pcol: '#9be0ff', gap: 2.8,
+    shape: 'brack', color: '#ff6b5c', crown: 0, r: 1.05, hp: 780, dmg: 9, speed: 2.2, xp: 130, pcol: '#9be0ff', gap: 2.8,
     patterns: [{ t: 'charge' }, { t: 'spread', n: 7, arc: 1.3, speed: 6 }, { t: 'blasts', n: 5, radius: 1.3, delay: 1.0 }, { t: 'charge' }, { t: 'summon', type: 'shard', n: 2 }] },
   kleckso: { name: { de: 'Corvin, der Tintenschatten', en: 'Corvin the Ink Shade' }, short: { de: 'Corvin', en: 'Corvin' },
-    shape: 'ghost', color: '#6a6ab0', crown: 0, r: 0.95, hp: 820, dmg: 9, speed: 2.0, xp: 150, pcol: '#4a4a7a', gap: 2.7, fly: 1,
+    shape: 'corvin', color: '#6a6ab0', crown: 0, r: 0.95, hp: 820, dmg: 9, speed: 2.0, xp: 150, pcol: '#4a4a7a', gap: 2.7, fly: 1,
     patterns: [{ t: 'blink' }, { t: 'radial', n: 14, speed: 4.4 }, { t: 'blasts', n: 6, radius: 1.3, delay: 1.0 }, { t: 'summon', type: 'book', n: 4 }, { t: 'spread', n: 7, arc: 1.2, speed: 6 }] },
   king: { name: { de: 'Wolfram, der gefallene Nachtwächter', en: 'Wolfram the Fallen Night Watchman' }, short: { de: 'Wolfram', en: 'Wolfram' },
     shape: 'king', color: '#7f86b8', crown: 1, r: 1.15, hp: 1150, dmg: 10, speed: 2.0, xp: 250, pcol: '#b78cff', gap: 2.6,

@@ -542,7 +542,7 @@ function image(o, form, dur = 0.28) { fxp({ k: 'image', x: o.x, y: o.y, cls: P.c
 /** Everything between two points that a skill passes through. */
 function along(x0, y0, x1, y1, w, fn) { const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1; for (const e of G.enemies) { if (e.dead) continue; const q = clamp(((e.x - x0) * dx + (e.y - y0) * dy) / l2, 0, 1); if (Math.hypot(e.x - x0 - dx * q, e.y - y0 - dy * q) < w + e.r) fn(e); } }
 // what flies out of a creature when it is hit: blood, or whatever it is made of
-const GORE = { puff: '#4a4450', blob: null, crystal: null, book: '#c8bc9a', ghost: '#9be8ff', cloud: '#8f96b8', pillow: '#8a8fa0', shroom: '#9ad04a', pot: '#6a5038', skelly: '#e9e2cf' };
+const GORE = { puff: '#4a4450', blob: null, crystal: null, book: '#c8bc9a', ghost: '#9be8ff', cloud: '#8f96b8', pillow: '#8a8fa0', shroom: '#9ad04a', pot: '#6a5038', skelly: '#e9e2cf', spitter: '#9ad04a', sporecap: '#d8a8ff', knoll: '#9ad04a', shardling: null, brack: null, inkling: '#1c1a34', corvin: '#1c1a34' };
 function gore(e, n, big) {
   const g = GORE[e.def.shape], col = g === null ? e.def.color : g || '#8a1420', bleeds = g === undefined;
   for (let i = 0; i < n; i++) { const a = rnd() * TAU, sp = 1 + rnd() * 3.5; G.fx.push({ k: 'p', x: e.x, y: e.y, z: 10 + rnd() * 12, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: 30 + rnd() * 70, t: 0, dur: 0.45 + rnd() * 0.3, color: bleeds && i % 3 === 0 ? '#c0202e' : col, size: 2 + rnd() * 2.5 }); }
@@ -2007,7 +2007,7 @@ function draw(dt) {
     if (it.k === 0) {
       if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); c.globalAlpha = hid ? 0.5 : 1; c.drawImage(G.tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; continue; }
       if (it.low) c.drawImage(G.tiles.low, it.x - 33, it.y - S.LOW - 1);
-      else { c.drawImage(G.tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x); c.restore(); } }
+      else { const h = ((it.x * 31 + it.y * 17) >>> 3) % 11; c.drawImage(G.tiles.walls[it.torch || h > 3 ? 0 : h > 1 ? 1 : 2] || G.tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x); c.restore(); } }
       continue;
     }
     if (it.k === 6) { const [px, py0] = S.iso(it.o.x, it.o.y), py = py0 - (G.waves.length ? lift(G.waves, it.o.x, it.o.y) : 0); if (mate) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); continue; }
@@ -2110,7 +2110,7 @@ function gatherLights() {
     else if (e.burnT > 0) L_(x, y - 16, 90, '#ff7a2a', 0.6, 1.1);
     else if (e.elite) L_(x, y - 16, 95, e.mod ? ELITE_MODS[e.mod].col : '#ff7a3a', 0.55, 1);
     else if (e.def.shape === 'puff') L_(x, y - 12, 70, '#ff7a2a', 0.5, 1);
-    else if (e.def.shape === 'crystal' || e.def.shape === 'ghost' || e.def.shape === 'cloud') L_(x, y - 18, 75, e.def.shape === 'crystal' ? e.def.color : '#9be8ff', 0.45, 0.9);
+    else if (/^(crystal|shardling|sporecap|ghost|cloud)$/.test(e.def.shape)) L_(x, y - 18, 75, e.def.shape === 'ghost' || e.def.shape === 'cloud' ? '#9be8ff' : e.def.color, 0.45, 0.9);
     else L_(x, y - 16, 34, '#ffffff', 0.22, 0);
   }
   for (const mn of G.minions) { const [x, y] = S.iso(mn.x, mn.y); L_(x, y - 20, 60, '#7af0c0', 0.4, 0.3); }
@@ -2261,7 +2261,7 @@ function drawEnemy(c, e) {
   if (e.poisT > 0) { c.globalAlpha = 0.25; S.ell(c, 0, -13 * sc, 12 * sc, 13 * sc, e.poisC, null); c.globalAlpha = 1; }
   if (e.flash > 0) { c.globalAlpha = e.flash * 0.55; S.ell(c, 0, -13 * sc, 13 * sc, 14 * sc, '#ffffff', null); c.globalAlpha = 1; }
   c.restore();
-  const top = -34 * sc - (d.fly ? 9 : 0);
+  const top = -(e.boss ? 52 : 34) * sc - (d.fly ? 9 : 0);
   if (e.state === 'cwind') { c.font = '800 20px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText('!', 0, top - 4); c.fillStyle = '#ff5a6e'; c.fillText('!', 0, top - 4); }
   if (e.stunT > 0) for (let i = 0; i < 3; i++) { const a = G.t * 6 + i * 2.1; S.drawStar(c, Math.cos(a) * 12, top + 4 + Math.sin(a) * 4, 4, '#ffe14d', INK, 4); }
   if (e.sleepT > 0) { c.font = '700 13px "Trebuchet MS",sans-serif'; c.textAlign = 'center'; c.fillStyle = '#b8c8ff'; for (let i = 0; i < 3; i++) { const q = (G.t * 0.6 + i / 3) % 1; c.globalAlpha = 1 - q; c.fillText('z', 8 + q * 10, top + 6 - q * 22); } c.globalAlpha = 1; }

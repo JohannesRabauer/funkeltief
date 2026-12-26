@@ -2,6 +2,8 @@
 // All sprites are drawn with the origin at the feet.
 import { ACTS } from './data.js';
 import { legendOf } from './relics.js';
+import { beasts } from './beasts.js';
+import { scenery } from './scenery.js';
 
 export const TW = 64, TH = 32, WH = 38, LOW = 10;
 export const iso = (x, y) => [(x - y) * 32, (x + y) * 16];
@@ -98,78 +100,6 @@ export function shadow(c, r) { E(c, 0, 0, r, r * 0.45, 'rgba(0,0,0,0.42)', null)
 
 // ---------------------------------------------------------------- tiles
 function cv(w, h) { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; }
-export function makeTiles(pal, nature) {
-  const f1 = grim(pal.f1), f2 = grim(pal.f2, 0.55, 0.56), deco = grim(pal.deco, 0.6, 0.5), wt = grim(pal.wt, 0.5, 0.6), wl = grim(pal.wl, 0.5, 0.55), wr = grim(pal.wr, 0.5, 0.5);
-  const floor = [];
-  for (let v = 0; v < 6; v++) {
-    const k = cv(66, 34), c = k.getContext('2d'), base = v % 2 ? f2 : f1;
-    P(c, [33, 0, 66, 17, 33, 34, 0, 17], base, shade(base, 0.55), 1.2);
-    P(c, [33, 2.5, 61, 17], null, shade(base, 1.14), 1, false); P(c, [5, 17, 33, 2.5], null, shade(base, 1.14), 1, false);
-    P(c, [5, 17, 33, 31.5, 61, 17], null, shade(base, 0.72), 1, false);
-    if (v === 2) { P(c, [22, 13, 29, 17, 26, 22, 31, 25], null, shade(base, 0.5), 1.2, false); P(c, [29, 17, 36, 16], null, shade(base, 0.5), 1, false); }
-    if (v === 3) { E(c, 25, 17, 3, 1.6, deco, null); E(c, 41, 21, 2, 1.1, deco, null); E(c, 36, 12, 1.5, 0.9, deco, null); }
-    if (v === 4) { E(c, 33, 18, 11, 5, 'rgba(70,8,14,0.42)', null); E(c, 44, 22, 3, 1.5, 'rgba(70,8,14,0.4)', null); }
-    if (v === 5) { P(c, [24, 19, 34, 15], null, '#cfc6b0', 2.2, false); E(c, 24, 19, 1.6, 1.3, '#cfc6b0', null); E(c, 34, 15, 1.6, 1.3, '#cfc6b0', null); E(c, 42, 20, 3, 2.4, '#cfc6b0', INK, 1); }
-    floor.push(k);
-  }
-  const block = (h) => {
-    const wall = cv(66, 34 + h), c = wall.getContext('2d');
-    P(c, [0, 17, 33, 34, 33, 34 + h, 0, 17 + h], wl, INK, 1.5);
-    P(c, [33, 34, 66, 17, 66, 17 + h, 33, 34 + h], wr, INK, 1.5);
-    // brick courses
-    for (let y = 9, row = 0; y < h; y += 9, row++) {
-      P(c, [0, 17 + y, 33, 34 + y], null, shade(wl, 0.62), 1, false); P(c, [33, 34 + y, 66, 17 + y], null, shade(wr, 0.62), 1, false);
-      for (let j = 0; j < 2; j++) { const u = (j + (row % 2 ? 0.75 : 0.25)) / 2; P(c, [33 * u, 17 + y + 17 * u, 33 * u, 17 + y + 17 * u - 9], null, shade(wl, 0.62), 1, false); P(c, [33 + 33 * u, 34 + y - 17 * u, 33 + 33 * u, 34 + y - 17 * u - 9], null, shade(wr, 0.62), 1, false); }
-    }
-    P(c, [33, 0, 66, 17, 33, 34, 0, 17], wt, INK, 1.5);
-    P(c, [33, 4, 58, 17, 33, 30, 8, 17], null, shade(wt, 1.18), 1.2);
-    return wall;
-  };
-  // tall walls stand behind the floor, low ones in front of it so they never hide the room
-  if (nature) {
-    // soft ground without joints: grass, moss, gravel, sand or snow
-    const g1 = grim(pal.f1, 0.85, 0.82), g2 = grim(pal.f2, 0.85, 0.82), blade = nature === 'pine' ? '#ffffff' : shade(g1, 1.3), dark = shade(g1, 0.78);
-    floor.length = 0;
-    for (let v = 0; v < 6; v++) {
-      const k = cv(66, 34), c = k.getContext('2d'), base = v % 2 ? g2 : g1;
-      P(c, [33, -0.5, 67, 17, 33, 34.5, -1, 17], base, base, 1);
-      for (let i = 0; i < 9; i++) {
-        const a = i * 2.4 + v * 1.7, r = 3 + ((i * 7 + v * 5) % 11), x = 33 + Math.cos(a) * r * 1.9, y = 17 + Math.sin(a) * r * 0.9;
-        if (nature === 'tree' || nature === 'shroom') { P(c, [x, y, x - 1, y - 3.5], null, i % 2 ? blade : dark, 1, false); P(c, [x + 1.5, y, x + 2.6, y - 2.6], null, dark, 1, false); }
-        else if (nature === 'rock') { if (i < 5) E(c, x, y, 1.8, 1.1, i % 2 ? blade : dark, null); }
-        else if (i < 4) E(c, x, y, 5, 1.2, i % 2 ? blade : dark, null);
-      }
-      if (v === 2) { if (nature === 'tree') for (const [x, y] of [[24, 14], [29, 18], [40, 19]]) { E(c, x, y, 1.9, 1.5, '#e8d85a', null); E(c, x, y, 0.7, 0.6, '#a8702a', null); } else if (nature === 'shroom') { E(c, 27, 16, 3, 2, '#b06ac0', INK, 0.8); E(c, 38, 20, 2.2, 1.5, '#b06ac0', INK, 0.8); } else if (nature === 'rock') { P(c, [30, 19, 32, 11, 35, 19], '#7ad8ff', INK, 0.8); } else E(c, 34, 18, 4, 2.4, shade(g1, 0.62), INK, 0.8); }
-      if (v === 3) { E(c, 36, 18, 3.6, 2.3, '#77777e', INK, 0.9); E(c, 29, 20, 2, 1.3, '#66666e', INK, 0.8); }
-      floor.push(k);
-    }
-    // open country: instead of walls, things that grow or lie there
-    const plant = (c, s) => {
-      E(c, 0, 1, 15 * s, 7 * s, 'rgba(0,0,0,0.3)', null);
-      if (nature === 'tree') {
-        if (s < 1) { E(c, -4, -6, 9, 6, '#27402c', INK, 1.5); E(c, 5, -8, 8, 6, '#2f4a33', INK, 1.5); }
-        else { P(c, [-3, 0, -2, -20, -9, -30, -2, -26, 0, -40, 3, -27, 9, -33, 3, -19, 4, 0], '#2c221c'); E(c, -8, -34, 9, 6.5, '#27402c', INK, 1.5); E(c, 8, -37, 10, 6.5, '#27402c', INK, 1.5); E(c, 0, -44, 10, 7.5, '#2f4a33', INK, 1.5); }
-      } else if (nature === 'shroom') {
-        P(c, [-4 * s, 0, -3 * s, -26 * s, 3 * s, -26 * s, 4 * s, 0], '#cfc8b8'); glow(c, 0, -30 * s, 22 * s, '#c070e0', 0.3);
-        E(c, 0, -29 * s, 17 * s, 10 * s, '#7a3a8a', INK, 1.5); E(c, -7 * s, -32 * s, 3 * s, 2 * s, '#e8c8f0', null); E(c, 5 * s, -34 * s, 2.5 * s, 1.6 * s, '#e8c8f0', null); E(c, 9 * s, -28 * s, 2 * s, 1.4 * s, '#e8c8f0', null);
-      } else if (nature === 'rock') {
-        P(c, [-14 * s, 0, -11 * s, -16 * s, -3 * s, -26 * s, 8 * s, -22 * s, 14 * s, -8 * s, 12 * s, 2], '#5a5a62'); P(c, [-3 * s, -26 * s, 0, -10 * s, 12 * s, 2], null, '#3c3c44', 1.2, false);
-        if (s === 1) { P(c, [2, -22, 6, -42, 10, -22], '#7ad8ff'); glow(c, 6, -32, 14, '#7ad8ff', 0.45); }
-      } else if (nature === 'pillar') {
-        RR(c, -10 * s, -5, 20 * s, 6, 2, '#5a646e'); P(c, [-7 * s, -4, -7 * s, -40 * s, -2 * s, -46 * s, 3 * s, -38 * s, 7 * s, -43 * s, 7 * s, -4], '#7a8690');
-        for (let y = -12; y > -40 * s; y -= 10) P(c, [-7 * s, y, 7 * s, y], null, '#56606a', 1.2, false); E(c, -3 * s, -20 * s, 3 * s, 5 * s, '#3a6a5a', null);
-      } else {
-        RR(c, -2, -8 * s, 4, 8 * s, 1, '#2c221c');
-        for (let i = 0; i < 3; i++) { const y = (-8 - i * 12) * s, w = (15 - i * 3.5) * s; P(c, [-w, y, 0, y - 18 * s, w, y], '#2f5248'); P(c, [-w * 0.55, y - 7 * s, 0, y - 18 * s, w * 0.55, y - 7 * s, 0, y - 10 * s], '#e8f0f4', null); }
-      }
-    };
-    // at: [x, y, size] of everything that stands on the tile, from back to front; one small thing gets no ground of its own, because you can walk over it
-    const nat = (h, at, bare) => { const k = cv(66, 34 + h), c = k.getContext('2d'); if (!bare) P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], shade(g1, 0.8), shade(g1, 0.8), 1); c.translate(33, h + 17); for (const [x, y, s] of at) { c.save(); c.translate(x, y); plant(c, s); c.restore(); } return k; };
-    const skirt = [[-17, 1, 0.34], [17, 1, 0.32]], front = [[-8, 8, 0.36], [9, 9, 0.3]];
-    return { floor, wall: nat(WH, [[0, 0, 1]]), big: nat(WH, [...skirt, [0, 0, 1], ...front]), low: nat(LOW, [[1, -6, 0.42], [-16, 0, 0.44], [16, 0, 0.4], [-7, 6, 0.46], [9, 7, 0.38]]), sprout: nat(LOW, [[0, 0, 0.5]], true) };
-  }
-  return { floor, wall: block(WH), low: block(LOW) };
-}
 /** A wall torch; side -1 hangs on the left face, 1 on the right face of a wall block. */
 export function drawTorch(c, side, t) {
   c.save(); c.translate(side * 16, -14);
@@ -427,29 +357,6 @@ function fox(c, o, walk, bob) {
 
 // ---------------------------------------------------------------- creatures
 const SHAPES = {
-  // ash wisp: a drifting ember in a shroud of ash
-  puff(c, col, t) {
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + t * 1.5, r = 7 + Math.sin(t * 3 + i) * 1.5; E(c, Math.cos(a) * r, -12 + Math.sin(a) * r * 0.8, 4.5, 4.5, shade(col, 0.35), INK, 1.2); }
-    E(c, 0, -12, 7.5, 7, shade(col, 0.28)); E(c, 0, -12, 3.5 + Math.sin(t * 8) * 0.8, 3.5 + Math.sin(t * 8) * 0.8, '#ff7a2a', null); glow(c, 0, -12, 13, '#ff7a2a', 0.55);
-  },
-  rat(c, col, t) {
-    const d = shade(col, 0.55);
-    P(c, [-10, -6, -20, -9 + Math.sin(t * 6) * 3, -27, -3], null, INK, 4, false); P(c, [-10, -6, -20, -9 + Math.sin(t * 6) * 3, -27, -3], null, '#8a5a5a', 2, false);
-    P(c, [-13, -6, -11, -15, -4, -20, 6, -18, 8, -6, -2, -2], d);
-    for (let i = 0; i < 4; i++) P(c, [-9 + i * 4, -17 - (i % 2), -8 + i * 4, -22, -5 + i * 4, -18], shade(d, 0.7), INK, 1);
-    P(c, [3, -25, 5, -31, 9, -25], shade(d, 0.8)); P(c, [10, -24, 13, -30, 15, -23], shade(d, 0.8));
-    P(c, [2, -12, 4, -23, 14, -24, 24, -13, 14, -8], d);
-    E(c, 23.5, -13.5, 1.8, 1.5, '#5a2a2a', INK, 1); P(c, [17, -10, 18, -6, 20, -10], BONE, INK, 1); P(c, [13, -9, 14, -5.5, 16, -9], BONE, INK, 1);
-    eyesG(c, 11, -18, 3.2, '#ff3a2a', 1.6);
-    P(c, [-2, -8, -5, -2], null, 'rgba(110,10,16,0.8)', 1.5, false);
-  },
-  bat(c, col, t) {
-    const w = Math.sin(t * 18) * 8, d = shade(col, 0.45);
-    for (const s of [-1, 1]) P(c, [s * 5, -22, s * 14, -30 - w, s * 26, -27 - w, s * 22, -19 - w * 0.3, s * 17, -15, s * 13, -18, s * 9, -13], d);
-    P(c, [-6, -27, -6, -36, -1, -29], d); P(c, [6, -27, 6, -36, 1, -29], d);
-    E(c, 0, -21, 8, 8.5, d); eyesG(c, 0, -23, 3.2, '#ff3a2a', 1.7);
-    P(c, [-3, -17, -2, -12.5, -0.8, -17], BONE, INK, 1); P(c, [0.8, -17, 2, -12.5, 3, -17], BONE, INK, 1);
-  },
   spider(c, col, t) {
     const d = shade(col, 0.4);
     for (let i = 0; i < 4; i++) { const k = Math.sin(t * 10 + i * 1.7) * 2.5; for (const s of [-1, 1]) { P(c, [s * 6, -10, s * (15 + i * 2.5), -21 + i * 3 + k * s, s * (21 + i * 2), -1 + i * 0.5], null, INK, 3.2, false); P(c, [s * 6, -10, s * (15 + i * 2.5), -21 + i * 3 + k * s, s * (21 + i * 2), -1 + i * 0.5], null, shade(d, 1.5), 1.2, false); } }
@@ -458,111 +365,6 @@ const SHAPES = {
     for (let i = 0; i < 3; i++) { E(c, 4 + i * 2.6, -11 + (i % 2) * 1.6, 1.3, 1.3, '#ff3a2a', null); }
     glow(c, 7, -10, 9, '#ff3a2a', 0.4);
     P(c, [9, -5, 10, -1, 11.5, -5], BONE, INK, 1); P(c, [4.5, -5, 5.5, -1, 7, -5], BONE, INK, 1);
-  },
-  // a walker overgrown with fungus
-  shroom(c, col, t) {
-    const h = Math.abs(Math.sin(t * 5)) * 2, d = shade(col, 0.5);
-    P(c, [-5, -4, -6 - Math.sin(t * 5) * 2, 0], null, INK, 5, false); P(c, [5, -4, 6 + Math.sin(t * 5) * 2, 0], null, INK, 5, false);
-    P(c, [-8, -3, -9, -16 - h, 9, -16 - h, 8, -3], '#6a6250');
-    P(c, [-9, -12 - h, -16, -5 - h, -15, -3 - h], '#6a6250', INK, 1.5); P(c, [9, -12 - h, 16, -6 - h, 15, -3 - h], '#6a6250', INK, 1.5);
-    eyesG(c, 0.5, -11 - h, 3.4, '#b8ff5a', 1.7); P(c, [-4, -6 - h, -2, -4.5 - h, 0, -6 - h, 2, -4.5 - h, 4, -6 - h], null, INK, 1.4, false);
-    c.beginPath(); c.ellipse(0, -16 - h, 15, 11.5, 0, Math.PI, TAU); c.closePath(); c.fillStyle = d; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
-    E(c, -7, -22 - h, 2.8, 2.2, shade(col, 1.15), null); E(c, 5, -20 - h, 2.2, 1.8, shade(col, 1.15), null); E(c, 0, -25 - h, 1.8, 1.4, shade(col, 1.15), null);
-    P(c, [-15, -16 - h, -12, -12 - h, -9, -16 - h, -6, -12.5 - h, -3, -16 - h], null, INK, 1.2, false);
-  },
-  // acid ooze with things dissolved inside
-  blob(c, col, t) {
-    const s = Math.sin(t * 5) * 1.5, d = shade(col, 0.5);
-    c.beginPath(); c.moveTo(-13 - s, 0); c.quadraticCurveTo(-14 - s, -12 + s, -6, -16 + s); c.quadraticCurveTo(0, -20 + s, 7, -15 + s); c.quadraticCurveTo(15 + s, -10 + s, 13 + s, 0); c.quadraticCurveTo(0, 3, -13 - s, 0); c.closePath();
-    c.fillStyle = d; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
-    E(c, -5, -5, 2.6, 2.2, BONE, INK, 1); P(c, [3, -4, 9, -6], null, BONE, 2, false);
-    E(c, -5, -11 + s, 2.6, 1.6, rgba(shade(col, 1.5), 0.5), null);
-    eyesG(c, 1.5, -10 + s, 3.6, shade(col, 1.5), 1.7);
-    E(c, 12 + s, -2, 1.6, 2.2, d, INK, 1);
-  },
-  beetle(c, col, t) {
-    const d = shade(col, 0.42);
-    for (let i = -1; i <= 1; i++) { P(c, [i * 6 - 2, -5, i * 8 - 4, 1 + Math.sin(t * 12 + i) * 1.5], null, INK, 3, false); }
-    P(c, [-14, -6, -12, -16, -2, -21, 8, -17, 9, -5, -3, -2], d);
-    P(c, [-2, -21, -3, -3], null, INK, 1.5, false); P(c, [-10, -15, -6, -6], null, shade(col, 0.8), 1.5, false);
-    P(c, [7, -14, 15, -15, 18, -9, 12, -5, 8, -6], shade(d, 0.7));
-    P(c, [14, -15, 24, -22, 20, -12], BONE); P(c, [15, -7, 22, -3, 15, -4], BONE, INK, 1.2);
-    eyesG(c, 13, -10.5, 2.2, col, 1.4);
-  },
-  // crystal golem / shardling
-  crystal(c, col, t) {
-    const b = Math.sin(t * 4) * 1, d = shade(col, 0.5);
-    P(c, [-7, -2, -9, 2, -4, 1], '#3a3644'); P(c, [7, -2, 9, 2, 4, 1], '#3a3644');
-    P(c, [-9, -19, -17, -12, -15, -4], d); P(c, [9, -19, 17, -12, 15, -4], d);
-    P(c, [0, -33 + b, 10, -21, 8, -3, -8, -3, -10, -21], d);
-    P(c, [0, -33 + b, 3, -20, 0, -3], rgba(shade(col, 1.3), 0.55), null); P(c, [-10, -21, 3, -20, 10, -21], null, shade(col, 1.5), 1.2, false);
-    P(c, [-5, -15, 5, -15], null, INK, 3.5, false); eyesG(c, 0, -15.5, 3.2, '#ffffff', 1.4); glow(c, 0, -18, 16, col, 0.35);
-  },
-  // armoured mine crawler
-  crab(c, col, t) {
-    const k = Math.sin(t * 6) * 0.3, d = shade(col, 0.42);
-    for (const s of [-1, 1]) { P(c, [s * 9, -6, s * 15, -9, s * 18, 0 + k * 4 * s], null, INK, 3, false); P(c, [s * 6, -5, s * 11, -8, s * 12, 2 - k * 4 * s], null, INK, 3, false); }
-    for (const s of [-1, 1]) { c.save(); c.translate(s * 16, -19); c.rotate(s * (0.3 + k)); P(c, [0, 3, -s * 2, -5, s * 6, -11, s * 4, -3], d); P(c, [s * 2, 2, s * 8, -1, s * 10, -9, s * 5, -3], shade(d, 1.4)); c.restore(); }
-    P(c, [-13, -5, -12, -13, -4, -17, 4, -17, 12, -13, 13, -5, 0, -2], d);
-    for (const x of [-7, 0, 7]) P(c, [x - 2.5, -15, x, -22, x + 2.5, -15], shade(col, 1.1), INK, 1.2);
-    P(c, [-7, -7, 7, -7], null, INK, 3, false); eyesG(c, 0, -7.5, 4, '#ffd23a', 1.4);
-  },
-  // cursed tome
-  book(c, col, t) {
-    const f = Math.sin(t * 16) * 5, d = shade(col, 0.5);
-    P(c, [0, -12, -14, -18 - f, -14, -30 - f, 0, -24], '#c8bc9a'); P(c, [0, -12, 14, -18 - f, 14, -30 - f, 0, -24], '#c8bc9a');
-    P(c, [0, -11, -15, -16 - f, -15, -19 - f, 0, -13], d); P(c, [0, -11, 15, -16 - f, 15, -19 - f, 0, -13], d);
-    for (let i = 0; i < 3; i++) { P(c, [-11, -21 - f * 0.8 + i * 2.2, -3, -17.5 + i * 2.2], null, '#5a1018', 1, false); }
-    eyesG(c, 4, -20 - f * 0.4, 3.2, '#b78cff', 1.6);
-    teeth(c, 0, -12.5, 6, 5);
-  },
-  ghost(c, col, t) {
-    const w = Math.sin(t * 6) * 1.5, d = rgba(shade(col, 0.6), 0.82);
-    c.beginPath(); c.moveTo(-10, -4); c.quadraticCurveTo(-13, -24, -6, -32); c.quadraticCurveTo(0, -37, 6, -32); c.quadraticCurveTo(13, -24, 10, -4);
-    c.lineTo(7, -9 + w); c.lineTo(3.5, -2 - w); c.lineTo(0, -8 + w); c.lineTo(-3.5, -2 - w); c.lineTo(-7, -9 + w); c.closePath();
-    c.fillStyle = d; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
-    P(c, [-9, -22, -16, -14 + w, -13, -11 + w], d, INK, 1.5); P(c, [9, -22, 16, -14 - w, 13, -11 - w], d, INK, 1.5);
-    E(c, -3, -25, 2.6, 3.4, INK, null); E(c, 4, -25, 2.6, 3.4, INK, null); E(c, -3, -24.5, 1, 1.3, '#9be8ff', null); E(c, 4, -24.5, 1, 1.3, '#9be8ff', null);
-    E(c, 0.5, -17, 2.4, 4, INK, null); glow(c, 0, -22, 16, '#9be8ff', 0.25);
-  },
-  // horned nightmare ram
-  sheep(c, col, t) {
-    const d = shade(col, 0.3);
-    for (const x of [-8, -2, 4]) P(c, [x, -6, x - 1, 0], null, INK, 3.5, false);
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; E(c, -3 + Math.cos(a) * 9, -14 + Math.sin(a) * 6, 6, 6, d, INK, 1.5); }
-    E(c, -3, -14, 10, 7, d, null);
-    P(c, [6, -22, 16, -22, 19, -12, 14, -7, 8, -11], '#1a1620');
-    for (const s of [0, 1]) { c.beginPath(); c.arc(9 + s * 5, -24, 6, Math.PI * 0.9, Math.PI * 2.3); c.strokeStyle = INK; c.lineWidth = 5; c.stroke(); c.beginPath(); c.arc(9 + s * 5, -24, 6, Math.PI * 0.9, Math.PI * 2.3); c.strokeStyle = BONE; c.lineWidth = 2.6; c.stroke(); }
-    eyesG(c, 13, -17, 2.8, '#b78cff', 1.6);
-  },
-  imp(c, col, t) {
-    const w = Math.sin(t * 14) * 4, d = shade(col, 0.5);
-    P(c, [-5, -15, -17, -24 - w, -15, -12 - w * 0.4, -10, -11], shade(d, 0.6)); P(c, [5, -15, 17, -24 - w, 15, -12 - w * 0.4, 10, -11], shade(d, 0.6));
-    P(c, [-6, -3, -7, -15, 7, -15, 6, -3], d); P(c, [-3, -3, -4, 1], null, INK, 3, false); P(c, [3, -3, 4, 1], null, INK, 3, false);
-    P(c, [-6, -26, -10, -36, -2, -29], BONE); P(c, [6, -26, 10, -36, 2, -29], BONE);
-    E(c, 0, -22, 9, 8, d); eyesG(c, 0.5, -23, 3.6, '#ffd23a', 1.8); teeth(c, 0.5, -18.5, 4.5, 4);
-    P(c, [-6, -9, -12, -6, -11, -3], null, INK, 2, false); P(c, [6, -9, 12, -6, 11, -3], null, INK, 2, false);
-  },
-  // storm wraith
-  cloud(c, col, t) {
-    const d = shade(col, 0.4), pts = [[-10, -20, 8], [0, -25, 10], [10, -20, 8], [-4, -15, 8], [6, -15, 8]];
-    for (const [x, y, r] of pts) E(c, x, y + Math.sin(t * 3 + x) * 1, r, r, d, INK, 2);
-    for (const [x, y, r] of pts) E(c, x, y + Math.sin(t * 3 + x) * 1, r - 1.2, r - 1.2, d, null);
-    P(c, [-8, -10, -5, -2 + Math.sin(t * 4) * 2, -2, -9], d, INK, 1.5); P(c, [3, -9, 6, -1 - Math.sin(t * 4) * 2, 9, -10], d, INK, 1.5);
-    eyesG(c, 0.5, -21, 4, '#9be8ff', 1.9);
-    if (Math.sin(t * 3) > 0.3) bolt(c, 0, -10, Math.sin(t * 20) * 6, 2, '#9be8ff', Math.floor(t * 14), 1.2);
-  },
-  // hollow, haunted suit of armour
-  pillow(c, col, t) {
-    const h = Math.abs(Math.sin(t * 6)) * 1.5, st = '#5d6474';
-    RR(c, -7, -9, 6, 9, 2, shade(st, 0.7)); RR(c, 1, -9, 6, 9, 2, shade(st, 0.7));
-    P(c, [-10, -8, -11, -22 - h, -6, -27 - h, 6, -27 - h, 11, -22 - h, 10, -8], st);
-    P(c, [-6, -22 - h, 0, -19 - h, 6, -22 - h], null, shade(st, 0.55), 1.4, false); P(c, [0, -19 - h, 0, -9], null, shade(st, 0.55), 1.2, false);
-    E(c, -11.5, -23 - h, 5, 4.5, shade(st, 0.85)); E(c, 11.5, -23 - h, 5, 4.5, shade(st, 0.85));
-    c.beginPath(); c.ellipse(0, -34 - h, 8.5, 9, 0, Math.PI, TAU); c.lineTo(8.5, -28 - h); c.lineTo(-8.5, -28 - h); c.closePath(); c.fillStyle = st; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
-    P(c, [-6, -33 - h, 6, -33 - h], null, INK, 3.5, false); eyesG(c, 0, -33.5 - h, 3, col, 1.2);
-    P(c, [0, -43 - h, 3, -50 - h, 5, -42 - h], '#7a2026', INK, 1.2);
-    P(c, [15, -6, 15, -34 - h], null, INK, 4, false); P(c, [15, -6, 15, -34 - h], null, WOOD, 1.8, false); P(c, [12, -33 - h, 15, -42 - h, 18, -33 - h], '#cdd4e0', INK, 1.3);
   },
   // urn
   thief(c, col, t) { // small, hooded, and a sack twice its size
@@ -579,61 +381,6 @@ const SHAPES = {
     E(c, 0, -45, 9, 9, shade(col, 1.08), INK, 2); for (const s of [-1, 1]) { P(c, [s * 5.4, -48, s * 2, -44.6], null, INK, 1.6, false); P(c, [s * 2, -48, s * 5.4, -44.6], null, INK, 1.6, false); } P(c, [-4, -40.4, -2, -41.6, 0, -40.4, 2, -41.6, 4, -40.4], null, INK, 1.4, false);
     P(c, [-13, -50, 13, -50], null, INK, 4.6, false); P(c, [-13, -50, 13, -50], null, '#5a4030', 2.4, false); P(c, [-7, -51, -5, -60, 5, -60, 7, -51], '#5a4030', INK, 1.6);
   },
-  pot(c, col) {
-    const d = grim(col, 0.5, 0.6);
-    P(c, [-7, -1, -10, -9, -7, -17, 7, -17, 10, -9, 7, -1], d); E(c, 0, -18, 6.5, 2.5, shade(d, 0.6)); P(c, [-9, -11, 9, -11], null, shade(d, 1.4), 1.5, false); P(c, [-3, -14, -1, -9, -4, -5], null, shade(d, 0.5), 1, false);
-  },
-  // the fallen Night Watchman
-  king(c, col, t) {
-    const b = Math.sin(t * 2.5) * 1, d = shade(col, 0.35);
-    P(c, [-13, -1, -16, -8, -12, -24 + b, 12, -24 + b, 16, -8, 13, -1, 8, -4, 4, 0, 0, -4, -4, 0, -8, -4], d);
-    P(c, [-12, -24 + b, -4, -10, 0, -22 + b, 4, -10, 12, -24 + b], null, shade(col, 0.7), 1.4, false);
-    E(c, -12, -24 + b, 5.5, 4.5, '#4a4f5e'); E(c, 12, -24 + b, 5.5, 4.5, '#4a4f5e');
-    P(c, [-9, -27 + b, -10, -38 + b, -4, -44 + b, 4, -44 + b, 10, -38 + b, 9, -27 + b, 0, -24 + b], '#0c0a12');
-    P(c, [-10, -38 + b, -12, -46 + b, -6, -42 + b, -3, -50 + b, 0, -43 + b, 3, -50 + b, 6, -42 + b, 12, -46 + b, 10, -38 + b], '#5a606e');
-    eyesG(c, 0.5, -34 + b, 3.6, col === '#7f86b8' ? '#b78cff' : shade(col, 1.5), 1.9);
-    P(c, [17, 0, 17, -40 + b], null, INK, 4, false); P(c, [17, 0, 17, -40 + b], null, '#4a4f5e', 1.8, false);
-    RR(c, 13, -52 + b, 8, 12, 2, '#2a2c36'); flame(c, 17, -42 + b, 0.7, '#b78cff', t); glow(c, 17, -46 + b, 14, '#b78cff', 0.5);
-  },
-  // crypt ghoul: a hunched corpse with long claws
-  ghoul(c, col, t) {
-    const d = shade(col, 0.6), w = Math.sin(t * 6) * 2;
-    RR(c, -6 + w * 0.6, -9, 5, 9, 2, shade(d, 0.7)); RR(c, 2 - w * 0.6, -9, 5, 9, 2, shade(d, 0.7));
-    P(c, [-9, -9, -11, -22, -3, -29, 6, -27, 9, -18, 7, -9], d);
-    for (let i = 0; i < 3; i++) P(c, [-6 + i * 4, -14 - i, -1 + i * 3, -15 - i], null, 'rgba(0,0,0,0.35)', 1, false);
-    P(c, [5, -24, 14, -17 + w, 15, -9 + w], null, INK, 4.5, false); P(c, [5, -24, 14, -17 + w, 15, -9 + w], null, d, 2.2, false);
-    for (let i = -1; i <= 1; i++) P(c, [15 + i * 1.5, -9 + w, 15 + i * 2.5, -4 + w], null, BONE, 1.3, false);
-    E(c, 8, -30, 7, 6.5, shade(col, 0.85)); eyesG(c, 10, -31, 2.8, '#c8ff5a', 1.5); teeth(c, 10.5, -27, 3.5, 3);
-    P(c, [-2, -20, -4, -13], null, 'rgba(110,10,16,0.8)', 1.5, false);
-  },
-  // spore worm: a ringed maw rising out of a hole
-  worm(c, col, t) {
-    const d = shade(col, 0.6), s = Math.sin(t * 3) * 3;
-    E(c, 0, -1, 13, 5, '#14100c');
-    for (let i = 0; i < 5; i++) E(c, Math.sin(t * 2 + i * 0.7) * 2.5 + i * 1.2, -4 - i * 6, 9 - i * 0.7, 5, i % 2 ? d : shade(d, 0.78));
-    const hx = 6 + s * 0.6, hy = -33;
-    E(c, hx, hy, 8.5, 7.5, d); E(c, hx + 2, hy, 5, 4.5, '#3a0c14');
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + t; P(c, [hx + 2 + Math.cos(a) * 5, hy + Math.sin(a) * 4.5, hx + 2 + Math.cos(a + 0.25) * 1.5, hy + Math.sin(a + 0.25) * 1.5, hx + 2 + Math.cos(a + 0.5) * 5, hy + Math.sin(a + 0.5) * 4.5], BONE, INK, 0.8); }
-    eyesG(c, hx - 2, hy - 6.5, 2.5, '#ffb03a', 1.2);
-  },
-  // leech: a fat, fast bloodsucker
-  leech(c, col, t) {
-    const d = shade(col, 0.55), w = Math.sin(t * 12);
-    for (let i = 0; i < 5; i++) E(c, -12 + i * 5.5, -5 - Math.abs(Math.sin(t * 12 + i * 0.9)) * 3, 5.5 - Math.abs(i - 2.5) * 0.6, 5, i % 2 ? d : shade(d, 0.8));
-    E(c, 14, -7 - w, 5, 5, shade(d, 0.9)); E(c, 16.5, -6.5 - w, 2.6, 2.8, '#5a0c14'); teeth(c, 16.5, -8.5 - w, 2.4, 3);
-    eyesG(c, 12.5, -10.5 - w, 1.8, '#ff3a2a', 1.1);
-  },
-  // glittering miner: a pitman half turned to crystal, still swinging his pick
-  miner(c, col, t) {
-    const d = '#4a4652', w = Math.sin(t * 5) * 2;
-    RR(c, -6 + w * 0.5, -9, 5, 9, 2, '#2e2a34'); RR(c, 1 - w * 0.5, -9, 5, 9, 2, '#2e2a34');
-    P(c, [-8, -9, -9, -24, 8, -24, 8, -9], d);
-    P(c, [-9, -24, -14, -32, -8, -28, -10, -38, -3, -27], col, INK, 1.3); P(c, [4, -10, 9, -16, 10, -9], col, INK, 1.2);
-    E(c, 1, -30, 7, 6.5, '#8a8f9a'); P(c, [-6, -33, -4, -38, 6, -38, 8, -33], '#6a5a2a'); E(c, 5, -36, 2.2, 2.2, '#ffe89a', INK, 1); glow(c, 5, -36, 9, '#ffe89a', 0.5);
-    eyesG(c, 2.5, -30, 2.8, col, 1.4);
-    c.save(); c.translate(9, -20); c.rotate(Math.sin(t * 3) * 0.25); P(c, [0, 6, 0, -16], null, INK, 4, false); P(c, [0, 6, 0, -16], null, WOOD, 1.8, false); P(c, [-9, -12, 0, -18, 9, -12], null, INK, 4.5, false); P(c, [-9, -12, 0, -18, 9, -12], null, '#9aa0b0', 2.2, false); c.restore();
-    glow(c, -9, -30, 12, col, 0.3);
-  },
   // mimic: a chest with teeth and a tongue
   mimic(c, col, t) {
     const o = 3 + Math.abs(Math.sin(t * 5)) * 5, d = shade(col, 0.55);
@@ -643,25 +390,6 @@ const SHAPES = {
     const up = [-11, 0]; for (let i = 0; i < 6; i++) up.push(-11 + (22 * (i + 0.5)) / 6, 3.2, -11 + (22 * (i + 1)) / 6, 0); P(c, up, BONE, INK, 1);
     eyesG(c, 0, -5, 4.5, '#ffb03a', 1.6); c.restore();
   },
-  // drowned scribe: a hooded clerk dripping ink
-  scribe(c, col, t) {
-    const d = shade(col, 0.5), b = Math.sin(t * 2.5);
-    P(c, [-10, 0, -8, -22 + b, -3, -28 + b, 5, -28 + b, 10, -20 + b, 12, 0, 7, -3, 3, 0, -2, -3, -6, 0], d);
-    for (let i = 0; i < 3; i++) { const y = (t * 14 + i * 9) % 18; E(c, -7 + i * 7, -8 + y * 0.5, 1.2, 2, '#0c0c14', null); }
-    P(c, [-7, -26 + b, -8, -36 + b, 0, -42 + b, 8, -36 + b, 7, -26 + b, 0, -23 + b], shade(col, 0.35));
-    E(c, 1, -32 + b, 5, 5, '#0a0a12', null); eyesG(c, 1.5, -33 + b, 2.6, '#9be8ff', 1.4);
-    P(c, [9, -20 + b, 16, -26 + b], null, INK, 3.5, false); P(c, [9, -20 + b, 16, -26 + b], null, d, 1.6, false); P(c, [16, -26 + b, 20, -38 + b, 17, -27 + b], '#e8e0d0', INK, 1);
-  },
-  // shadow hound: all spine and teeth
-  hound(c, col, t) {
-    const d = shade(col, 0.32), w = Math.sin(t * 10) * 3;
-    for (const [x, o] of [[-10, w], [-4, -w], [6, -w], [11, w]]) { P(c, [x, -10, x + o * 0.6, 0], null, INK, 5, false); P(c, [x, -10, x + o * 0.6, 0], null, d, 2.6, false); }
-    P(c, [-14, -10, -13, -20, -4, -24, 8, -23, 13, -14, 10, -8, -8, -7], d);
-    for (let i = 0; i < 4; i++) P(c, [-10 + i * 5, -21 - (i % 2), -8 + i * 5, -28, -5 + i * 5, -22], shade(d, 0.6), INK, 1);
-    P(c, [-13, -17, -22, -22 + Math.sin(t * 5) * 2, -19, -14], d);
-    P(c, [7, -20, 9, -29, 15, -31, 24, -24, 25, -17, 14, -13], d); P(c, [10, -29, 11, -36, 14, -30], d); P(c, [15, -30, 18, -36, 19, -28], d);
-    teeth(c, 20, -17.5, 4.5, 4); eyesG(c, 16, -25, 2.8, col, 1.5); glow(c, 20, -18, 9, col, 0.35);
-  },
   // watching eye: a lidless eye on a stalk of shadow
   eye(c, col, t) {
     const b = Math.sin(t * 3) * 2, lx = Math.sin(t * 1.3) * 2.5;
@@ -670,17 +398,6 @@ const SHAPES = {
     for (let i = 0; i < 4; i++) P(c, [-8 + i * 1.5, -21 + b + (i % 2) * 2, -3 + lx, -22 + b], null, 'rgba(160,20,30,0.6)', 0.8, false);
     E(c, lx, -22 + b, 4.5, 4.8, col); E(c, lx, -22 + b, 1.4, 4, INK, null); glow(c, lx, -22 + b, 14, col, 0.5);
     P(c, [-10, -27 + b, 0, -33 + b, 10, -27 + b], null, INK, 2.5, false);
-  },
-  skelly(c, col, t) {
-    const w = Math.sin(t * 12) * 2;
-    P(c, [-4, -8, -5 + w, 0], null, INK, 4, false); P(c, [4, -8, 5 - w, 0], null, INK, 4, false);
-    P(c, [-4, -8, -5 + w, 0], null, BONE, 2, false); P(c, [4, -8, 5 - w, 0], null, BONE, 2, false);
-    RR(c, -6, -19, 12, 12, 3, '#2a2630'); for (let i = 0; i < 3; i++) P(c, [-5, -16.5 + i * 3.2, 5, -16.5 + i * 3.2], null, BONE, 1.8, false); P(c, [0, -19, 0, -8], null, BONE, 1.8, false);
-    P(c, [-6, -17, -10, -10 - w], null, INK, 3.5, false); P(c, [-6, -17, -10, -10 - w], null, BONE, 1.6, false);
-    P(c, [6, -17, 11, -12 + w], null, INK, 3.5, false); P(c, [6, -17, 11, -12 + w], null, BONE, 1.6, false);
-    P(c, [11, -6, 12, -24 + w], null, '#cdd4e0', 2, false);
-    E(c, 0, -27, 8, 8, BONE); E(c, -3, -28, 2.3, 2.7, INK, null); E(c, 3.6, -28, 2.3, 2.7, INK, null); E(c, -3, -27.6, 0.9, 1, '#7af0c0', null); E(c, 3.6, -27.6, 0.9, 1, '#7af0c0', null);
-    P(c, [-3, -22.5, -1, -21, 1, -22.5, 3, -21], null, INK, 1.2, false);
   },
   // the old lamplighter
   oma(c, col, t) {
@@ -712,9 +429,12 @@ const SHAPES = {
     RR(c, 6, -17, 12, 14, 1, '#6a3a2a'); RR(c, 8, -15, 8.4, 10, 0.5, '#efe6d0', null); for (let i = 0; i < 3; i++) P(c, [9.4, -12.4 + i * 2.8, 15, -12.4 + i * 2.8], null, '#5a4a3a', 0.9, false); E(c, 8, -8, 3, 2.6, '#d8aca4');
   },
 };
+Object.assign(SHAPES, beasts({ E, P, RR, glow, flame, bolt, shade, rgba, teeth, INK, BONE, WOOD }));
+/** Guardians are drawn with more detail on a larger sheet; this brings them back to a size that leaves the hero visible. */
+const TOWER = { ratmother: 0.84, knoll: 0.8, brack: 0.82, corvin: 0.82, king: 0.8 };
 /** Draws an enemy, boss or npc. o: {scale, face} */
 export function drawCreature(c, shape, col, t, o = {}) {
-  const s = o.scale || 1;
+  const s = (o.scale || 1) * (TOWER[shape] || 1);
   c.save(); c.scale(s * (o.face || 1), s);
   (SHAPES[shape] || SHAPES.blob)(c, col, t);
   c.restore();
@@ -820,10 +540,10 @@ const HIRED = {
 };
 export const palOf = (id) => HIRED[id] || null;
 export const NPC_LOOK = {
-  oma: ['oma', '#b78cff', 1.08], krims: ['krims', '#7a5a45', 1.0], ratqueen: ['rat', '#c9a08a', 1.3], knollo: ['shroom', '#d9534f', 1.35],
-  crab: ['crab', '#ff6b5c', 1.3], kleckso: ['ghost', '#6a6ab0', 1.3], king: ['king', '#7f86b8', 1.35],
+  oma: ['oma', '#b78cff', 1.08], krims: ['krims', '#7a5a45', 1.0], ratqueen: ['ratmother', '#c9a08a', 1.2], knollo: ['knoll', '#d9534f', 1.15],
+  crab: ['brack', '#ff6b5c', 1.15], kleckso: ['corvin', '#6a6ab0', 1.1], king: ['king', '#7f86b8', 1.15],
   brakka: ['folk'], wirt: ['folk'], mara: ['mara', '#8a8f9c', 1.0],
-  runa: ['hero', 'rogue', 1], bertram: ['hero', 'knight', 1], keks: ['hound', '#a8743a', 1.0], ilse: ['hero', 'monk', 1], tovin: ['hero', 'shifter', 1], nessa: ['hero', 'sorc', 1],
+  runa: ['hero', 'rogue', 1], bertram: ['hero', 'knight', 1], keks: ['dog', '#a8743a', 1.0], ilse: ['hero', 'monk', 1], tovin: ['hero', 'shifter', 1], nessa: ['hero', 'sorc', 1],
   ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ['v' + i, ['folk']])),
 };
 const BOSS_NPC = { ratqueen: 1, knollo: 1, crab: 1, kleckso: 1, king: 1 };
@@ -845,6 +565,8 @@ function houseWindow(c, x0, x1, k, lit) {
   P(c, quad(x0 - 3.5, x1 + 3.5, 6, 8.5), '#5a4434', INK, 1.1);
   if (lit) glow(c, xm, -1 + xm * k, x1 - x0, '#ffb040', 0.32);
 }
+const PLACE = scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow, shadow, INK, WOOD, WH, LOW });
+export const makeTiles = PLACE.makeTiles;
 /** Floats over somebody who has a story to tell. */
 export function drawTaleMark(c, t) { const y = -62 + Math.sin(t * 2.4) * 3; glow(c, 0, y, 16, '#ffd870', 0.55); star(c, 0, y, 8, '#ffe9a0', INK, 4, 0); }
 // ---------------------------------------------------------------- props
@@ -854,13 +576,7 @@ export function drawProp(c, p, t, G) {
       shadow(c, 10); P(c, [0, 0, 0, -46], null, INK, 6, false); P(c, [0, 0, 0, -46], null, '#4a4652', 3.4, false); P(c, [0, -46, 13, -46, 13, -40], null, INK, 5, false); P(c, [0, -46, 13, -46, 13, -40], null, '#4a4652', 2.6, false);
       P(c, [8, -40, 18, -40, 20, -25, 6, -25], p.lit ? '#ffd080' : '#2a2c40', INK, 1.8); P(c, [6, -40, 13, -46, 20, -40], '#3a3642', INK, 1.4); if (p.lit) { E(c, 13, -31, 3.4, 5 + Math.sin(t * 12), '#fff2c0', null); glow(c, 13, -32, 34, '#ffb040', 0.7); } else glow(c, 13, -32, 12, '#6a7ad0', 0.25 + Math.sin(t * 3) * 0.1); break; }
     case 'dummy': SHAPES.dummy(c, '#d8b868', t); break;
-    case 'chest':
-      shadow(c, 15);
-      RR(c, -13, -15, 26, 15, 2, '#4a3424'); P(c, [-13, -9, 13, -9], null, '#2a1c14', 1.2, false);
-      for (const x of [-9, 9]) RR(c, x - 2, -15, 4, 15, 1, '#6a6e7a', INK, 1.2);
-      if (p.open) { P(c, [-13, -15, -10, -27, 10, -27, 13, -15], '#2a1c14'); glow(c, 0, -16, 16, '#ffd84d', 0.35); }
-      else { RR(c, -13, -24, 26, 10, 5, '#5a4030'); for (const x of [-9, 9]) RR(c, x - 2, -24, 4, 10, 1, '#6a6e7a', INK, 1.2); RR(c, -2.5, -17, 5, 6, 1, '#c8a050'); }
-      break;
+    case 'chest': PLACE.thing.chest(c, p.open); break;
     case 'page': {
       const y = -22 + Math.sin(t * 3) * 3;
       glow(c, 0, y, 22, '#ffe0a0', 0.4);
@@ -871,12 +587,7 @@ export function drawProp(c, p, t, G) {
       if (!p.used) { P(c, [0, -22, -3, -16, 0, -10, 3, -16], null, '#ffe14d', 1.8); glow(c, 0, -16, 20 + Math.sin(t * 4) * 3, '#ffd84d', 0.55); for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; star(c, Math.cos(a) * 14, -18 + Math.sin(a * 1.3) * 10, 2, '#ffe9a0', null); } }
       else P(c, [0, -22, -3, -16, 0, -10, 3, -16], null, '#2a2c36', 1.8);
       break;
-    case 'stairs':
-      P(c, [0, -14, 28, 0, 0, 14, -28, 0], '#050408');
-      for (let i = 0; i < 3; i++) P(c, [-18 + i * 7, -3 + i * 3.5, 2 + i * 7, -13 + i * 3.5], null, 'rgba(160,170,200,' + (0.45 - i * 0.13) + ')', 3, false);
-      glow(c, 0, -2, 26 + Math.sin(t * 2) * 3, '#8a9aff', 0.25);
-      { const y = -30 + Math.sin(t * 4) * 3; P(c, [-6, y - 6, 0, y, 6, y - 6], null, INK, 5, false); P(c, [-6, y - 6, 0, y, 6, y - 6], null, '#cfd6ff', 2.5, false); }
-      break;
+    case 'stairs': PLACE.thing.stairs(c, t); break;
     case 'up': // steps out of the floor, with daylight or torchlight falling down them
       shadow(c, 20);
       for (let i = 0; i < 4; i++) { const y = -i * 6, w = 24 - i * 3; P(c, [-w, y - i * 2, 0, y - i * 2 + w / 2, 0, y - i * 2 + w / 2 - 6, -w, y - i * 2 - 6], '#4a4652', INK, 1.2); P(c, [0, y - i * 2 + w / 2, w, y - i * 2, w, y - i * 2 - 6, 0, y - i * 2 + w / 2 - 6], '#3a3642', INK, 1.2); P(c, [-w, y - i * 2 - 6, 0, y - i * 2 + w / 2 - 6, w, y - i * 2 - 6, 0, y - i * 2 - w / 2 - 6], shade('#7a7482', 0.8 + i * 0.12), INK, 1.2); }
@@ -897,18 +608,8 @@ export function drawProp(c, p, t, G) {
       E(c, 0, 0, 12, 5, rgba(col, 0.3), null); glow(c, 0, y - 8, 34 + Math.sin(t * 5) * 4, col, 0.6);
       flame(c, 0, y, 1.8, col, t);
       break; }
-    case 'tree':
-      shadow(c, 14); P(c, [-4, 0, -3, -22, -12, -34, -3, -28, -1, -44, 3, -30, 12, -38, 5, -22, 5, 0], '#2c221c');
-      E(c, -9, -38, 7, 5, '#26382a', INK, 1.5); E(c, 9, -41, 8, 5.5, '#26382a', INK, 1.5); E(c, 0, -47, 8, 6, '#2c4230', INK, 1.5);
-      break;
-    case 'house': {
-      const roof = ['#4a2a28', '#2a3248', '#4a3a24', '#3a2c48', '#243c3a'][p.v % 5];
-      P(c, [-64, 0, 0, 32, 0, -18, -64, -50], '#6a6052'); P(c, [0, 32, 64, 0, 64, -50, 0, -18], '#544c40');
-      for (const x of [-52, -14]) P(c, [x, 32 + x * 0.5, x, x * 0.5 - 18], null, '#2c221c', 2.5, false); P(c, [-33, 15.5, -33, -6.5], null, '#2c221c', 2.5, false);
-      P(c, [-64, -22, 0, 10], null, '#2c221c', 2.5, false); P(c, [0, 10, 64, -22], null, '#2c221c', 2.5, false);
-      P(c, [-70, -46, 0, -11, 0, -62, -34, -96], roof); P(c, [0, -11, 70, -46, 34, -96, 0, -62], shade(roof, 0.8)); P(c, [0, -62, 34, -96, -34, -96], shade(roof, 1.15));
-      P(c, [22, 21, 22, -6, 38, -14, 38, 13], '#2c221c'); houseWindow(c, -43, -23, 0.5, !p.dark); houseWindow(c, 45, 57, -0.5, !p.dark);
-      break; }
+    case 'tree': PLACE.thing.tree(c); break;
+    case 'house': PLACE.house(c, p.v, !p.dark, t); break;
     case 'lantern': {
       shadow(c, 18); RR(c, -5, -46, 10, 46, 2, '#3a3c48'); RR(c, -9, -6, 18, 6, 2, '#2a2c36');
       RR(c, -15, -84, 30, 40, 5, 'rgba(20,18,30,0.85)'); for (const x of [-15, 0, 15]) P(c, [x, -84, x, -44], null, INK, 3, false);
@@ -918,17 +619,9 @@ export function drawProp(c, p, t, G) {
       for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 5.2; flame(c, x, -52 - (i % 2) * 9, 0.85, ACTS[i].light, t + i); }
       if (!n) { E(c, 0, -52, 5, 2, '#1a1820', null); }
       break; }
-    case 'well':
-      shadow(c, 22); E(c, 0, -6, 22, 12, '#4a4c58'); E(c, 0, -10, 22, 12, '#6a6c78'); E(c, 0, -10, 15, 8, '#05040a');
-      E(c, 0, -10, 9 + Math.sin(t * 3) * 2, 5 + Math.sin(t * 3), 'rgba(140,90,255,0.55)', null); glow(c, 0, -12, 26, '#8a5aff', 0.4);
-      P(c, [-20, -10, -20, -40], null, INK, 4.5, false); P(c, [20, -10, 20, -40], null, INK, 4.5, false); P(c, [-20, -10, -20, -40], null, WOOD, 2, false); P(c, [20, -10, 20, -40], null, WOOD, 2, false); P(c, [-26, -38, 0, -54, 26, -38], '#3a2a26');
-      break;
+    case 'well': PLACE.thing.well(c, t); break;
     case 'way': drawWay(c, p, t); break;
-    case 'stall':
-      RR(c, -20, -18, 40, 18, 2, '#4a3424'); P(c, [-18, -18, -18, -42], null, INK, 3, false); P(c, [18, -18, 18, -42], null, INK, 3, false);
-      for (let i = 0; i < 4; i++) P(c, [-24 + i * 12, -40, -12 + i * 12, -40, -14 + i * 12, -52, -22 + i * 12, -52], i % 2 ? '#5a5248' : '#5a2426');
-      RR(c, -11, -27, 5, 9, 2, '#b0283a'); E(c, 6, -22, 4.5, 4, '#6a6e7a'); glow(c, -8, -24, 8, '#ff5a6a', 0.4);
-      break;
+    case 'stall': PLACE.thing.stall(c); break;
     case 'npc': drawNpc(c, p.id, t); break;
     case 'board':
       shadow(c, 14); P(c, [-14, 0, -14, -40], null, INK, 4.5, false); P(c, [14, 0, 14, -40], null, INK, 4.5, false); P(c, [-14, 0, -14, -40], null, WOOD, 2, false); P(c, [14, 0, 14, -40], null, WOOD, 2, false);
@@ -938,7 +631,7 @@ export function drawProp(c, p, t, G) {
       shadow(c, 22); P(c, [-22, -10, 20, -10, 24, -24, -24, -24], '#5a4030'); P(c, [-22, -17, 22, -17], null, '#3a2a20', 1.5, false); P(c, [20, -14, 36, -8], null, INK, 3.5, false); P(c, [20, -14, 36, -8], null, WOOD, 1.6, false);
       E(c, -12, -6, 8, 8, '#3a2a20', INK, 2); E(c, -12, -6, 2, 2, '#8a7a60', null); E(c, 12, -6, 8, 8, '#3a2a20', INK, 2); E(c, 12, -6, 2, 2, '#8a7a60', null); RR(c, -14, -34, 12, 10, 2, '#7a6a4a'); RR(c, 2, -32, 10, 8, 2, '#6a5a3e'); if (p.goal) goalMark(c, -48, t);
       break;
-    case 'rock': shadow(c, 16); P(c, [-16, 0, -12, -18, -2, -28, 10, -22, 16, -8, 13, 2], '#5a5a62'); P(c, [-2, -28, 1, -10, 13, 2], null, '#3c3c44', 1.2, false); break;
+    case 'rock': PLACE.thing.rock(c); break;
     case 'brazier':
       shadow(c, 10); P(c, [-2, 0, -2, -18, 2, -18, 2, 0], '#3a3c48'); P(c, [-9, -18, 9, -18, 6, -11, -6, -11], '#2a2c36'); flame(c, 0, -19, 1.3, '#ff9a3a', t + p.x); glow(c, 0, -24, 30, '#ffb060', 0.5);
       break;
@@ -949,10 +642,7 @@ export function drawProp(c, p, t, G) {
       P(c, [-34, 6, -18, 12, -18, 7, -34, 1], '#4a3626', INK, 1.4); E(c, -18, 9.5, 2.6, 3, '#8a6a4a', INK, 1); P(c, [24, 6, 24, -12], null, WOOD, 2, false); RR(c, 18, -18, 12, 9, 1, '#e8dcc0', INK, 1);
       break;
     case 'built': drawBuilt(c, p.id, t); break;
-    case 'pond':
-      E(c, 0, 0, 30, 15, '#2a3a4a', INK, 2); E(c, 0, -1, 25, 12, '#3a6a8a', null); E(c, -6 + Math.sin(t) * 3, -3, 9, 2.5, 'rgba(255,255,255,0.25)', null); E(c, 8, 3, 6 + Math.sin(t * 1.7) * 2, 1.6, 'rgba(255,255,255,0.18)', null);
-      P(c, [16, 6, 20, -12], null, '#4a6a3a', 2, false); P(c, [20, 4, 25, -8], null, '#4a6a3a', 2, false);
-      break;
+    case 'pond': PLACE.thing.pond(c, t); break;
     case 'cage':
       shadow(c, 18); P(c, [-15, 0, 15, 0, 15, -4, -15, -4], '#3a3c48'); if (!p.open) { c.save(); c.translate(0, -3); c.scale(0.8, 0.8); drawNpc(c, p.who, t * 0.5); c.restore(); }
       for (let x = -15; x <= 15; x += 6) P(c, [x, -3, x, -44], null, p.open && x > -4 && x < 10 ? 'rgba(0,0,0,0)' : INK, 3, false);
@@ -1076,7 +766,7 @@ export function drawPortrait(canvas, who, cls, t = 0, gear = null) {
   if (who === 'hero') { c.scale(s * 1.08, s * 1.08); c.translate(-2.5, 0); drawHero(c, cls, { t, face: 1, gear }); }
   else if (who === 'lantern') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 0 }); }
   else if (who === 'lights') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 5 }); }
-  else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'folk') { c.scale(s * 1.15, s * 1.15); drawFolk(c, who, t); } else if (L[0] === 'hero') { c.scale(s * 1.2, s * 1.2); drawHero(c, L[1], { t, face: 1, calm: 1, pal: palOf(who) }); } else { c.scale(s * 0.9, s * 0.9); drawCreature(c, L[0], L[1], t, { scale: L[2] * 0.9 }); } }
+  else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'folk') { c.scale(s * 1.15, s * 1.15); drawFolk(c, who, t); } else if (L[0] === 'hero') { c.scale(s * 1.2, s * 1.2); drawHero(c, L[1], { t, face: 1, calm: 1, pal: palOf(who) }); } else { const z = s * (BOSS_NPC[who] ? 1 : 0.81 * L[2]); c.scale(z, z); drawCreature(c, L[0], L[1], t); } }
   c.restore();
 }
 /** What the old watchmen were buried in: no two of the horde look quite the same. */

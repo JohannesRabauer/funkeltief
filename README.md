@@ -20,7 +20,7 @@ PC, Tablet, Handy / phone · 🇩🇪 🇬🇧 · keine Werbung, keine Käufe / 
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/mage.jpg" alt="The Storm Mage freezes a crowd while stars fall on it"><br>**Sturmmagierin / Storm Mage** | <img src="docs/screenshots/horde.jpg" alt="The Bonecaller with her skeletons and a bone colossus among ghosts"><br>**Knochenruferin / Bonecaller** |
+| <img src="docs/screenshots/mage.jpg" alt="The Storm Mage freezes a crowd while stars fall on it"><br>**Sturmmagierin / Storm Mage** | <img src="docs/screenshots/horde.jpg" alt="The Bonecaller with her skeletons and a bone colossus fighting ink horrors"><br>**Knochenruferin / Bonecaller** |
 | <img src="docs/screenshots/panda.jpg" alt="The Shapeshifter as a furious panda in the Blighted Fields"><br>**Gestaltwandler / Shapeshifter** | <img src="docs/screenshots/two-players.jpg" alt="Shadowrunner and Rogue fighting side by side on one screen"><br>**Zu zweit / Two players** |
 | <img src="docs/screenshots/skills.jpg" alt="The skill screen with the runes of Starfall"><br>**Fähigkeiten und Runen / Skills and runes** | <img src="docs/screenshots/village.jpg" alt="The village of Lanternbrook at night"><br>**Laternenau / Lanternbrook** |
 
@@ -182,7 +182,8 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/events.js` | dark floors, the chase, the thief and the guardians’ special moves |
 | `src/force.js` | how the world reacts to a blow: rippling floor, cracks, debris, wind |
 | `src/dungeon.js` | dungeon and village generation |
-| `src/sprites.js`, `src/scenes.js` | tiles, heroes, creatures and props; painted scenes |
+| `src/sprites.js`, `src/beasts.js` | heroes, villagers and props; enemies and guardians |
+| `src/scenery.js`, `src/scenes.js` | walls, floors, plants and houses; painted scenes |
 | `src/story.js`, `src/tales.js` | lore, dialogs and chronicle; cutscenes and village tales |
 | `src/i18n.js` | interface texts in both languages |
 | `src/ui.js` | HUD, menus, dialogs, title screen |

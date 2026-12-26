@@ -12,7 +12,7 @@ export const FOLLOWERS = {
   bertram: { under: [1, 2], icon: '🛡️', look: 'knight', cost: 200, hp: 1.4, dmg: 0.35, speed: 4.0, range: 1.2, rate: 1.0, knock: 0.7, taunt: 1, name: t('Bertram', 'Bertram'),
     desc: t('Schildträger. Stellt sich vor dich, ob du willst oder nicht.', 'Shield bearer. Stands in front of you whether you like it or not.'),
     lines: [t('Hinter mich!', 'Get behind me!'), t('Meine Knie sagen, es geht noch tiefer.', 'My knees say there’s further down to go.'), t('Früher waren Keller kleiner.', 'Cellars used to be smaller.'), t('Hast du gegessen? Mit leerem Magen kämpft man nicht.', 'Have you eaten? Never fight on an empty stomach.')], boss: t('Ich halte ihn. Du machst den Rest.', 'I’ll hold it. You do the rest.') },
-  keks: { icon: '🐕', beast: 'hound', tint: '#a8743a', cost: 0, quest: 'hens', hp: 0.7, dmg: 0.45, speed: 5.2, range: 1.0, rate: 0.6, el: 'bleed', name: t('Keks', 'Biscuit'),
+  keks: { icon: '🐕', beast: 'dog', tint: '#a8743a', cost: 0, quest: 'hens', hp: 0.7, dmg: 0.45, speed: 5.2, range: 1.0, rate: 0.6, el: 'bleed', name: t('Keks', 'Biscuit'),
     desc: t('Hütehund außer Dienst. Beißt alles, was knurrt, und knurrt selbst am lautesten.', 'Retired sheepdog. Bites anything that growls. Growls louder than any of it.'),
     lines: [t('Wuff.', 'Woof.'), t('Wuff?', 'Woof?'), t('*schnüffelt an einem Knochen*', '*sniffs at a bone*'), t('*ist sehr stolz auf sich*', '*is very proud of himself*')], boss: t('GRRRRR.', 'GRRRRR.') },
   ilse: { icon: '✚', look: 'monk', cost: 450, need: 1, hp: 0.9, dmg: 0.3, speed: 4.1, range: 1.2, rate: 0.9, heals: 1, name: t('Schwester Ilse', 'Sister Ilse'),

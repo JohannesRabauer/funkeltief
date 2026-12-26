@@ -42,7 +42,7 @@ const rat = (c, x, y, s, t, flip = 1) => at(c, x, y, s, () => { P(c, [-7, 0, -5,
 function flameBall(c, x, y, r, t, col = '#ffd070') { glow(c, x, y, r * 5, col, 0.55); glow(c, x, y, r * 2, '#ffffff', 0.7); E(c, x, y, r * (0.8 + Math.sin(t * 9) * 0.1), r, col, null); }
 
 /** A row of houses behind the square. */
-function row(c, w, gy, s, lit, t) { const n = Math.max(4, Math.ceil(w / (125 * s))); for (let i = 0; i < n; i++) house(c, (i + 0.5) * (w / n), gy + (i % 2 ? 0 : 7) * s, s * 0.85, i * 3 + 1, typeof lit === 'function' ? lit(i) : lit, t, i); }
+function row(c, w, gy, s, lit, t) { const n = Math.max(4, Math.ceil(w / (125 * s))); for (let i = 0; i < n; i++) house(c, (i + 0.5) * (w / n), gy + (i % 2 ? 0 : 7) * s, s * 0.85, i * 7 + 1, typeof lit === 'function' ? lit(i) : lit, t, i); }
 function table(c, x, y, s, t, k) { at(c, x, y, s, () => {
   P(c, [-34, 0, -30, -14], null, INK, 4, false); P(c, [34, 0, 30, -14], null, INK, 4, false); P(c, [-40, -14, 40, -14, 36, -20, -36, -20], '#5a4030');
   for (let i = 0; i < 4; i++) { const tx = -27 + i * 18; // a carved turnip, a mug, a fish
@@ -160,7 +160,7 @@ const SCENES = {
     for (let i = 0; i < 9; i++) { const x = (i + 0.5) * (w / 9), y = gy - 74 * s + Math.sin((i / 8) * Math.PI) * 18 * s; if (i) P(c, [x - w / 9, gy - 74 * s + Math.sin(((i - 1) / 8) * Math.PI) * 18 * s, x, y], null, '#2a2020', 1.2, false); glow(c, x, y + 5 * s, 13 * s, ['#ff9a40', '#8fe04a', '#ff6a4a', '#7ab0ff', '#ffe9a0'][i % 5], 0.7); }
     const who = ['king', 'v9', 'crab', 'kleckso', 'v6', 'knollo', 'v3', 'krims'], n = Math.min(who.length, Math.floor(w / (46 * s))); for (let i = 0; i < n; i++) npc(c, (i + 0.5) * (w / n), gy + 44 * s, s * 0.85, who[i], t + i, i % 2 ? -1 : 1);
     const m = Math.max(2, Math.floor(w / (105 * s))); for (let i = 0; i < m; i++) table(c, (i + 0.5) * (w / m), gy + 70 * s, s, t, i);
-    hero(c, w * 0.42, gy + 92 * s, s, o, t); npc(c, w * 0.58, gy + 92 * s, s, 'oma', t, -1); at(c, w * 0.8, gy + 92 * s, s * 0.9, () => drawCreature(c, 'hound', '#a8743a', t), -1);
+    hero(c, w * 0.42, gy + 92 * s, s, o, t); npc(c, w * 0.58, gy + 92 * s, s, 'oma', t, -1); at(c, w * 0.8, gy + 92 * s, s * 0.9, () => drawCreature(c, 'dog', '#a8743a', t), -1);
   },
   fireworks(c, w, h, t, o) {
     SCENES.feast(c, w, h, t, o); const cols = ['#ff6a4a', '#ffd84d', '#8fe04a', '#7ab0ff', '#e88aff'];
